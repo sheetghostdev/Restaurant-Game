@@ -169,6 +169,37 @@ waves use them and must not work around them.
   `server_tick`, `get_state`, `set_state`, `on_placed`, `on_lifted`,
   `status_text`). New machines are new components plus a `FixtureDef`.
 
+### 3.8 As built (wave 0)
+
+What the contracts above turned into. Use these names.
+
+- **Saves.** `Saves.can_save_now(world)`, `Saves.save_game(world)` (refuses
+  outside safe points: morning, results, evening), `Saves.save_now(world)`,
+  `Saves.list_slots()`, `Saves.load_slot()`. Format v2; tests that need a
+  save must first step the day to a safe point.
+- **Requests.** `Net.register_request(action, handler, opts)` with opts
+  `args`, `extra`, `host_only`, `phases`; built-ins live in
+  `scripts/networking/requests.gd`. `Net.notify_peer(peer, text, kind)`,
+  `Net.request_sender()`, `Net.is_hosting()`, `Net.dev_tools_enabled()`.
+- **Channels.** `Replicator.register_channel(key, apply, snapshot := true)`
+  (static: call it from your system's `_ready()`); built-ins live in
+  `scripts/networking/channels.gd`.
+- **Stats.** `world.stats.mul(stat)`, `.add(stat)`, `.set_source(id, {stat:
+  {"mul": x, "add": y}})`, `.clear_source(id)`, signal `changed`;
+  `FixtureComponent.stat_mul()/stat_add()`. All stats are listed in
+  `docs/dev/STATS.md`, which also shows how to add a stat, an upgrade, a
+  blueprint and a seed module.
+- **Purchases.** `world.build.upgrade_level(id)`, `buy_upgrade(id)`,
+  `has_blueprint(id)`, `buy_blueprint(id)`, `fixture_unlocked(fd)`, signal
+  `purchases_changed`. Seed helpers `s._upgrade(...)`, `s._blueprint(...)`.
+- **Seed modules.** `tools/dev/seed/NN_*.gd`; run `tools/dev/gd.sh seed`.
+- **Settings.** `Settings.get_value/set_value`, signal `changed(key)`,
+  `SettingsPanel.register_tab(title, build)`. Flags for other systems to
+  honour: `Settings.reduce_flashing()`, `Settings.colorblind_assist()`,
+  `Settings.pause_on_focus_loss()`, `shake_scale`.
+- **Dev tools.** `tools/dev/gd.sh shot` accepts `--quality=`, `--tab=`,
+  `--settings=N`, `--bought`, `--scroll=`.
+
 ---
 
 ## 4. The program
