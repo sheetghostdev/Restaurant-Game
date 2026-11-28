@@ -37,7 +37,7 @@ static func build(key: StringName, b: MeshBuilder) -> bool:
 		&"hopper_gauge": b.block(Vector3.ZERO, Vector3(0.07, 0.3, 0.02), Color.WHITE)
 		&"buffer_shelf": _buffer(b)
 		&"machine_lamp": _lamp(b)
-		&"machine_lamp_bulb": b.sphere(Vector3(0, 0.1, 0), Vector3(0.045, 0.045, 0.045), Color.WHITE, 1)
+		&"machine_lamp_bulb": b.sphere(Vector3(0, 0.17, 0), Vector3(0.07, 0.06, 0.07), Color.WHITE, 1)
 		&"filter_sign": _filter_sign(b)
 		&"filter_any": _filter_any(b)
 		&"wall_hatch": _hatch(b)
@@ -102,15 +102,17 @@ static func hazard(b: MeshBuilder, c: Vector3, w: float, h: float, n := 4) -> vo
 		b.pop()
 
 
+## The status lamp's post and cup (the bulb is a separate mesh so it can
+## change colour): tall enough to show over what the machine carries.
 static func _lamp(b: MeshBuilder) -> void:
-	b.cyl(Vector3.ZERO, 0.035, 0.07, FRAME_DARK, 6, 0.008)
-	b.cyl(Vector3(0, 0.065, 0), 0.055, 0.025, FRAME_DARK, 8, 0.006)
+	b.cyl(Vector3.ZERO, 0.03, 0.12, FRAME_DARK, 6, 0.008)
+	b.cyl(Vector3(0, 0.1, 0), 0.08, 0.04, FRAME_DARK, 8, 0.008)
 
 
 static func _lamp_at(b: MeshBuilder, p: Vector3) -> void:
 	b.push_at(p)
 	_lamp(b)
-	b.sphere(Vector3(0, 0.1, 0), Vector3(0.045, 0.045, 0.045), Color("5fe08a"), 1)
+	b.sphere(Vector3(0, 0.17, 0), Vector3(0.07, 0.06, 0.07), Color("5fe08a"), 1)
 	b.pop()
 
 
@@ -175,6 +177,8 @@ static func _belt(b: MeshBuilder) -> void:
 ## corner between the entry side and the front.
 static func _belt_curve(b: MeshBuilder, sgn: float) -> void:
 	_belt_frame(b)
+	# A steel deck under the bend so the piece still fills its square.
+	b.block(Vector3(0, TOP - 0.2, 0), Vector3(0.92, 0.12, 1.0), FRAME, 0.02)
 	var c := Vector3(0.5 * sgn, 0, 0.5)   # centre of the bend
 	var segs := 8
 	var r_in := 0.09
@@ -328,7 +332,13 @@ static func _hopper(b: MeshBuilder, cold: bool) -> void:
 		b.block(Vector3(x, y0 + 0.08, -0.02), Vector3(0.05, 0.28, 0.8), body, 0.015)
 	b.block(Vector3(0, y0 + 0.08, -0.4), Vector3(0.9, 0.28, 0.05), body, 0.015)
 	b.block(Vector3(0, y0 + 0.08, 0.27), Vector3(0.9, 0.18, 0.05), body, 0.015)
-	b.block(Vector3(0, y0 + 0.36, -0.02), Vector3(0.94, 0.04, 0.86), trim, 0.01)
+	# Rim round the open top.
+	for x in [-0.45, 0.45]:
+		b.block(Vector3(x, y0 + 0.36, -0.02), Vector3(0.06, 0.04, 0.86), trim, 0.01)
+	for z in [-0.43, 0.27]:
+		b.block(Vector3(0, y0 + 0.36 - (0.1 if z > 0.0 else 0.0), z), Vector3(0.94, 0.04, 0.06), trim, 0.01)
+	# Funnel floor sloping down to the chute.
+	b.block(Vector3(0, y0 + 0.07, -0.04), Vector3(0.8, 0.03, 0.66), FRAME)
 	# Chute out of the front where one unit waits.
 	b.block(Vector3(0, 0.62, 0.38), Vector3(0.46, 0.04, 0.22), FRAME, 0.01)
 	for x in [-0.23, 0.23]:
@@ -382,17 +392,18 @@ static func _hatch(b: MeshBuilder) -> void:
 	var w := 0.62
 	var h := 0.42
 	var y := TOP - 0.06
-	var depth := 0.3
+	var depth := 0.5   # a short tunnel standing well proud of both faces
 	# Dark tunnel through the wall (slightly thicker than the wall).
 	b.block(Vector3(0, y, 0), Vector3(w, h, 0.212), Color("15171a"))
-	# Steel frame proud of both faces.
+	# Steel tunnel sides, a yellow hood on top and a lip below, both sides.
 	for s in [-1.0, 1.0]:
 		b.block(Vector3(s * (w * 0.5 + 0.04), y - 0.04, 0), Vector3(0.08, h + 0.08, depth), FRAME, 0.015)
-	b.block(Vector3(0, y + h, 0), Vector3(w + 0.16, 0.07, depth), FRAME, 0.015)
-	b.block(Vector3(0, y - 0.05, 0), Vector3(w + 0.16, 0.05, depth + 0.04), YELLOW, 0.01)
-	# Flaps on both sides, and hazard stripes along the top.
+	b.block(Vector3(0, y + h, 0), Vector3(w + 0.16, 0.09, depth + 0.04), YELLOW, 0.02)
+	b.block(Vector3(0, y - 0.05, 0), Vector3(w + 0.16, 0.05, depth + 0.04), FRAME_DARK, 0.01)
 	for s in [-1.0, 1.0]:
+		# Rubber flaps at each mouth, and an arrow both ways on the hood.
 		for k in 5:
 			var x := -w * 0.5 + w * (k + 0.5) / 5.0
-			b.box(Vector3(x, y + h * 0.55, s * 0.11), Vector3(w / 5.0 - 0.012, h * 0.85, 0.012), Color("3a3d43"))
-		hazard(b, Vector3(0, y + h + 0.035, s * (depth * 0.5 + 0.007)), w + 0.1, 0.05, 6)
+			b.box(Vector3(x, y + h * 0.55, s * (depth * 0.5 - 0.02)), Vector3(w / 5.0 - 0.012, h * 0.85, 0.012), Color("3a3d43"))
+		hazard(b, Vector3(0, y + h + 0.045, s * (depth * 0.5 + 0.027)), w + 0.12, 0.07, 6)
+		flat_arrow(b, Vector3(0, y + h + 0.092, 0), Vector3(0, y + h + 0.092, s * (depth * 0.5 + 0.01)), 0.1, FRAME_DARK)

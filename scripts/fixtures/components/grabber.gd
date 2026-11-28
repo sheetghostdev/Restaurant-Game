@@ -61,8 +61,9 @@ func machine_tick(delta: float) -> void:
 	if not passes(key):
 		set_status(Lamp.WAIT, "Waiting for %s" % Automation.with_article(filter))
 		return
-	if not Automation.has_room(front, fixture.cell + front_d * (reach - 1)):
-		set_status(Lamp.WAIT, Automation.refusal(front, null, "in front").replace(" doesn't take that", " is full"))
+	var drop_from := fixture.cell + front_d * (reach - 1)
+	if not Automation.has_room(front, drop_from):
+		set_status(Lamp.WAIT, Automation.refusal(front, null, "in front", drop_from))
 		return
 	var got := Automation.try_extract(back, fixture.cell - front_d * (reach - 1), filter)
 	if got == null:

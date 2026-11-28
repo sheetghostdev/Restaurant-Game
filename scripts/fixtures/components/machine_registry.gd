@@ -131,7 +131,7 @@ static func ghost_arrows(fd: FixtureDef) -> Node3D:
 	var add := func(from: Vector3, to: Vector3, col: Color) -> void:
 		var mi := MeshInstance3D.new()
 		var b := MeshBuilder.new()
-		ModelsMachines.flat_arrow(b, from, to, 0.16, Color.WHITE)
+		ModelsMachines.flat_arrow(b, from, to, 0.2, Color.WHITE)
 		mi.mesh = b.commit()
 		mi.material_override = Models.mat_unshaded(col, true)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -139,7 +139,7 @@ static func ghost_arrows(fd: FixtureDef) -> Node3D:
 		root.add_child(mi)
 	var go := Color(0.35, 1.0, 0.55, 0.9)
 	var side := Color(1.0, 0.85, 0.35, 0.9)
-	var y := 0.06
+	var y := 1.25   # floating above the part, so neither it nor the player hides them
 	match String(GHOST[fd.id]):
 		"belt":
 			add.call(Vector3(0, y, -0.9), Vector3(0, y, 1.0), go)

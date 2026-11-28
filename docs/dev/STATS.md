@@ -39,8 +39,8 @@ the same numbers. Stats are never saved.
 | `bin_capacity` | add | `TrashBin.capacity` 12 (large bin 26) | `TrashBin.capacity` getter | Bigger Bin Bags (+4/level) |
 | `staff_speed` | mul | `StaffDef.work_speed` and `walk_speed` | `Worker.work_speed` / `Worker.speed` getters | Staff Training (+10%/level) |
 | `staff_wage` | mul | `StaffDef.daily_wage` | `StaffManager.pay_wages`, catalog | Staff Canteen (−10%/level) |
-| `belt_speed` | mul | `Conveyor.travel_time` 1.1 s | `Conveyor.travel_time` getter | Belt Gearbox (+25%/level) |
-| `arm_speed` | mul | `Grabber.interval` 1.4 s | `Grabber.interval` getter | Servo Motors (+20%/level) |
+| `belt_speed` | mul | `Conveyor.travel_time` 1.1 s; bridge 1.1 s; splitter, sorter and buffer shelf 0.8 s | their `travel_time` getters (see `docs/dev/MACHINES.md`) | Belt Gearbox (+25%/level) |
+| `arm_speed` | mul | `Grabber.interval` 1.4 s (grabber, long and smart arms); `Hopper.interval` 1.4 s | their `interval` getters | Servo Motors (+20%/level) |
 | `player_speed` | mul | player move speed | **defined, not yet read** (`scripts/player/` is being rewritten by F3) | nothing yet |
 
 Not routed through stats yet: the Morning Paper's day effects

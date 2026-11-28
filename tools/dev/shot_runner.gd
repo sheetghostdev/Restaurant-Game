@@ -140,6 +140,12 @@ func _run_scenario() -> void:
 			await get_tree().create_timer(14.0).timeout
 		"kitchen":
 			_stage_kitchen(w)
+		"machines":
+			# A small factory in the kitchen (package A1's parts).
+			_stage_machines(w)
+			Engine.time_scale = 3.0
+			await get_tree().create_timer(9.0).timeout
+			Engine.time_scale = 1.0
 		"train_stop":
 			# Service, fast-forwarded to the first station with the market open.
 			Engine.time_scale = 4.0
@@ -322,6 +328,71 @@ func _stage_kitchen(w: GameWorld) -> void:
 	for f in w.grid.all_fixtures():
 		if f.get_component("CoffeeBrewer"):
 			w.spawn_item(&"dishware", {"p": 0, "m": 1}, {"slot": [f.net_id, 0]})
+
+
+## Two little lines and a crossing (package A1): potatoes from a hopper over
+## a bridge, through the auto-chopper and the fryer to a smart arm; buns
+## across the bridge; tomatoes in from the storeroom through an item hatch,
+## shared out by a splitter and sorted; a long arm reaching over two parts.
+func _stage_machines(w: GameWorld) -> void:
+	w.economy.earn(5000.0, "shot")
+	for b in Content.blueprints.values():
+		w.build.blueprints.push_back((b as BlueprintDef).id)
+	for x in range(10, 16):
+		for z in range(1, 8):
+			var f := w.grid.fixture_at(Vector2i(x, z))
+			if f:
+				w.despawn(f)
+	for c in [Vector2i(16, 2), Vector2i(17, 2)]:
+		var f2 := w.grid.fixture_at(c)
+		if f2:
+			w.despawn(f2)
+	var E := 1
+	var S := 0
+	var W := 3
+	var hop := w.spawn_fixture(&"hopper", Vector2i(10, 3), E)
+	w.spawn_crate(&"supply_potatoes", 8, {"slot": [hop.net_id, 0]})
+	w.spawn_fixture(&"belt_bridge", Vector2i(11, 3), E)
+	w.spawn_fixture(&"auto_chopper", Vector2i(12, 3), E)
+	w.spawn_fixture(&"conveyor", Vector2i(13, 3), S)
+	w.spawn_fixture(&"fryer", Vector2i(13, 4), W)
+	var smart := w.spawn_fixture(&"smart_arm", Vector2i(13, 5), S)
+	var ck := Content.item(&"fries").cook_profile
+	(smart.get_component("Grabber") as Grabber).set_filter("fries@%d" % ck.perfect_stage)
+	w.spawn_fixture(&"counter", Vector2i(13, 6), 0)
+	var buns := w.spawn_fixture(&"hopper", Vector2i(11, 1), S)
+	w.spawn_crate(&"supply_buns", 6, {"slot": [buns.net_id, 0]})
+	w.spawn_fixture(&"conveyor", Vector2i(11, 2), S)
+	w.spawn_fixture(&"conveyor", Vector2i(11, 4), S)
+	w.spawn_fixture(&"buffer_shelf", Vector2i(11, 5), S)
+	w.spawn_fixture(&"counter", Vector2i(11, 6), 0)
+	var cold := w.spawn_fixture(&"cold_hopper", Vector2i(12, 4), S)
+	w.spawn_crate(&"supply_lettuce", 6, {"slot": [cold.net_id, 0]})
+	w.spawn_fixture(&"counter", Vector2i(12, 5), 0)
+	w.spawn_fixture(&"long_arm", Vector2i(12, 6), S)
+	var shelf := w.spawn_fixture(&"counter", Vector2i(17, 2), 0)
+	w.spawn_crate(&"supply_tomatoes", 8, {"slot": [shelf.net_id, 0]})
+	w.spawn_fixture(&"grabber", Vector2i(16, 2), W)
+	w.build.toggle_hatch(Vector2i(15, 2), Vector2i(16, 2))
+	w.spawn_fixture(&"conveyor", Vector2i(15, 2), W)
+	w.spawn_fixture(&"conveyor", Vector2i(14, 2), S)
+	w.spawn_fixture(&"conveyor", Vector2i(14, 3), S)
+	w.spawn_fixture(&"splitter", Vector2i(14, 4), S)
+	w.spawn_fixture(&"buffer_shelf", Vector2i(15, 4), S)
+	w.spawn_fixture(&"conveyor", Vector2i(14, 5), S)
+	var so := w.spawn_fixture(&"sorter", Vector2i(14, 6), S)
+	(so.get_component("Sorter") as Sorter).set_filter("tomato")
+	w.spawn_fixture(&"counter", Vector2i(14, 7), 0)
+	w.spawn_fixture(&"conveyor", Vector2i(10, 4), S)
+	w.players()[0].global_position = Vector3(10.5, 0, 6.6)
+	if "--carry" in OS.get_cmdline_user_args():
+		# Holding a boxed splitter shows its build-mode ghost with arrows.
+		var pl: PlayerCharacter = w.players()[0]
+		pl.hold(w.spawn_package(&"splitter", {"none": true}))
+		pl.input_override = true
+		pl.global_position = Vector3(9.55, 0, 6.5)
+		pl.rotation.y = PI * 0.5
+		pl.facing = Vector3(1, 0, 0)
 
 
 func _report_bad_transforms(n: Node) -> void:
