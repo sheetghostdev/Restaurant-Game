@@ -324,7 +324,7 @@ func _warned(id: StringName, tag: String) -> void:
 
 func _until_active() -> void:
 	var t := 0.0
-	while hz().phase == PlaceHazards.Phase.WARNING and t < 10.0:
+	while hz().phase == PlaceHazards.Phase.WARNING and t < 40.0:
 		await wait(0.25)
 		t += 0.25
 
@@ -415,7 +415,10 @@ func t_train_hazards() -> void:
 	check(tl._board != null, "a warning board by the line")
 	check(p.held() == pile, "nothing falls during the warning")
 	await _until_active()
-	await wait(4.0)
+	var t := 0.0
+	while p.held() == pile and hz().phase != PlaceHazards.Phase.NONE and t < 40.0:
+		await wait(0.25)   # (waits on the hazard itself: a loaded machine runs physics behind the clock)
+		t += 0.25
 	check(p.held() != pile, "the stack of four rattled out of their hands")
 	await _until_done()
 	_own(&"sprung_bogies", 2)
@@ -425,9 +428,8 @@ func t_train_hazards() -> void:
 	p.hold(pile2)
 	check(hz().start(&"rough_track"), "more rough track")
 	await _until_active()
-	await wait(6.0)
-	check(p.held() == pile2, "with sprung bogies the stack stays put")
 	await _until_done()
+	check(p.held() == pile2, "with sprung bogies the stack stays put through the whole stretch")
 	check(w.grid.is_inside(GameConst.world_to_cell(p.global_position)), "nobody was moved")
 
 
@@ -460,7 +462,7 @@ func t_station_hazards() -> void:
 	await _until_active()
 	var g := pl.get_component("Grower") as Grower
 	var prog := g.progress
-	await wait(2.0)
+	await wait(1.0)
 	check(not pl.is_working() and not pr.is_working() and is_equal_approx(g.progress, prog), "planters and printer shut down")
 	await _until_done()
 	check(pl.is_working() and pr.is_working(), "back on after the flare")

@@ -79,6 +79,19 @@ A location's `theme` can add a **theme node** (`GameWorld.theme_node`):
   planet. Planters (`Grower`) and the `FoodPrinter` are ordinary fixture
   components.
 
+* `StreetLife` (`scripts/themes/street_life.gd`) is Main Street's theme node:
+  pedestrians, and the visible side of its hazards.
+* `PlaceHazards` (`scripts/themes/place_hazards.gd`, owned by `EventManager`)
+  runs each place's own problems (traffic jam, power dip; tunnel, rough
+  track; gravity hiccup, solar flare): a warning of at least six seconds,
+  then the effect, softened by one stat per hazard. Theme nodes draw them
+  through `on_hazard()`; `Fixture.is_working()` asks `EventManager.halts()`.
+* Layouts carry `plan` (floor-plan version) and `open_plan` (room types that
+  join their own kind with no wall: coupled galley cars, docked modules). An
+  expansion's `layout_patch` changes the rest of the building when it is built
+  (a coupled car stretches the platform). `PlaceMigration` moves saves from an
+  older plan into the current one.
+
 `LocationDef.supply_mode` (`truck`, `market`, `grow`) decides whether the
 morning truck runs after day one and what the catalog's Supplies tab shows.
 
