@@ -19,6 +19,8 @@ var blueprints: Array[StringName] = []   ## plans owned (the Workshop)
 ## The rest of the catalog is always there at full price.
 var deals: Array[StringName] = []
 var rep_calls := 0
+## The day whose saved deals a load restored; the next roll for it is skipped.
+var _keep_deals_day := -1
 var _ghosts := {}           ## player -> Node3D
 var _wall_handles: Array[WallHandle] = []
 
@@ -40,7 +42,11 @@ func save_data() -> Dictionary:
 	var b := []
 	for k in blueprints:
 		b.push_back(String(k))
-	return {"upgrades": u, "blueprints": b}
+	var dl := []
+	for x in deals:
+		dl.push_back(String(x))
+	var day_no: int = world.day.day if world and world.day else 0
+	return {"upgrades": u, "blueprints": b, "deals": dl, "rep_calls": rep_calls, "deals_day": day_no}
 
 
 ## Accepts {} and saves from before levels and plans existed
@@ -72,6 +78,15 @@ func load_data(d: Dictionary) -> void:
 				blueprints.push_back(StringName(x))
 	else:
 		_grant_plans_for_owned_parts()
+	# Today's supplier deals and the rep's fee (old saves have neither).
+	_keep_deals_day = -1
+	if d.has("deals") and d["deals"] is Array:
+		deals.clear()
+		for x in d["deals"]:
+			if Content.fixture(StringName(x)) != null:
+				deals.push_back(StringName(x))
+		rep_calls = maxi(int(d.get("rep_calls", 0)), 0)
+		_keep_deals_day = int(d.get("deals_day", -1))
 	_refresh_stats()
 	_publish_purchases()
 	purchases_changed.emit()
@@ -298,6 +313,13 @@ func supplier_name() -> String:
 
 ## Authority: today's deals. `new_day` resets the rep's call fee.
 func roll_deals(new_day := true) -> void:
+	# Right after a load the day manager rolls once more: keep what was saved
+	# for this same day instead of re-rolling and resetting the fee.
+	if new_day and _keep_deals_day >= 0 and world.day.day == _keep_deals_day:
+		_keep_deals_day = -1
+		_publish_deals()
+		return
+	_keep_deals_day = -1
 	if new_day:
 		rep_calls = 0
 	var rng := RandomNumberGenerator.new()

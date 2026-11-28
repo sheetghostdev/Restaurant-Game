@@ -48,8 +48,14 @@ const WARN_EVERY_MS := 5000
 ## controls package tunes these when walking, sprinting or dashing change:
 ## a reported position may move at most `move_speed_limit` m/s on average,
 ## with up to `move_burst` metres saved up for dashes and network hitches.
-var move_speed_limit := 6.4 * 1.75
-var move_burst := 6.0
+## Both come from the player's own constants (and the player_speed stat) plus
+## a 25% margin, so a real dash is never rubber-banded but a teleport is.
+const MOVE_MARGIN := 1.25
+var move_speed_limit: float:
+	get: return PlayerCharacter.WALK_SPEED * _speed_stat() * MOVE_MARGIN
+## A dash plus half a second of walking, for hitches.
+var move_burst: float:
+	get: return (PlayerCharacter.DASH_SPEED * PlayerCharacter.DASH_TIME + PlayerCharacter.WALK_SPEED * 0.5) * _speed_stat() * MOVE_MARGIN
 ## Host: how far a client's own idea of its position may be from what the
 ## host accepted before the host snaps it back.
 var snap_distance := 2.5
@@ -632,6 +638,11 @@ func _c_motion(net_id: int, x: float, z: float, yaw: float, mx: float, my: float
 		return
 	p.apply_remote_motion(vet_motion(p, Vector3(x, 0, z)), wrapf(yaw, -PI, PI))
 	p.input_move = Vector2(mx, my).limit_length(1.0)
+
+
+func _speed_stat() -> float:
+	var w := GameWorld.current
+	return maxf(w.stats.mul(&"player_speed"), 1.0) if w and w.stats else 1.0
 
 
 ## Host: how far a client's player may really have moved. Movement is paid

@@ -308,23 +308,37 @@ inspector.
 
 ## Saves
 
-`Saves` writes `user://saves/restaurant.json`:
+`Saves` (`scripts/systems/save_system.gd`) keeps one JSON file per slot in
+`user://saves/` (`slot1` to `slot3`; the old single `restaurant.json` is moved
+into a slot on first start). Format v2:
 
 ```json
 {
-  "version": 1,
-  "meta": {"name", "location", "format", "day", "money", "reputation", "saved_at"},
+  "version": 2,
+  "meta": {"name", "location", "format", "day", "phase", "money", "reputation", "saved_at", ...},
   "layout": {rooms, openings, front_door, delivery_zone, street, built_expansions},
   "entities": [{"k": "fixture", "id": 12, "def": "grill", "st": {...}, "loc": {"cell": [10, 0], "rot": 0}}, ...],
-  "economy": {...}, "deliveries": {"order", "auto", "pending"}, "staff": {}, "build": {"upgrades"},
-  "day": {"day": 3}, "unlocks": []
+  "systems": {"Economy": {...}, "Build": {...}, "Day": {...}, ...}
 }
 ```
 
-Customers, trucks and players are not saved. The game autosaves each morning,
-before the restaurant opens, so the dining room is empty. `Saves.migrate()`
-upgrades older versions step by step; bump `GameConst.SAVE_VERSION` and add a
-step when the format changes.
+- **Systems are discovered.** Any node under `GameWorld/Systems` with
+  `save_data() -> Dictionary` and `load_data(d)` is saved under its node name;
+  `load_data` must accept `{}` and missing keys, and skip unknown ids with a
+  warning. Nothing needs registering.
+- **Safe points only.** Saves are written at the start of a morning, at the
+  results screen and at the start of an evening (`Saves.can_save_now`).
+  Quitting mid-service writes nothing: the game resumes from the last safe
+  point and says so. Customers, trucks and players are not saved.
+- **Atomic writes with backups.** The new save goes to `<slot>.tmp` and is read
+  back; the current file becomes `.bak1.json` (then `.bak2`); the temp file is
+  renamed over the slot. A damaged file is kept as `.damaged-*.json`, never
+  overwritten, and loading falls back to the newest good copy.
+  `load_slot()["status"]` says what happened (`ok`, `backup`, `damaged`,
+  `too_new`, `unplayable`, `none`).
+- **Migration.** Bump `GameConst.SAVE_VERSION` when the format changes and add
+  one `_migrate_vN_to_vM` step in `Saves.migrate()`; old saves are upgraded
+  one version at a time.
 
 ---
 

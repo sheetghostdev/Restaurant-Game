@@ -382,7 +382,8 @@ func _refresh_forecast() -> void:
 		var evening_tip := "Order tomorrow's supplies at the manager's desk: the truck only brings what you order. "
 		if not truck:
 			evening_tip = "Buy equipment, staff and upgrades at the manager's desk. "
-		var tip2 := UITheme.label(evening_tip + "GRAB furniture to pick it up (hold GRAB if something is on it), Q to rotate. Expand at the FOR SALE signs. When you're ready, hold USE on the OPEN sign: lights out, and the next morning's prep starts.", 15, "regular", Pal.UI_INK_SOFT)
+		var rot_dev: int = Inputs.p1_device if Inputs.p1_device >= 0 else Inputs.KB_A
+		var tip2 := UITheme.label(evening_tip + "GRAB furniture to pick it up (hold GRAB if something is on it), %s to rotate. Expand at the FOR SALE signs. When you're ready, hold USE on the OPEN sign: lights out, and the next morning's prep starts." % Inputs.glyph(rot_dev, "alt"), 15, "regular", Pal.UI_INK_SOFT)
 		tip2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tip2.custom_minimum_size = Vector2(270, 0)
 		_forecast_body.add_child(tip2)

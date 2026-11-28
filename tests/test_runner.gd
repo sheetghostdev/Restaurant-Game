@@ -696,6 +696,7 @@ func t_regressions() -> void:
 	check(not fell, "a pile of 4 dirty plates is steady")
 	if p.held():
 		w.despawn(p.held())
+	w.interaction.rng.seed = 1234   # fixed dice: this check must not depend on luck
 	var tall := w.spawn_item(&"dishware", {"p": 10, "dt": true})
 	p.hold(tall)
 	var shards_before := 0

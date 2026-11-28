@@ -41,7 +41,7 @@ the same numbers. Stats are never saved.
 | `staff_wage` | mul | `StaffDef.daily_wage` | `StaffManager.pay_wages`, catalog | Staff Canteen (−10%/level) |
 | `belt_speed` | mul | `Conveyor.travel_time` 1.1 s | `Conveyor.travel_time` getter | Belt Gearbox (+25%/level) |
 | `arm_speed` | mul | `Grabber.interval` 1.4 s | `Grabber.interval` getter | Servo Motors (+20%/level) |
-| `player_speed` | mul | player move speed | **defined, not yet read** (`scripts/player/` is being rewritten by F3) | nothing yet |
+| `player_speed` | mul | player move speed | `player_character.gd`: walk speed and dash speed (so dash distance); the network movement limits scale with it | nothing yet |
 
 Not routed through stats yet: the Morning Paper's day effects
 (`DayManager.rep_mult()`, `tips_mult()`, `equip_mult()`) stay in `DayManager`

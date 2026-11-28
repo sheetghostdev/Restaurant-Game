@@ -535,11 +535,15 @@ func t_save_load() -> void:
 			break
 		w.debug_command("end_service", [])
 		await wait(0.3)
+	w.build.rep_calls = 2
+	w.build.roll_deals(false)
+	var deals := w.build.deals.duplicate()
 	check(Saves.save_game(w), "saved")
 	main.start_offline(true)
 	await wait(0.8)
 	w = GameWorld.current
 	p = w.players()[0]
+	check(w.build.rep_calls == 2 and w.build.deals == deals and not deals.is_empty(), "the rep's calls and today's deals came back (%d calls, %d deals)" % [w.build.rep_calls, w.build.deals.size()])
 	check(w.build.upgrades == levels, "upgrade levels came back (%d upgrades)" % levels.size())
 	check(w.build.blueprints == plans, "and the plans")
 	check(near(w.stats.mul(&"cook_speed"), cook) and near(w.stats.add(&"bin_capacity"), bins), "stats were rebuilt from them (cook ×%.2f, bins +%d)" % [w.stats.mul(&"cook_speed"), int(w.stats.add(&"bin_capacity"))])
@@ -549,6 +553,7 @@ func t_save_load() -> void:
 func t_old_saves() -> void:
 	print("[old saves]")
 	w.build.load_data({})
+	check(w.build.rep_calls == 2, "an old save without deals leaves the rep's calls alone")
 	check(w.build.upgrades.is_empty() and w.stats.mul(&"cook_speed") == 1.0, "{} loads: nothing owned, stats neutral")
 	w.build.load_data({"upgrades": {"extra_plates": 1}})
 	check(w.build.upgrade_level(&"more_plates") == 1, "an old {\"upgrades\": {\"extra_plates\": 1}} loads as one More Plates")
