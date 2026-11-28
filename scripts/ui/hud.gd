@@ -89,6 +89,7 @@ func _ready() -> void:
 	Events.phase_changed.connect(_on_phase)
 	Events.day_results.connect(func(r): results.show_results(r))
 	Events.catalog_requested.connect(func(p, tab): catalog.open_for(p, tab))
+	GuideCard.attach(self)   # hook: T1 (the guide card, today's checklist, the test kitchen tools)
 
 
 # -----------------------------------------------------------------------------
@@ -274,6 +275,7 @@ func _process(delta: float) -> void:
 	_streak.visible = sk >= 2 and d.phase in [GameConst.Phase.SERVICE, GameConst.Phase.CLOSING]
 	if _streak.visible:
 		_streak.text = "STREAK ×%d · tips +%d%%" % [sk, roundi(world.day.tip_bonus() * 100.0)]
+	Sandbox.dress_hud(self)   # hook: T1
 	_update_chips()
 	_keep_clear()
 	_forecast.visible = (d.phase == GameConst.Phase.MORNING or d.phase == GameConst.Phase.EVENING) and not paper.visible

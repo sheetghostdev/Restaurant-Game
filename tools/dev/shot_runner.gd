@@ -317,6 +317,8 @@ func _run_scenario() -> void:
 			await get_tree().create_timer(1.0).timeout
 			if scenario == "paper_picked":
 				w.day.choose_headline(0)
+		"guide", "tipslog", "checklist", "kitchen_tools":   # hook: T1
+			await _teaching_scenario(w)   # hook: T1
 		"catalog":
 			var p2: PlayerCharacter = w.players()[0]
 			# --tab=upgrades|workshop|... opens that tab; --bought shows a
@@ -365,6 +367,84 @@ func _run_scenario() -> void:
 					await get_tree().create_timer(0.5).timeout
 					w.hud.catalog._scroll.scroll_vertical = int(a.substr(9))
 			await get_tree().create_timer(1.5).timeout
+
+
+## hook: T1. --scenario=guide --step=N|id (a step of the guided first day),
+## tipslog (the pause menu's tips log, filled; --step=topic), checklist
+## (prep with crates still on the dock), kitchen_tools (a test kitchen with
+## test tables; --modal gives its tools the focus).
+func _teaching_scenario(w: GameWorld) -> void:
+	var step := "0"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--step="):
+			step = a.substr(7)
+	GuideMemory.use_path("user://shot_guide.json")
+	GuideMemory.reset()
+	var setup: Dictionary = main.setup_from_args()
+	match scenario:
+		"guide":
+			setup.merge({"teach": true, "guide": true}, true)
+			main.start_offline(false, setup)
+			await get_tree().create_timer(0.6).timeout
+			w = _world()
+			var tu := w.tutorial
+			var i := int(step) if step.is_valid_int() else tu.walk_ids().find(step)
+			i = clampi(i, 0, tu.walk_ids().size() - 1)
+			var id: String = tu.walk_ids()[i]
+			if id in ["order", "ticket", "serve", "clear", "wash", "bin", "real_table"]:
+				w.day.open_restaurant()
+			tu._walk_i = tu.walk_ids().find("order") if id in ["ticket", "serve"] else i
+			tu._entered = false
+			await get_tree().create_timer(1.5).timeout
+			if id in ["order", "ticket", "serve"]:
+				Engine.time_scale = 4.0
+				var t := 0.0
+				while t < 30.0 and tu.guest_state() != CustomerGroup.State.READY:
+					await get_tree().create_timer(0.5).timeout
+					t += 0.5
+				Engine.time_scale = 1.0
+				if id != "order" and tu.guest:
+					w.players()[0].global_position = tu.guest.tables[0].global_position + Vector3(1.2, 0, 0)
+					tu.guest.take_order(w.players()[0])
+					await get_tree().create_timer(1.5).timeout
+		"tipslog":
+			setup.merge({"teach": true, "guide": true}, true)
+			main.start_offline(false, setup)
+			await get_tree().create_timer(0.6).timeout
+			w = _world()
+			for st in GuideScript.walkthrough(w.tutorial):
+				GuideMemory.remember(String(st["id"]), String(st["topic"]), String(st["text"]))
+			for t in GuideScript.tips(w.tutorial):
+				for st in t["steps"]:
+					GuideMemory.remember(String(st["id"]), String(st["topic"]), String(st["text"]))
+			w.tutorial.skip_walk()
+			w.hud.pause_menu.open()
+			for c in w.hud.pause_menu.get_children():
+				if c is GuideTipsLog:
+					(c as GuideTipsLog).open()
+					await get_tree().create_timer(0.3).timeout
+					(c as GuideTipsLog).show_topic(step if GuideScript.TOPICS.has(step) else "cooking")
+		"checklist":
+			setup.merge({"teach": true}, true)
+			main.start_offline(false, setup)
+			await get_tree().create_timer(9.0).timeout
+			if step == "paper":
+				# Day 2: the first Morning Paper, with its tip.
+				w = _world()
+				w.day.day = 2
+				w.day.held = true   # no hazard warning taking the tip's place
+				w.day._begin_morning(false)
+				await get_tree().create_timer(2.5).timeout
+		"kitchen_tools":
+			setup["mode"] = "kitchen"
+			main.start_offline(false, setup)
+			await get_tree().create_timer(1.0).timeout
+			w = _world()
+			w.sandbox.send_table("", "")
+			w.sandbox.fill_tickets()
+			await get_tree().create_timer(6.0).timeout
+			if "--modal" in OS.get_cmdline_user_args():
+				(w.hud.get_node("SandboxPanel") as SandboxPanel).open_modal()
 
 
 func _stage_kitchen(w: GameWorld) -> void:

@@ -32,6 +32,9 @@ var goals: Array = []         ## today's goals: {id, text, target, reward, done}
 var paper := {}
 var today := {}               ## the chosen headline's effects (see MorningPaper)
 var _booked := {"seen": 0, "lost": 0, "party_happy": false}
+## hook: T1. The guided first day (and the test kitchen) hold the clock: no
+## countdown, no closing time, no scheduled guests or events, no rating change.
+var held := false
 
 ## Last orders: guests still here this long after closing are shown out.
 const CLOSING_LIMIT := 150.0
@@ -191,7 +194,7 @@ func _begin_morning(first_day: bool, from_load := false) -> void:
 func open_early() -> void:
 	if phase != GameConst.Phase.MORNING:
 		return
-	if not _warned.has("guests"):
+	if not _warned.has("guests") and not held:   # hook: T1
 		_warned["guests"] = true
 		world.customers.early_arrival()
 	open_restaurant()
@@ -360,6 +363,8 @@ func apply_shared_paper(d: Dictionary) -> void:
 
 
 func rep_mult() -> float:
+	if held:   # hook: T1
+		return 0.0
 	return float(today.get("rep_mult", 1.0))
 
 
@@ -678,7 +683,7 @@ func _physics_process(delta: float) -> void:
 		return
 	match phase:
 		GameConst.Phase.MORNING:
-			if auto_open and not paper_pending():
+			if auto_open and not paper_pending() and not held:   # hook: T1
 				prep_left = maxf(prep_left - delta, 0.0)
 			hour = morning_hour() + 3.0 * (1.0 - prep_left / maxf(prep_total, 1.0))
 			for w in [30, 10]:
@@ -692,7 +697,8 @@ func _physics_process(delta: float) -> void:
 			if prep_left <= 0.0:
 				open_restaurant()
 		GameConst.Phase.SERVICE:
-			elapsed += delta
+			if not held:   # hook: T1
+				elapsed += delta
 			var span := float(world.format.close_hour - world.format.open_hour)
 			hour = world.format.open_hour + span * elapsed / world.format.service_seconds
 			if hour >= world.format.close_hour:
@@ -729,6 +735,18 @@ func _physics_process(delta: float) -> void:
 
 ## The clock follows the restaurant's hours: a coffee shop's prep starts
 ## before dawn, a bar's evening planning happens after midnight.
+## hook: T1. The test kitchen opens and closes its doors at will, without
+## the rest of a day's transitions.
+func set_phase_quietly(p: int) -> void:
+	phase = p
+	if p == GameConst.Phase.MORNING:
+		hour = morning_hour()
+	elif p == GameConst.Phase.SERVICE:
+		hour = float(world.format.open_hour)
+		elapsed = 0.0
+	_phase_changed()
+
+
 func morning_hour() -> float:
 	return world.format.open_hour - 3.0
 

@@ -290,6 +290,8 @@ func stars_reached() -> float:
 func on_reputation(rep: float) -> void:
 	if not Net.is_authority() or world == null or world.day == null:
 		return
+	if world.sandbox and world.sandbox.active:   # hook: T1 (the test kitchen earns nothing)
+		return
 	if rep > best_stars:
 		best_stars = rep
 	if not world.tour.is_empty() or closed:

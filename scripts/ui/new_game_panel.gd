@@ -24,6 +24,9 @@ var _seed: LineEdit
 var _difficulty := 1
 var _diff_btns: Array[Button] = []
 var _diff_blurb: Label
+var _guide: CheckBox           # hook: T1 ("Show me how": the guided first day)
+var _kitchen_open: Button      # hook: T1 (open the saved test kitchen)
+var _go_btn: Button            # hook: T1
 
 
 static func make() -> NewGamePanel:
@@ -47,7 +50,8 @@ func _ready() -> void:
 	var how := HBoxContainer.new()
 	how.add_theme_constant_override("separation", 10)
 	v.add_child(how)
-	for m in [["career", "Career", "Grow one restaurant to five stars and the Grand Review"], ["tour", "Franchise Tour", "%d places × %d days, each busier: hit the goal to move on" % [Tour.LEGS.size(), Tour.DAYS]]]:
+	for m in [["career", "Career", "Grow one restaurant to five stars and the Grand Review"], ["tour", "Franchise Tour", "%d places × %d days, each busier: hit the goal to move on" % [Tour.LEGS.size(), Tour.DAYS]],
+			["kitchen", "Test Kitchen", "Everything free, no guests unless you send them"]]:   # hook: T1
 		var mid: String = m[0]
 		var b := Button.new()
 		b.toggle_mode = true
@@ -143,10 +147,18 @@ func _ready() -> void:
 	var sp2 := Control.new()
 	sp2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(sp2)
+	_guide = CheckBox.new()   # hook: T1
+	_guide.text = "Show me how"   # hook: T1
+	_guide.tooltip_text = "A guided first day: learn the kitchen step by step, at your own pace."   # hook: T1
+	_guide.button_pressed = GuideMemory.should_offer_walk()   # hook: T1
+	row.add_child(_guide)   # hook: T1
+	_kitchen_open = UITheme.button("Open my saved kitchen", func(): _go_kitchen_saved(), 20)   # hook: T1
+	row.add_child(_kitchen_open)   # hook: T1
 	var host := UITheme.button("Host Online", func(): _go(true), 20)
 	row.add_child(host)
 	var go := UITheme.button("Open for Business!", func(): _go(false), 24)
 	go.name = "Go"
+	_go_btn = go   # hook: T1
 	row.add_child(go)
 	_status = UITheme.label("", 17, "bold", Pal.UI_BAD)
 	v.add_child(_status)
@@ -249,6 +261,7 @@ func _pick_mode(m: String) -> void:
 		(_loc_cards[k] as Button).disabled = tour and k != Tour.LEGS[0]
 	if tour:
 		_pick_location(Tour.LEGS[0])
+	_kitchen_mode_ui()   # hook: T1
 
 
 func _pick_location(id: StringName) -> void:
@@ -276,14 +289,37 @@ func _pick_format(id: StringName) -> void:
 
 
 func _go(host: bool) -> void:
-	if Saves.has_save() and not _confirm:
+	var kitchen := mode == "kitchen"   # hook: T1
+	if (Sandbox.has_saved_kitchen() if kitchen else Saves.has_save()) and not _confirm:   # hook: T1
 		_confirm = true
-		_status.text = "This replaces your current restaurant. Press again to confirm."
+		_status.text = "This replaces your saved test kitchen. Press again to confirm." if kitchen else "This replaces your current restaurant. Press again to confirm."   # hook: T1
 		Audio.play_ui(&"error")
 		return
 	var setup := {"location": String(location_id), "format": String(format_id), "name": _name.text.strip_edges(), "mode": mode, "strike": _strike.button_pressed,
 		"seed": _seed.text.strip_edges(), "difficulty": _difficulty}
+	if not kitchen:   # hook: T1 (tips on in a real game; the guided day if asked for)
+		setup["teach"] = true   # hook: T1
+		setup["guide"] = _guide != null and _guide.button_pressed   # hook: T1
 	started.emit(setup, host)
+
+
+## hook: T1. The test kitchen: no guided day, a confirm over its own slot,
+## and a way back into the saved one.
+func _kitchen_mode_ui() -> void:
+	var k := mode == "kitchen"
+	if _guide:
+		_guide.visible = not k
+	if _kitchen_open:
+		_kitchen_open.visible = k and Sandbox.has_saved_kitchen()
+	if _go_btn:
+		_go_btn.text = "Open a New Test Kitchen" if k else "Open for Business!"
+	if _status and k and Sandbox.has_saved_kitchen() and not _confirm:
+		_status.text = ""
+	_confirm = false
+
+
+func _go_kitchen_saved() -> void:
+	started.emit({"mode": "kitchen", "continue": true, "location": String(location_id), "format": String(format_id)}, false)
 
 
 func _pick_difficulty(lvl: int) -> void:
