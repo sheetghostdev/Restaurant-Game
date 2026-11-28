@@ -284,10 +284,14 @@ func add_local_player(device: int, pname := "") -> PlayerCharacter:
 	return p
 
 
+## Host: a player for another machine (`pname` "" = the player colour's name,
+## for a joining machine's second, third... player).
 func add_remote_player(peer_id: int, pname: String) -> PlayerCharacter:
 	var index := _free_index()
 	if index < 0:
 		return null
+	if pname == "":
+		pname = Pal.PLAYER_COLOR_NAMES[index]
 	var pos := _player_spawn(index)
 	var p := spawn_entity(&"player", &"player", {"i": index, "peer": peer_id, "n": pname, "dev": 0}, {"pos": [pos.x, 0, pos.z], "yaw": 0.0}) as PlayerCharacter
 	Events.player_joined.emit(p)

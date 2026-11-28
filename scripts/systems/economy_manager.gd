@@ -26,6 +26,8 @@ func can_afford(amount: float) -> bool:
 
 
 func spend(amount: float, label: String) -> bool:
+	if not (amount >= 0.0) or is_inf(amount):  # hook: F2 (spending a negative amount would add money)
+		return false
 	if not can_afford(amount):
 		Events.notify("Not enough money for %s" % label, &"error")
 		Audio.play_ui(&"error")

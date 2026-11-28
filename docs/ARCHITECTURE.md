@@ -227,6 +227,16 @@ and checks the client sees the market stalls, the timetable and the doors
 locking when it leaves. `tests/net_tour_test.tscn` franchises a Tour to the
 next place and checks the client follows.
 
+* Handshake: the client's hello carries the build version, `Net.PROTOCOL`,
+  a fingerprint of every content id, and its name. The host refuses a
+  mismatch, a full game or a bad name with a reason the client shows, and
+  ignores a second hello. Only peers past the hello get broadcasts or may
+  send requests, motion and buttons. Requests are checked by the registry
+  (types, host-only, phases); errors a request causes go to its sender only.
+  Reported positions are clamped to a speed budget (`Net.move_speed_limit`,
+  `Net.move_burst`) and the lot, with a `_s_snap` correction to the client.
+  `tests/net_guard_test`, `tests/net_three_test` (host + two joiners) and
+  `tests/netcore_test` (single process) cover this.
 * Rebuilding the world mid-session (the Franchise Tour moving to its next
   place): the host relaunches its own world, then `Net.reinit_peers()` sends
   `_s_world_reinit` and every client tears down and redoes the late-join
@@ -324,7 +334,10 @@ step when the format changes.
    Otherwise add a manager under `Systems/` and reach it via `world.<name>`.
 2. Mutate state only when `Net.is_authority()` is true. Call `mark_dirty()` on
    entities, or `world.replicator.publish(key, data)` for manager state, and
-   handle that key in `Replicator.apply_shared`.
+   register what clients do with it: `Replicator.register_channel(key,
+   apply)` (static, so it works from your `_ready()`). UI actions are
+   `Net.register_request(action, handler, {"args": [...], "host_only",
+   "phases"})`; the built-in ones are in `scripts/networking/requests.gd`.
 3. Persist it: entity state is automatic. For a manager, add `save_data` and
    `load_data` and wire them into `GameWorld.make_save` and `load_save`.
 4. Add a check to `tests/test_runner.gd`.

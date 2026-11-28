@@ -8,6 +8,9 @@ extends Node
 ##   motion           — unreliable, moving actors and vehicles, ~20 Hz
 ##   shared           — reliable, manager state (day, economy, orders, layout...)
 ## The same entity records are used for late-join snapshots and save files.
+##
+## Shared channels are registered by key (`register_channel`); the built-in
+## ones are in NetChannels. Only peers that passed Net's handshake get data.
 
 const STATE_HZ := 15.0
 const MOTION_HZ := 20.0
@@ -22,9 +25,46 @@ var _state_t := 0.0
 var _motion_t := 0.0
 var _last_motion := {}
 
+## key -> {"apply": Callable(data: Dictionary), "snapshot": bool}. Static so a
+## system can register from its own _ready(), before the world is ready.
+static var _channels := {}
+static var _builtin: NetChannels
+static var _unknown_warned := {}
+
 
 func _ready() -> void:
 	world = get_parent().get_parent() as GameWorld
+	if _builtin == null:
+		_builtin = NetChannels.new()
+		_builtin.register_all()
+
+
+## Registers what clients do with shared state `key`: `apply(data)` runs on
+## every client when the host publishes it. `snapshot` false marks a one-off
+## event (results) that late joiners must not replay. Registering again
+## replaces the channel.
+static func register_channel(key: StringName, apply: Callable, snapshot := true) -> void:
+	_channels[key] = {"apply": apply, "snapshot": snapshot}
+
+
+static func has_channel(key: StringName) -> bool:
+	return _channels.has(key)
+
+
+## Forgets every channel (Net does this at exit: static storage must not
+## outlive the scripts its callables point into).
+static func clear_channels() -> void:
+	_channels.clear()
+	_builtin = null
+
+
+## Channels registered by this world's own systems go with it.
+func _exit_tree() -> void:
+	for k in _channels.keys():
+		var apply: Callable = _channels[k]["apply"]
+		var o := apply.get_object()
+		if o == null or not is_instance_valid(o) or (o is Node and world and world.is_ancestor_of(o)):
+			_channels.erase(k)
 
 
 func _active() -> bool:
@@ -74,16 +114,16 @@ func _physics_process(delta: float) -> void:
 				_dirty.erase(e.net_id)
 		_spawns.clear()
 		if not recs.is_empty():
-			Net._s_spawn.rpc(recs)
+			Net.send_all(&"_s_spawn", [recs])
 	if not _despawns.is_empty():
 		# State first: an item dropped by a leaving player (or a fixture it was
 		# carrying) must reach the floor on clients before its holder is freed.
 		_flush_state()
-		Net._s_despawn.rpc(_despawns.duplicate())
+		Net.send_all(&"_s_despawn", [_despawns.duplicate()])
 		_despawns.clear()
 	if not _shared_dirty.is_empty():
 		for k in _shared_dirty:
-			Net._s_shared.rpc(String(k), _shared_dirty[k])
+			Net.send_all(&"_s_shared", [String(k), _shared_dirty[k]])
 		_shared_dirty.clear()
 	_state_t -= delta
 	if _state_t <= 0.0 and not _dirty.is_empty():
@@ -104,7 +144,7 @@ func _physics_process(delta: float) -> void:
 				row.append_array(m)
 				mb.push_back(row)
 		if not mb.is_empty():
-			Net._s_motion.rpc(mb)
+			Net.send_all(&"_s_motion", [mb])
 
 
 func _flush_state() -> void:
@@ -116,7 +156,7 @@ func _flush_state() -> void:
 			batch.push_back([id, e.get_state(), e.get_location()])
 	_dirty.clear()
 	if not batch.is_empty():
-		Net._s_state.rpc(batch)
+		Net.send_all(&"_s_state", [batch])
 
 
 ## Full world for a newly joined peer.
@@ -129,7 +169,9 @@ func send_snapshot(peer: int) -> void:
 	recs.sort_custom(func(a, b): return GameWorld.KIND_ORDER.find(a["k"]) < GameWorld.KIND_ORDER.find(b["k"]))
 	Net._s_spawn.rpc_id(peer, recs)
 	for k in shared:
-		Net._s_shared.rpc_id(peer, String(k), shared[k])
+		var ch: Dictionary = _channels.get(k, {})
+		if ch.get("snapshot", true):
+			Net._s_shared.rpc_id(peer, String(k), shared[k])
 
 
 # -----------------------------------------------------------------------------
@@ -184,21 +226,11 @@ func apply_motion(batch: Array) -> void:
 
 func apply_shared(key: StringName, data: Dictionary) -> void:
 	shared[key] = data
-	match key:
-		&"day": world.day.apply_shared(data)
-		&"economy": world.economy.apply_shared(data)
-		&"orders": world.orders.apply_shared(data)
-		&"inventory": world.inventory.apply_shared(data)
-		&"forecast": world.disasters.apply_shared_forecast(data)
-		&"standing": world.deliveries.apply_shared_standing(data)
-		&"menu": world.orders.apply_shared_menu(data)
-		&"power": world.disasters.apply_shared_power(data)
-		&"train", &"orbit":
-			if world.theme_node and world.theme_node.has_method("apply_shared"):
-				world.theme_node.apply_shared(data)
-		&"results": Events.day_results.emit(data)
-		&"tour": world.tour = data
-		&"paper": world.day.apply_shared_paper(data)
-		&"deals": world.build.apply_shared_deals(data)
-		&"layout":
-			world.grid.load_layout(data)
+	var ch: Dictionary = _channels.get(key, {})
+	var apply: Callable = ch.get("apply", Callable())
+	if not apply.is_valid():
+		if not _unknown_warned.has(key):
+			_unknown_warned[key] = true
+			push_warning("Replicator: no channel registered for '%s'" % key)
+		return
+	apply.call(data)
