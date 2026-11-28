@@ -40,6 +40,13 @@ func _valid(c: Vector2i) -> bool:
 
 
 func rebuild() -> void:
+	var _pt := PerfProbe.t0()
+	PerfProbe.count(&"nav.rebuilds")
+	_rebuild()
+	PerfProbe.add(&"nav.rebuild", _pt)
+
+
+func _rebuild() -> void:
 	_dirty = false
 	astar.clear()
 	_origin = grid.lot.position
@@ -81,6 +88,14 @@ func _ensure() -> void:
 ## Returns world-space waypoints (y = 0) from `from` to the centre of `to_cell`.
 func find_path(from: Vector3, to_cell: Vector2i, smooth := true) -> Array[Vector3]:
 	_ensure()
+	var _pt := PerfProbe.t0()
+	PerfProbe.count(&"nav.paths")
+	var out := _find_path(from, to_cell, smooth)
+	PerfProbe.add(&"nav.find_path", _pt)
+	return out
+
+
+func _find_path(from: Vector3, to_cell: Vector2i, smooth: bool) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	var fc := GameConst.world_to_cell(from)
 	if not _valid(fc) or not _valid(to_cell):

@@ -237,7 +237,9 @@ func leave_game() -> void:
 func _physics_process(delta: float) -> void:
 	if is_local():
 		_read_local_input()
-		_move(delta)
+		# An online client too slow for the engine's step cap moves its own
+		# player in real time, like the host's guests and food (GameClock).
+		_move(delta if Net.is_authority() else delta * GameClock.catchup())
 		if not Net.is_authority():
 			Net.send_player_state(self)
 	elif _has_remote:
@@ -317,7 +319,9 @@ func _move(delta: float) -> void:
 	_update_facing(mv, mag)
 	var stat := _speed_stat()
 	var speed := WALK_SPEED * _speed_factor() * stat
+	var _pt := PerfProbe.t0()
 	var slippery := world != null and world.disasters != null and world.disasters.is_slippery(global_position)
+	PerfProbe.add(&"player.slippery", _pt)
 	var horiz := Vector3(velocity.x, 0, velocity.z)
 	_contact = Vector3.ZERO
 	# --- Dash: on its own button, short, with a brief cooldown ---
@@ -338,12 +342,21 @@ func _move(delta: float) -> void:
 			_dash_cd = DASH_COOLDOWN
 	else:
 		horiz = _steer(horiz, mv, mag, speed, delta, slippery)
+	_pt = PerfProbe.t0()
 	velocity = horiz + _separation() + _contact
+	PerfProbe.add(&"player.separation", _pt)
 	var start := global_position
+	var pd := get_physics_process_delta_time()
+	if pd > 0.0 and delta > pd * 1.0001:
+		velocity *= delta / pd   # a catch-up step (GameClock): the same move, longer
+	_pt = PerfProbe.t0()
 	move_and_slide()
+	PerfProbe.add(&"player.move_and_slide", _pt)
 	_record_wall()
 	if mag > 0.5 or _dash_t > 0.0:
+		_pt = PerfProbe.t0()
 		_corner_assist(start, horiz, delta)
+		PerfProbe.add(&"player.corner_assist", _pt)
 	# Keep our own intent as momentum (not what the wall left of it), so
 	# sliding off a corner carries on at full speed.
 	velocity = horiz
@@ -441,20 +454,50 @@ func _corner_assist(start: Vector3, wanted: Vector3, delta: float) -> void:
 		return
 	var side := Vector3(-dir.z, 0, dir.x)
 	var probe := dir * maxf(want_len, 0.06)
+	# A sideways sweep that is blocked stays blocked for every longer shift
+	# the same way (the longer sweep passes through the same contact), so
+	# that side is not tested again: the same answer for fewer physics
+	# queries (Q1).
+	var blocked_l := false
+	var blocked_r := false
 	for k in CORNER_NUDGE:
 		for s in [1.0, -1.0]:
+			if (blocked_l if s > 0.0 else blocked_r):
+				continue
 			var off: Vector3 = side * s * k
+			if test_move(global_transform, off):
+				if s > 0.0:
+					blocked_l = true
+				else:
+					blocked_r = true
+				continue
 			var from := global_transform.translated(off)
-			if test_move(global_transform, off) or test_move(from, probe):
+			if test_move(from, probe):
 				continue
 			move_and_collide(off.normalized() * minf(k, NUDGE_SPEED * delta) + dir * minf(want_len, 0.04))
 			return
 
 
+## Everyone in the "actors" group, looked up once per physics step for all
+## players instead of once per player (Q1).
+static var _actors: Array = []
+static var _actors_step := -1
+
+
+func _actors_now() -> Array:
+	var f := Engine.get_physics_frames()
+	if f != _actors_step:
+		_actors_step = f
+		_actors = get_tree().get_nodes_in_group(&"actors")
+	return _actors
+
+
 func _separation() -> Vector3:
 	var push := Vector3.ZERO
 	var anchored := is_anchored()
-	for a in get_tree().get_nodes_in_group(&"actors"):
+	for a in _actors_now():
+		if not is_instance_valid(a):
+			continue
 		if a == self:
 			continue
 		var n := a as Node3D

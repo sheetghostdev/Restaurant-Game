@@ -146,6 +146,8 @@ var _burn_stage := {}         ## Cooker -> last stage index seen
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Taps are forgotten after everyone has read this physics step (Q1).
+	process_physics_priority = 100000
 	load_bindings()
 	_setup_ui_actions()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
@@ -339,9 +341,10 @@ func set_option(key: String, value: Variant) -> void:
 
 func _down(device: int, action: String) -> bool:
 	var codes := binding_codes(device, action)
+	var taps := _taps_phys if Engine.is_in_physics_frame() else _taps_proc
 	if device < PAD_BASE:
 		for k in codes:
-			if Input.is_physical_key_pressed(k):
+			if Input.is_physical_key_pressed(k) or (not taps.is_empty() and taps.has(k)):
 				return true
 		return false
 	var pad := device - PAD_BASE
@@ -349,9 +352,40 @@ func _down(device: int, action: String) -> bool:
 		if c >= 100:
 			if Input.get_joy_axis(pad, c - 100) > 0.5:
 				return true
-		elif Input.is_joy_button_pressed(pad, c):
+		elif Input.is_joy_button_pressed(pad, c) or (not taps.is_empty() and taps.has(Vector2i(pad, c))):
 			return true
 	return false
+
+
+# -----------------------------------------------------------------------------
+# Taps shorter than a frame (Q1)
+# -----------------------------------------------------------------------------
+# Buttons are read as "is it down now?", once per physics step. On a slow
+# machine one frame can be longer than a quick tap: the key goes down and up
+# between two reads and the press was lost. Every press seen as an event
+# counts as down for the next physics step (and the next frame's _process
+# readers) even if it was already let go.
+
+## Keys (physical keycode) and pad buttons (Vector2i(pad, button)) pressed
+## since the last physics step / the last frame.
+var _taps_phys := {}
+var _taps_proc := {}
+
+
+func _note_tap(event: InputEvent) -> void:
+	var key: Variant = null
+	if event is InputEventKey:
+		key = (event as InputEventKey).physical_keycode
+	elif event is InputEventJoypadButton:
+		key = Vector2i(event.device, (event as InputEventJoypadButton).button_index)
+	if key != null:
+		_taps_phys[key] = true
+		_taps_proc[key] = true
+
+
+func _physics_process(_delta: float) -> void:
+	if not _taps_phys.is_empty():
+		_taps_phys.clear()
 
 
 func _kb_dir(device: int) -> Vector2:
@@ -480,6 +514,7 @@ func _event_code(event: InputEvent) -> int:
 func _input(event: InputEvent) -> void:
 	if capturing or not event.is_pressed() or event.is_echo():
 		return
+	_note_tap(event)
 	var dev := _device_of(event)
 	if dev < 0:
 		return
@@ -528,9 +563,11 @@ func _process(delta: float) -> void:
 		_hide_notice()
 	var w := GameWorld.current
 	if w == null or not is_instance_valid(w) or get_tree().paused:
+		_taps_proc.clear()
 		return
 	_poll_back(w, delta)
 	_scan_burns(w, delta)
+	_taps_proc.clear()
 
 
 ## "back": a tap toggles the overview camera; holding it leaves the game (for

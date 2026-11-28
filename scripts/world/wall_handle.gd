@@ -64,6 +64,10 @@ func interact_perform(actor: Node, verb: int, delta: float) -> bool:
 	return true
 
 
+## The hold winds back on the same clock it builds up on (physics, Q1).
+func _physics_process(delta: float) -> void:
+	_hold = maxf(_hold - delta * 0.3, 0.0)
+
+
 func _process(delta: float) -> void:
 	_marker.rotation.y += delta * 1.5
-	_hold = maxf(_hold - delta * 0.3, 0.0)

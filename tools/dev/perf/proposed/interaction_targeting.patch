@@ -1,0 +1,52 @@
+--- a/scripts/interaction/interaction_system.gd	2026-11-28 13:30:13.966198928 +0000
++++ b/scripts/interaction/interaction_system.gd	2026-11-28 13:30:21.713872432 +0000
+@@ -183,8 +183,9 @@
+ 	var probe := pos + fwd * PROBE
+ 	var score := Vector2(tp.x - probe.x, tp.z - probe.z).length()
+ 	var g := _query(cand, p, GameConst.Verb.GRAB)
+-	var u := _query(cand, p, GameConst.Verb.USE)
+-	if g.is_empty() and u.is_empty():
++	# USE only matters when GRAB has nothing to say: don't build its label
++	# for every candidate every step (same score).
++	if g.is_empty() and _query(cand, p, GameConst.Verb.USE).is_empty():
+ 		score += 0.9
+ 	elif held and not g.is_empty():
+ 		if is_destructive(cand, p):
+@@ -221,15 +222,34 @@
+ 			var f := world.grid.fixture_at(c + Vector2i(dx, dz))
+ 			if f and not f.lifted and not out.has(f):
+ 				out.push_back(f)
+-	for it in world.items_root.get_children():
+-		if it is Item and (it as Item).global_position.distance_squared_to(pos) < 4.0:
++	_refresh_lists()
++	for it in _loose:
++		if is_instance_valid(it) and it is Item and (it as Item).get_parent() == world.items_root and (it as Item).global_position.distance_squared_to(pos) < 4.0:
+ 			out.push_back(it)
+-	for n in get_tree().get_nodes_in_group(&"interactables"):
++	for n in _interactables:
++		if not is_instance_valid(n):
++			continue
+ 		if n is Node3D and (n as Node3D).global_position.distance_squared_to(pos) < 6.0:
+ 			out.push_back(n)
+ 	return out
+ 
+ 
++## Loose items and interactables, listed once per physics step for every
++## player instead of once per player.
++var _loose: Array = []
++var _interactables: Array = []
++var _lists_step := -1
++
++
++func _refresh_lists() -> void:
++	var f := Engine.get_physics_frames()
++	if f == _lists_step:
++		return
++	_lists_step = f
++	_loose = world.items_root.get_children()
++	_interactables = get_tree().get_nodes_in_group(&"interactables")
++
++
+ ## Walking with a tall dirty pile: the higher it is, the likelier it falls.
+ func _check_stack(p: PlayerCharacter, delta: float) -> void:
+ 	var last: Vector3 = _last_pos.get(p, p.global_position)
