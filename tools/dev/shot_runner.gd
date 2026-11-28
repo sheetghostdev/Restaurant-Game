@@ -222,7 +222,26 @@ func _run_scenario() -> void:
 				w.day.choose_headline(0)
 		"catalog":
 			var p2: PlayerCharacter = w.players()[0]
-			w.hud.catalog.open_for(p2)
+			# --tab=upgrades|workshop|... opens that tab; --bought shows a
+			# restaurant a few days in, with some upgrades and plans owned.
+			var tab := ""
+			for a in OS.get_cmdline_user_args():
+				if a.begins_with("--tab="):
+					tab = a.substr(6)
+			if "--bought" in OS.get_cmdline_user_args():
+				w.day.day = 3
+				w.economy.reputation = 1.6
+				w.economy.earn(3000.0, "shot")
+				for id in ["sharp_knives", "sharp_knives", "hot_burners", "more_plates", "warm_welcome"]:
+					w.build.buy_upgrade(StringName(id))
+				w.build.buy_blueprint(&"bp_conveyor")
+				w.build.buy_upgrade(&"belt_gearbox")
+				w.economy.money = 420.0
+			w.hud.catalog.open_for(p2, tab)
+			for a in OS.get_cmdline_user_args():
+				if a.begins_with("--scroll="):
+					await get_tree().create_timer(0.5).timeout
+					w.hud.catalog._scroll.scroll_vertical = int(a.substr(9))
 			await get_tree().create_timer(1.5).timeout
 
 

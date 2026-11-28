@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_vku85"]
+
+[resource]
+script = ExtResource("1_vku85")
+id = &"staff_training"
+display_name = "Staff Training"
+category = "staff"
+icon = "staff:waiter"
+max_level = 3
+prices = PackedFloat32Array(120, 280, 560)
+price = 120.0
+effects = {
+&"staff_speed": {
+"mul": 0.1
+}
+}
+unlock_day = 2
+description = "An afternoon course for your hired help. They work and walk faster."

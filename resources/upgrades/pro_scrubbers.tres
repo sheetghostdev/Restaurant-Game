@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_re8nn"]
+
+[resource]
+script = ExtResource("1_re8nn")
+id = &"pro_scrubbers"
+display_name = "Pro Scrubbers"
+icon = "fixture:sink"
+max_level = 3
+prices = PackedFloat32Array(70, 160, 320)
+price = 70.0
+effects = {
+&"wash_speed": {
+"mul": 0.2
+}
+}
+description = "Stiff brushes for the sink and a hotter rinse for the dishwasher."

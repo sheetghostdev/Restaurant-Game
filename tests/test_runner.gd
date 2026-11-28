@@ -1091,6 +1091,7 @@ func t_close_day() -> void:
 	check(w.grid.wall_between(Vector2i(-3, 8), Vector2i(-3, 9)), "patio fence blocks the street")
 	check(not w.grid.wall_between(Vector2i(-1, 4), Vector2i(0, 4)), "patio door opens to the dining room")
 	check(w.grid.nav.reachable(w.grid.street_point("spawn_a"), Vector2i(-2, 4)), "patio reachable via the front door")
+	w.build.blueprints.push_back(&"bp_conveyor")   # belts need their plans now (F4)
 	check(w.build.buy_fixture(&"conveyor"), "ordered a conveyor")
 	# Supplier deals: a few things on sale today; the rep swaps them.
 	check(w.build.deals.size() == 3, "three supplier deals today (%s)" % ", ".join(w.build.deals))

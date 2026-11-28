@@ -26,7 +26,7 @@ func perform(actor: Node, verb: int, delta: float) -> bool:
 	if not broken or verb != GameConst.Verb.USE:
 		return false
 	var speed: float = actor.get("work_speed") if actor.get("work_speed") != null else 1.0
-	progress += delta * speed
+	progress += delta * speed * stat_mul(&"repair_speed")   # hook: F4
 	_sound_t -= delta
 	if _sound_t <= 0.0:
 		_sound_t = 0.45

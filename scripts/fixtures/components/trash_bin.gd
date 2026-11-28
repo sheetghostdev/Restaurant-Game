@@ -2,7 +2,8 @@ class_name TrashBin
 extends FixtureComponent
 ## Throw away food, scrape plates, and take the bag out when it's full.
 
-@export var capacity := 12
+@export var capacity := 12:
+	get: return capacity + int(stat_add(&"bin_capacity"))   # hook: F4
 @export var lid_path: NodePath
 @export var outdoor_dumpster := false   ## Accepts bags, crates and anything big.
 

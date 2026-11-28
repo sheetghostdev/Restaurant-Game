@@ -71,7 +71,7 @@ func server_tick(delta: float) -> void:
 	if not burning:
 		return
 	intensity = minf(intensity + delta * 0.035, 1.0)
-	_spread_t += delta
+	_spread_t += delta * stat_mul(&"fire_spread")   # hook: F4
 	_burn_t += delta
 	# Food in the fire keeps burning.
 	for s in fixture.slots:

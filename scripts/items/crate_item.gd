@@ -72,7 +72,7 @@ func is_perishable() -> bool:
 func server_tick(delta: float) -> void:
 	if not is_perishable() or is_cold():
 		return
-	spoil_time += delta / Difficulty.factor("spoil")
+	spoil_time += delta / Difficulty.factor("spoil") * Stats.mul_of(world, &"spoil_rate")   # hook: F4
 	var cd := content_def()
 	if spoil_time >= cd.spoil_seconds:
 		spoil()

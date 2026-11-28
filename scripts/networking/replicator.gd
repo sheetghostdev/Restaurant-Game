@@ -200,5 +200,7 @@ func apply_shared(key: StringName, data: Dictionary) -> void:
 		&"tour": world.tour = data
 		&"paper": world.day.apply_shared_paper(data)
 		&"deals": world.build.apply_shared_deals(data)
+		&"stats": world.stats.apply_shared(data)   # hook: F4
+		&"upgrades": world.build.apply_shared_upgrades(data)   # hook: F4
 		&"layout":
 			world.grid.load_layout(data)

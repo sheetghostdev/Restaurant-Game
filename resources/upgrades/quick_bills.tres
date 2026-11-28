@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_c6jqf"]
+
+[resource]
+script = ExtResource("1_c6jqf")
+id = &"quick_bills"
+display_name = "Quick Bills"
+category = "service"
+icon = "fixture:table"
+max_level = 2
+prices = PackedFloat32Array(150, 350)
+price = 150.0
+effects = {
+&"eat_speed": {
+"mul": 0.08
+}
+}
+requires = &"warm_welcome"
+unlock_day = 3
+description = "The bill arrives with dessert. Tables free up sooner."

@@ -6,8 +6,12 @@
 script = ExtResource("1_vosl8")
 id = &"more_plates"
 display_name = "Six More Plates"
+category = "service"
+icon = "fixture:plate_rack"
+max_level = 0
+prices = PackedFloat32Array(40)
 price = 40.0
-effect = &"extra_plates"
-amount = 6.0
-repeatable = true
+grants = {
+"extra_plates": 6
+}
 description = "Added to your plate rack. More plates, more buffer before washing up."

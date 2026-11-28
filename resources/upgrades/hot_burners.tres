@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_7mi1c"]
+
+[resource]
+script = ExtResource("1_7mi1c")
+id = &"hot_burners"
+display_name = "Hotter Burners"
+icon = "fixture:grill"
+max_level = 3
+prices = PackedFloat32Array(120, 260, 480)
+price = 120.0
+effects = {
+&"cook_speed": {
+"mul": 0.12
+}
+}
+description = "Bigger flames under every grill, fryer and oven. Food is ready sooner, and burns sooner too."

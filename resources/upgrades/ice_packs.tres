@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_e6s7e"]
+
+[resource]
+script = ExtResource("1_e6s7e")
+id = &"ice_packs"
+display_name = "Ice Packs"
+category = "supply"
+icon = "fixture:fridge"
+max_level = 3
+prices = PackedFloat32Array(60, 150, 300)
+price = 60.0
+effects = {
+&"spoil_rate": {
+"mul": -0.15
+}
+}
+description = "Frozen packs in every crate. Food out of the fridge keeps a little longer."

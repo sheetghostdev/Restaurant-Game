@@ -54,7 +54,7 @@ func perform(actor: Node, verb: int, delta: float) -> bool:
 		Audio.play_at(&"putdown", s.global_position)
 		return true
 	var speed: float = actor.get("work_speed") if actor.get("work_speed") != null else 1.0
-	return work(delta * speed)
+	return work(delta * speed * stat_mul(&"chop_speed"))   # hook: F4
 
 
 func work(amount: float) -> bool:
@@ -89,7 +89,7 @@ func _finish(it: FoodItem) -> void:
 
 func server_tick(delta: float) -> void:
 	if automatic and fixture.is_working() and work_item():
-		work(delta * auto_speed)
+		work(delta * auto_speed * stat_mul(&"auto_chop_speed"))   # hook: F4
 
 
 func _process(delta: float) -> void:

@@ -55,12 +55,22 @@ func load_data(d: Dictionary) -> void:
 		pending.push_back({"at": _clock + 2.0, "vehicle": r.get("vehicle", "truck"), "items": r.get("items", []), "label": r.get("label", "Delivery")})
 
 
+## A crate's price after upgrades (supply_price), and with the rush
+## surcharge (rush_markup scales the surcharge, not the crate). # hook: F4
+func supply_price(s: SupplyDef) -> float:
+	return s.price * Stats.mul_of(world, &"supply_price")
+
+
+func rush_price(s: SupplyDef) -> float:
+	return supply_price(s) * (1.0 + (RUSH_MARKUP - 1.0) * Stats.mul_of(world, &"rush_markup"))
+
+
 func order_cost() -> float:
 	var total := 0.0
 	for k in order:
 		var s := Content.supply(k)
 		if s:
-			total += s.price * order[k]
+			total += supply_price(s) * order[k]   # hook: F4
 	return total
 
 
@@ -154,7 +164,7 @@ func morning_delivery(first_day: bool) -> void:
 				continue
 			for i in order[k]:
 				items.push_back({"supply": String(k)})
-				cost += s.price
+				cost += supply_price(s)   # hook: F4
 		for k in order.keys():
 			if not auto_order.has(k):
 				order.erase(k)
@@ -173,7 +183,7 @@ func rush_order(supply_id: StringName, crates := 1) -> bool:
 	var s := Content.supply(supply_id)
 	if s == null:
 		return false
-	var cost := s.price * crates * RUSH_MARKUP
+	var cost := rush_price(s) * crates   # hook: F4
 	if not world.economy.spend(cost, "Rush order: %s" % s.display_name):
 		return false
 	var items := []

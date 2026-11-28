@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_pncxa"]
+
+[resource]
+script = ExtResource("1_pncxa")
+id = &"wipe_clean_tables"
+display_name = "Wipe-clean Tables"
+category = "building"
+icon = "fixture:rug"
+max_level = 2
+prices = PackedFloat32Array(90, 220)
+price = 90.0
+effects = {
+&"mess": {
+"mul": -0.15
+}
+}
+description = "Shiny tabletops and floor mats. Guests leave fewer crumbs and spills."

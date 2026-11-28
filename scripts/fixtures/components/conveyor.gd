@@ -3,7 +3,8 @@ extends FixtureComponent
 ## Moves whatever sits on it toward the fixture in front, which receives it
 ## using the normal interaction rules. Chain them into lines.
 
-@export var travel_time := 1.1
+@export var travel_time := 1.1:
+	get: return travel_time / stat_mul(&"belt_speed")   # hook: F4
 @export var cleats_path: NodePath
 
 var t := 0.0

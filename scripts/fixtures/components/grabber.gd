@@ -4,7 +4,8 @@ extends FixtureComponent
 ## the fixture in front. Pulls single units out of crates, so a grabber in
 ## front of a shelf becomes an ingredient dispenser.
 
-@export var interval := 1.4
+@export var interval := 1.4:
+	get: return interval / stat_mul(&"arm_speed")   # hook: F4
 @export var arm_path: NodePath
 
 var t := 0.0

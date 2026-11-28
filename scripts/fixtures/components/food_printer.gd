@@ -28,7 +28,7 @@ func unit_price(id: StringName) -> float:
 	var s := Content.supply_for_item(id)
 	if s == null:
 		return 2.0
-	return snappedf(s.price / maxf(s.quantity, 1) * MARKUP, 0.05)
+	return snappedf(s.price * stat_mul(&"supply_price") / maxf(s.quantity, 1) * MARKUP, 0.05)   # hook: F4
 
 
 func _ensure() -> void:

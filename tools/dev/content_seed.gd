@@ -191,17 +191,53 @@ func _staff_def(id: String, name: String, role: String, hire: float, wage: float
 	_save(s, "%s/staff/%s.tres" % [R, id])
 
 
-func _upgrade(id: String, name: String, price: float, effect: String, amount: float, repeatable: bool, desc: String, day := 1) -> void:
+## A levelled upgrade. `prices` has one entry per level (its length is the
+## number of levels unless opts sets max_level; 0 = buy again and again).
+## `effects`: stat -> {"mul": change per level} or {"add": ...} (see
+## UpgradeDef). opts: grants, requires, requires_level, requires_blueprint,
+## unlock_stars, unlock_day, only_theme, icon.
+func _upgrade(id: String, name: String, cat: String, prices: Array, effects: Dictionary, desc: String, opts := {}) -> void:
 	var u := UpgradeDef.new()
 	u.id = StringName(id)
 	u.display_name = name
-	u.price = price
-	u.effect = StringName(effect)
-	u.amount = amount
-	u.repeatable = repeatable
+	u.category = cat
+	u.prices = PackedFloat32Array(prices)
+	u.price = float(prices[0]) if not prices.is_empty() else 0.0
+	u.max_level = prices.size()
+	var fx := {}
+	for k in effects:
+		fx[StringName(k)] = effects[k]
+	u.effects = fx
 	u.description = desc
-	u.unlock_day = day
+	for k in opts:
+		var v = opts[k]
+		if k in ["requires", "requires_blueprint"]:
+			v = StringName(v)
+		u.set(k, v)
 	_save(u, "%s/upgrades/%s.tres" % [R, id])
+
+
+## Plans for machine parts, bought in the Workshop. opts: requires (plan
+## ids), unlock_stars, unlock_day, only_theme, icon.
+func _blueprint(id: String, name: String, price: float, unlocks: Array, desc: String, opts := {}) -> void:
+	var b := BlueprintDef.new()
+	b.id = StringName(id)
+	b.display_name = name
+	b.price = price
+	var un: Array[StringName] = []
+	for x in unlocks:
+		un.push_back(StringName(x))
+	b.unlocks = un
+	b.description = desc
+	for k in opts:
+		var v = opts[k]
+		if k == "requires":
+			var rq: Array[StringName] = []
+			for x in v:
+				rq.push_back(StringName(x))
+			v = rq
+		b.set(k, v)
+	_save(b, "%s/blueprints/%s.tres" % [R, id])
 
 
 func _event(id: String, name: String, kind: String, chance: float, min_day: int, params: Dictionary, warning := "", desc := "") -> void:

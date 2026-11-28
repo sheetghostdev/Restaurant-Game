@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_gjvk4"]
+
+[resource]
+script = ExtResource("1_gjvk4")
+id = &"smart_uniforms"
+display_name = "Smart Uniforms"
+category = "service"
+icon = "fixture:register"
+max_level = 3
+prices = PackedFloat32Array(100, 240, 500)
+effects = {
+&"tips": {
+"mul": 0.1
+}
+}
+unlock_stars = 1.5
+description = "Crisp aprons for the whole crew. Guests tip better when you look the part."

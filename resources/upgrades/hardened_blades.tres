@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_5lnsm"]
+
+[resource]
+script = ExtResource("1_5lnsm")
+id = &"hardened_blades"
+display_name = "Hardened Blades"
+category = "machines"
+icon = "fixture:auto_chopper"
+max_level = 2
+prices = PackedFloat32Array(150, 320)
+price = 150.0
+effects = {
+&"auto_chop_speed": {
+"mul": 0.3
+}
+}
+requires_blueprint = &"bp_auto_chopper"
+unlock_stars = 2.5
+description = "Steel that stays sharp. Auto-choppers get through a crate much faster."

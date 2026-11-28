@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_xnu4d"]
+
+[resource]
+script = ExtResource("1_xnu4d")
+id = &"fire_safe_hoods"
+display_name = "Fire-safe Hoods"
+category = "building"
+icon = "fixture:sprinkler"
+max_level = 2
+prices = PackedFloat32Array(80, 200)
+price = 80.0
+effects = {
+&"fire_spread": {
+"mul": -0.25
+}
+}
+unlock_day = 2
+description = "Metal hoods over the stations. A fire takes longer to jump to the next one."

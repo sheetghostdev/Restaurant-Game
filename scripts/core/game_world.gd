@@ -30,6 +30,7 @@ static var current: GameWorld
 @onready var interaction: InteractionSystem = $Systems/Interaction
 @onready var replicator: Replicator = $Systems/Replicator
 @onready var fx: FeedbackFX = $Systems/FX
+var stats: Stats                 ## Upgrade effects (see Stats). # hook: F4
 @onready var hud: HUD = $UI/HUD
 
 var entities := {}               ## net_id -> Node
@@ -61,6 +62,9 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	stats = Stats.new()   # hook: F4
+	stats.name = "Stats"   # hook: F4
+	$Systems.add_child(stats)   # hook: F4
 	lighting.builder = builder
 	lighting.camera = camera
 	grid.layout_changed.connect(_on_layout_changed)

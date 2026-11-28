@@ -6,8 +6,12 @@
 script = ExtResource("1_0ssf6")
 id = &"more_mugs"
 display_name = "Four More Cups"
+category = "service"
+icon = "fixture:mug_rack"
+max_level = 0
+prices = PackedFloat32Array(25)
 price = 25.0
-effect = &"extra_mugs"
-amount = 4.0
-repeatable = true
+grants = {
+"extra_mugs": 4
+}
 description = "Four more mugs or glasses for your cup rack."

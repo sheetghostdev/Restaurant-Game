@@ -74,7 +74,7 @@ func perform(actor: Node, verb: int, delta: float) -> bool:
 		return false
 	if verb == GameConst.Verb.USE:
 		var speed: float = actor.get("work_speed") if actor.get("work_speed") != null else 1.0
-		return wash(delta * speed)
+		return wash(delta * speed * stat_mul(&"wash_speed"))   # hook: F4
 	return false
 
 

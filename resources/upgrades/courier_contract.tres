@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_loycp"]
+
+[resource]
+script = ExtResource("1_loycp")
+id = &"courier_contract"
+display_name = "Courier Contract"
+category = "supply"
+icon = "model:flatpack"
+max_level = 2
+prices = PackedFloat32Array(80, 200)
+price = 80.0
+effects = {
+&"rush_markup": {
+"mul": [0.7, 0.4]
+}
+}
+description = "A deal with a local courier: rush orders cost less on top of the usual price."
