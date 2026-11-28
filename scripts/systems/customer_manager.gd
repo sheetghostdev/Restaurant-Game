@@ -594,7 +594,7 @@ const EXTRA_CHANCE := 0.45
 const MISSING_DISH_PENALTY := 0.15
 const MISSING_EXTRA_PENALTY := 0.07
 ## Chance a guest who ordered a main also asks for a starter.
-const STARTER_CHANCE := 0.2
+const STARTER_CHANCE := 0.0
 ## Dessert round chance for guest types the restaurant doesn't list.
 const DESSERT_CHANCE := 0.3
 

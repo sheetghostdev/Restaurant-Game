@@ -27,6 +27,8 @@ var skill: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 var job: Dictionary = {}
 var label := "idle"
+var gen := 0             ## loop generation (PlaytestCrew._watchdog)
+var last_step := 0.0
 ## Metrics (service time only): seconds with a job, seconds waiting on food
 ## or a station, and where the waiting happened.
 var t_service := 0.0
@@ -61,6 +63,7 @@ func alive() -> bool:
 
 ## One physics frame, with the bookkeeping.
 func step() -> void:
+	last_step = crew.clock
 	await get_tree().physics_frame
 	if not alive():
 		return
@@ -206,6 +209,8 @@ func go_to(t: Node3D) -> bool:
 			stop()
 			return false
 		var cell := stand_cell(t)
+		if cell.x <= -9999 and attempt == 0 and t is Fixture and held() == null and await _clear_access(t as Fixture):
+			cell = stand_cell(t)
 		if cell.x <= -9999:
 			stop()
 			return false
@@ -263,6 +268,28 @@ func _unstick() -> void:
 			await crew.stock_held(self)
 		if held():
 			await crew.dump_held(self)
+
+
+## Every spot in front of a fixture is taken by crates on the floor (a
+## narrow train aisle): carry one of them away, as a person would.
+func _clear_access(f: Fixture) -> bool:
+	var cells := [f.front_cell()]
+	for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		cells.push_back(f.cell + d)
+	for it in w.items_root.get_children():
+		if not (it is Item and (it as Item).is_loose() and (it as Item).is_heavy()):
+			continue
+		if not (GameConst.world_to_cell((it as Item).global_position) in cells) or crew.claims.has(it):
+			continue
+		crew.log_line("bot%d %s is blocked: moving %s" % [idx, f.def_id, (it as Item).display_name()])
+		if not await act(it, GameConst.Verb.GRAB):
+			return false
+		if held() is CrateItem:
+			await crew.stock_held(self)
+		if held():
+			await crew.dump_held(self)
+		return true
+	return false
 
 
 ## The last step: straight towards it until it is in reach (a crate between
@@ -427,9 +454,11 @@ func act(t: Node3D, verb: int, want := "", hold_max := 8.0, until := Callable())
 	if not _watching:
 		await _fire_watch()
 	if not await go_to(t):
-		crew.log_line("bot%d can't reach %s at %s from %s (stand %s, in reach %s)" % [idx, _name(t) if _valid(t) else "(gone)", t.global_position if _valid(t) else Vector3.ZERO, p.global_position, stand_cell(t) if _valid(t) else Vector2i.ZERO, can_reach(t)])
+		crew.log_line("bot%d can't reach %s at %s from %s (stand %s, in reach %s)" % [idx, _name(t) if _valid(t) else "(gone)", t.global_position if _valid(t) else Vector3.ZERO, p.global_position, stand_cell(t) if _valid(t) else Vector2i.ZERO, can_reach(t) if _valid(t) else false])
 		return false
 	await react()
+	if not _valid(t):
+		return false
 	if not can_reach(t, 0.2):
 		if not await go_to(t):
 			return false

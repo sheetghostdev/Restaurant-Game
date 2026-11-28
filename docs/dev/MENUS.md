@@ -21,7 +21,9 @@ run `tools/dev/gd.sh seed` afterwards and commit the generated `resources/`.
   when one is missing.
 - **Courses** (`RecipeDef.course`): `starter`, `main`, `dessert`, `drink`.
   Guests pick their food from mains and starters, sometimes add a starter
-  (`CustomerManager.STARTER_CHANCE`), and maybe a drink. Desserts are never
+  (`CustomerManager.STARTER_CHANCE`, 0 for now: a main + starter + drink is
+  three dishes for two place settings and the table can never be finished,
+  see BALANCE.md), and maybe a drink. Desserts are never
   ordered in the first round.
 - **The dessert round.** When a table has finished its mains, a dessert is on
   the menu and service is still on, each guest wants dessert with the

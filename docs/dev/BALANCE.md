@@ -113,3 +113,82 @@ the next delivery, the next rent if it is due within two days, and $60:
    days running.
 
 A bank loan is taken when it is offered. No machine lines (see above).
+
+## 3. What was run
+
+Speed 8 (8 physics steps of 1/60 s per frame), Normal difficulty, buying
+policy on. Baseline: `matrix_a.txt` + `matrix_b.txt`, 18 cells, 61 days,
+4330 s wall (A 2875 s and B 2439 s in two processes), every place × type
+pair at least once, crews 1/2/4/6, average and novice, Diner Main Street solo
+14 days and crew of four (stopped by the bank: closed on day 10).
+Data: `balance_data/before_a.csv`, `before_b.csv`. A first tuning trial
+(below) ran 6 cells, 33 days: `balance_data/trial_step1_*.csv`.
+**Not run:** the trial on Main Street crew-2 type cells, the second tuning
+step, any re-run after it.
+
+Wall time per simulated day: solo Main Street 40-55 s, crew of four 80-120 s,
+train 70-100 s, station 90-180 s (the station world is slow even idle).
+**Results depend on the time scale:** speed 4 and 8 give identical rows,
+speed 1 and 16 do not (day one solo: $95.8 / $107.3 / $107.3 / $126.7 at
+1 / 4 / 8 / 16, same groups). Some game code runs per rendered frame, not
+per physics step; compare runs only at one speed.
+
+## 4. Findings (simulation)
+
+| place | type | crew | skill | days | served | walk-outs | share | rating end | best | income/day | cash end | idle |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Main St | diner | 1 | average | 14 | 40 | 27 | 40% | 0.36 | 0.97 | $90 | $926 | 15% |
+| Main St | diner | 1 | novice | 8 | 20 | 17 | 46% | 0.27 | 0.90 | $76 | $485 | 13% |
+| Main St | diner | 2 | average (3 seeds) | 3-4 | 45 | 24 | 35% | 0.20-0.60 | 1.23 | $148-185 | | 16-35% |
+| Main St | diner | 4 | average | 10 | 29 | 55 | 65% | 0.00 | 1.06 | $108 | closed | 32% |
+| Main St | diner | 6 | average | 3 | 26 | 11 | 30% | 0.27 | 1.38 | $357 | $1099 | 40% |
+| Main St | coffee shop | 2 | average | 4 | 44 | 1 | 2% | 2.22 | 2.22 | $207 | $1231 | 45% |
+| Main St | pizza | 2 | average | 4 | 10 | 14 | 58% | 0.03 | 0.86 | $130 | $470 | 29% |
+| Main St | bar | 2 | average | 4 | 14 | 14 | 50% | 0.00 | 1.04 | $140 | $496 | 30% |
+| Express | diner/coffee/bar | 2 | average | 3 | 26-38 | 9-13 | 19-33% | 0.14-1.02 | 1.40 | $248-385 | | 26-36% |
+| Express | pizza | 2 | average | 3 | 2 | 31 | 94% | 0.00 | | $39 | $83 | 67% |
+| Orbital | all four | 2 | average | 1 | 5-8 | 0-1 | 0-17% | 1.04-1.26 | | $114-248 | | 34-67% |
+
+1. **Struggle, not spiral to zero by money: by rating.** Every Diner, Pizza
+   and Bar crew loses 35-65% of its tables from day 2-3 on; walk-outs cost
+   0.12★ each against ~0.025★ per happy table, so the rating sinks to the
+   bank's 0.25★ line (warnings, loan, one closure) while cash stays
+   $400-1200. Rent ($80 every 3 days, ~30% of a solo's takings) is felt but
+   never the cause. Nearly all walk-outs are tables **waiting for food**
+   (trial runs: 0 at the door, ~1% waiting to order).
+2. **Three-dish deadlock (game bug).** A guest with main + starter + drink
+   has two place settings; the third dish can never be put down, the table
+   never finishes and walks out. Seen 15-37 times a day in Diner/Pizza.
+   Stop-gap kept: `STARTER_CHANCE` 0.2 → 0.
+3. **Type balance is off:** Coffee Shop earns ~40% more than the others on
+   equal terms (2% walk-outs, 2.2★ by day 4); Diner/Pizza/Bar struggle.
+4. **Crowds idle on day one, then drown:** busy share day one: four 48%,
+   six 34% (targets 60% / 50% not met); by day 2-3 queues at the one fryer
+   and the sink exceed 100-400 s.
+5. **Train boarders** add 2-3 groups at each of 3 stops (6-9/day, any crew)
+   on top of the plan: a crew of two sees 13-17 groups for 6 planned.
+6. Hazards: 11 fires and 35 burnt items in 61 days, none ended a run; but
+   burnt food left in a fryer re-ignites it after every extinguish (game bug).
+7. Solo throughput measured 1.7 dishes/min (novice 1.3), below the 20
+   dishes per service PROGRESSION.md assumes.
+
+The first trial (solo share 0.70→0.62, growth 0.16→0.12, rating per happy
+table ×0.09→×0.13, train demand 0.6, no starters) did **not** lower the
+walk-out share (solo 40%→44%, four 65%→68%) and was reverted except the
+starter stop-gap. A second step (food patience 75→95 s, solo patience
+1.25→1.40) was **not run** and is not applied.
+
+## 5. Bot faults (not evidence about the game)
+
+Pizza on the train fails: crates bought at the stalls are left past the
+coach door when it locks. Bots of a crew of four or six sometimes hang (a
+job's coroutine never resumes): the crew-of-four 14-day baseline had days of
+"idle 1.00". A watchdog that restarts a hung bot was added and is **not run**.
+
+## 6. Not run / for a human playtest
+
+Tuning to the targets, the balance_test bands, soak on the new crew and
+`test all` were not run. For people: (1) how long a table of four waits for
+food before a person gives up; (2) dishes per minute alone on day 1 and day
+5; (3) whether the Coffee Shop feels easier; (4) whether a crew of six has
+work on day one; (5) whether train boarders swamp a crew of two.

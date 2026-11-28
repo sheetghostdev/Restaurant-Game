@@ -8,8 +8,10 @@ extends Node
 ##   ... -- --matrix=tools/dev/playtest/matrix_a.txt --out=...   (one cell per
 ##       line: "place type crew skill days seed", # comments)
 ##
-## --speed=N runs N physics steps of 1/60 s per frame (results don't depend
-## on it; see BALANCE.md for the check). --buy=0 turns the buying policy off.
+## --speed=N runs N physics steps of 1/60 s per frame. Rows are the same at
+## 4 and 8 but not at 1 or 16 (some game code runs per frame, not per physics
+## step: see BALANCE.md), so compare runs at one speed. --buy=0 turns the
+## buying policy off.
 
 var session: PlaytestSession
 

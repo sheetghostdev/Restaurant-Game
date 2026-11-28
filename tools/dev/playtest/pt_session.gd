@@ -13,7 +13,7 @@ const COLUMNS := ["place", "type", "crew", "skill", "seed", "day", "groups_plann
 	"walkouts", "balked", "walkout_share", "satisfaction", "rating_before", "rating_after", "income", "costs", "rent",
 	"bought", "cash", "dishes_served", "dishes_per_min", "idle_share", "idle_by_bot", "wait_share", "max_ticket_wait",
 	"burnt", "refused", "waste", "mistakes", "rush_orders", "bottleneck", "ease", "trouble", "milestones", "menu",
-	"purchases", "fires", "no_room", "game_s", "wall_s"]
+	"purchases", "fires", "no_room", "lost_door", "lost_order", "lost_food", "hangs", "game_s", "wall_s"]
 
 var main: Node
 var w: GameWorld
@@ -229,6 +229,7 @@ func _row(r: Dictionary, rep0: float, money0: float, info: Dictionary, wall_ms: 
 		"trouble": String((career.get("trouble", {}) as Dictionary).get("state", "")),
 		"milestones": " ".join(ms), "menu": " ".join(RecipeManager.menu.map(func(x): return String(x))),
 		"purchases": "", "fires": int(r.get("fires", 0)), "no_room": crew.no_room,
+		"lost_door": int(crew.lost_at["door"]), "lost_order": int(crew.lost_at["order"]), "lost_food": int(crew.lost_at["food"]), "hangs": crew.hangs,
 		"game_s": snappedf(game_s, 0.1), "wall_s": snappedf(wall_ms / 1000.0, 0.1),
 	}
 

@@ -69,7 +69,8 @@ func start() -> void:
 		return
 	_running = true
 	for bot in bots:
-		_run(bot)
+		bot.last_step = clock
+		_run(bot, bot.gen)
 
 
 func stop_all() -> void:
@@ -88,9 +89,54 @@ func _physics_process(delta: float) -> void:
 	if w and is_instance_valid(w) and w.day and w.day.phase in [GameConst.Phase.SERVICE, GameConst.Phase.CLOSING]:
 		for o in w.orders.orders:
 			max_wait = maxf(max_wait, w.day.elapsed - float(o.get("created", w.day.elapsed)))
+		_watch_walkouts()
+	if _running and w and is_instance_valid(w) and w.day and w.day.phase in [GameConst.Phase.MORNING, GameConst.Phase.SERVICE, GameConst.Phase.CLOSING]:
+		_watchdog()
+
+
+## A bot whose job stopped advancing (a coroutine that never resumed) gets a
+## fresh loop; counted, so a report can say how often it happened.
+var hangs := 0
+
+
+func _watchdog() -> void:
+	for bot in bots:
+		if bot.alive() and clock - bot.last_step > 6.0:
+			hangs += 1
+			print("PLAYTEST bot%d hung in %s (%s), restarted" % [bot.idx, bot.label, _job_desc(bot.job) if not bot.job.is_empty() else ""])
+			release_all(bot)
+			bot.job = {}
+			bot._waiting_at = ""
+			bot.gen += 1
+			bot.last_step = clock
+			_run(bot, bot.gen)
+
+
+## Where tables walked out: at the door (no table), waiting to order, or
+## waiting for food (the state each group was in just before it got upset).
+var lost_at := {"door": 0, "order": 0, "food": 0}
+var _group_state := {}
+
+
+func _watch_walkouts() -> void:
+	for g in w.customers.groups:
+		if not is_instance_valid(g):
+			continue
+		var id := g.get_instance_id()
+		if g.upset:
+			if _group_state.has(id):
+				var st: int = _group_state[id]
+				var k := "food" if st in [CustomerGroup.State.WAITING_FOOD, CustomerGroup.State.EATING] else ("order" if st in [CustomerGroup.State.SEATING, CustomerGroup.State.BROWSING, CustomerGroup.State.READY] else "door")
+				lost_at[k] = int(lost_at[k]) + 1
+				_group_state.erase(id)
+		elif not g.is_leaving():
+			_group_state[id] = g.state
 
 
 func reset_day() -> void:
+	hangs = 0
+	lost_at = {"door": 0, "order": 0, "food": 0}
+	_group_state.clear()
 	recipe_fails.clear()
 	spoiled_warm = 0
 	no_room = 0
@@ -156,8 +202,8 @@ func claimed_by_other(o: Object, bot: Node) -> bool:
 # The bots' loop
 # -----------------------------------------------------------------------------
 
-func _run(bot: PlaytestBot) -> void:
-	while _running and bot.alive():
+func _run(bot: PlaytestBot, gen: int) -> void:
+	while _running and bot.alive() and bot.gen == gen:
 		var ph := w.day.phase
 		if not (ph in [GameConst.Phase.MORNING, GameConst.Phase.SERVICE, GameConst.Phase.CLOSING]):
 			bot.stop()
@@ -184,8 +230,8 @@ func _run(bot: PlaytestBot) -> void:
 		if not bot.alive():
 			break
 		await bot.wait_s(bot.jitter(float(bot.skill["think"])))
-	print("PLAYTEST bot%d stopped (running=%s alive=%s)" % [bot.idx, _running, bot.alive()])
-	bot.stop()
+	if bot.gen == gen:
+		bot.stop()
 
 
 func _job_desc(j: Dictionary) -> String:
