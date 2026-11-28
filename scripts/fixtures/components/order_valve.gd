@@ -155,18 +155,38 @@ func downstream(it: Item) -> int:
 func _count(x: Item, like: Item) -> int:
 	if x == null or x == like:
 		return 0
+	# A finished dish already covers its ticket (MakingRules.uncovered leaves
+	# that ticket out), so it isn't counted again as on the way: only empty
+	# dishes, ones a drink machine is still pouring, and the dish an assembler
+	# is building (hook: X1: counted twice, the line only ran one or two
+	# dishes ahead of the guests).
 	if like is DishItem:
 		return 1 if x is DishItem and not (x as DishItem).dirty and (x as DishItem).is_single() \
-			and RecipeManager.container_of(x as DishItem) == RecipeManager.container_of(like as DishItem) else 0
+			and RecipeManager.container_of(x as DishItem) == RecipeManager.container_of(like as DishItem) \
+			and (x.contents.is_empty() or _being_made(x)) else 0
 	if x is FoodItem:
 		return 1 if MakingRules.relates(like.def_id, x.def_id) else 0
-	if x is DishItem:
+	if x is DishItem and _being_made(x):
 		var k := 0
 		for id in (x as DishItem).content_ids():
 			if MakingRules.relates(like.def_id, id):
 				k += 1
 		return k
 	return 0
+
+
+## Is this dish still being put together: on an assembler's work spot, or
+## in a drink machine?
+static func _being_made(x: Item) -> bool:
+	var h := x.holder() as Fixture
+	if h == null:
+		return false
+	if h.get_component("CoffeeBrewer"):
+		return true
+	for c in h.components:
+		if c is Assembler:
+			return (c as Assembler).work_slot().item == x
+	return false
 
 
 func machine_insert(it: Item, from: Vector2i) -> bool:

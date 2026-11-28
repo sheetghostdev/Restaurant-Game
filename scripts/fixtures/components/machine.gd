@@ -192,8 +192,8 @@ func hand_to(d: Vector2i, it: Item, steps := 1, where := "in front") -> bool:
 		for c in target.components:
 			if c is Machine and (c as Machine).lamp != Lamp.STOP and (c as Machine).lamp != Lamp.OFF:
 				lamp_now = Lamp.WAIT
-	elif Automation.machine_of(target) == null and why_not.ends_with(" already has a tub in"):
-		lamp_now = Lamp.WAIT   # a fresh tub waits for the freezer's to run out
+	elif Automation.machine_of(target) == null and (why_not.ends_with(" already has a tub in") or why_not.ends_with(" still has plenty in it")):
+		lamp_now = Lamp.WAIT   # a refill waits until the station has room for it
 	set_status(lamp_now, why_not)
 	return false
 

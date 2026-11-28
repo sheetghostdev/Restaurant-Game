@@ -21,8 +21,14 @@ static func access_cell(world: GameWorld, target: Node3D, from: Vector3) -> Vect
 		var cands: Array[Vector2i] = [f.front_cell()]
 		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			cands.push_back(f.cell + d)
+		var here := GameConst.world_to_cell(from)
 		for c in cands:
 			if not g.walkable(c) or g.wall_between(f.cell, c):
+				continue
+			# A side nobody can walk to (a chair boxed in by a belt and a
+			# plant) is no good: the worker gave up and stood idle, trying
+			# the same table again and again (hook: X1).
+			if g.nav and c != here and not g.nav.reachable(here, c):
 				continue
 			var dd := GameConst.cell_center(c).distance_to(from) + (0.0 if c == f.front_cell() else 0.6)
 			if dd < best_d:

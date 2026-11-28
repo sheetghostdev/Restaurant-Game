@@ -128,44 +128,58 @@ static func _usable(g: RestaurantGrid, c: Vector2i, room: StringName, doors: Dic
 	if doors.has(c) or String(g.room_at(c).get("id", "")) != String(room):
 		return false
 	var f := g.fixture_at(c)
-	if f and (f.get_component("SeatingTable") == null and f.def.category in ["storage"]):
+	if f and (f.def.category in ["storage"] or KEEP.has(f.def_id)):
 		return false
 	return true
 
 
-## The frame for `plan`: the kitchen-to-dining wall edge (and sideways
-## direction) where the whole plan fits, nearest the middle of the dining
-## room's side. {} if it fits nowhere.
-static func find_frame(w: GameWorld, plan: Array, kitchen := &"kitchen", dining := &"dining", belt_len := 6) -> Dictionary:
+## Every frame `plan` fits in, best first: the kitchen-to-dining wall edges
+## nearest the middle of the dining room's side, both sideways directions.
+## `tube`: the kitchen and dining room don't touch (the station); the line
+## ends at a pneumatic tube on the kitchen's edge facing the dining room, and
+## the frame's "e" is where the other end stands in the dining room.
+static func find_frames(w: GameWorld, plan: Array, kitchen := &"kitchen", dining := &"dining", belt_len := 6, tube := false) -> Array:
 	var g := w.grid
 	var doors := _door_cells(g)
 	var dr := TU.room_rect(g, dining)
+	var kr := TU.room_rect(g, kitchen)
 	var mid := Vector2(dr.position) + Vector2(dr.size) * 0.5
-	var best := {}
-	var best_d := INF
-	for p in TU.wall_pairs(g, kitchen, dining):
-		var k: Vector2i = p[0]
-		var d: Vector2i = p[1]
-		var f := k - d
+	var pairs := []
+	if not tube:
+		for p in TU.wall_pairs(g, kitchen, dining):
+			pairs.push_back({"k": p[0], "d": p[1], "f": (p[0] as Vector2i) - (p[1] as Vector2i)})
+	else:
+		# The kitchen edge facing the dining room, and the dining room's edge
+		# facing the kitchen, row by row.
+		var f := Vector2i(1, 0) if kr.position.x >= dr.end.x else Vector2i(-1, 0)
+		var kx := kr.position.x if f.x > 0 else kr.end.x - 1
+		var ex := dr.end.x - 1 if f.x > 0 else dr.position.x
+		for z in range(maxi(kr.position.y, dr.position.y), mini(kr.end.y, dr.end.y)):
+			pairs.push_back({"k": Vector2i(kx, z), "e": Vector2i(ex, z), "d": Vector2i(ex, z) - f, "f": f})
+	var out := []
+	for p in pairs:
+		var f: Vector2i = p["f"]
+		var d: Vector2i = p["d"]
 		for l in [Vector2i(-f.y, f.x), Vector2i(f.y, -f.x)]:
-			var fr := {"k": k, "d": d, "f": f, "l": l}
+			var fr: Dictionary = p.duplicate()
+			fr["l"] = l
 			var ok := true
 			for e in plan:
 				if not _usable(g, cell_of(fr, e[0], e[1]), kitchen, doors):
 					ok = false
 					break
-			# The dining belt runs straight out from the hatch.
+			if tube and ok and (doors.has(fr["e"]) or String(g.room_at(fr["e"]).get("id", "")) != String(dining)):
+				ok = false
+			# The dining belt runs straight out from the hatch (or tube).
 			for i in belt_len:
 				var c := d - f * i
 				if not ok or doors.has(c) or String(g.room_at(c).get("id", "")) != String(dining) or (i > 0 and g.wall_between(c + f, c)):
 					ok = false
-			if not ok:
-				continue
-			var dd := (Vector2(d) - mid).length() + (0.01 if l.x + l.y < 0 else 0.0)
-			if dd < best_d:
-				best_d = dd
-				best = fr
-	return best
+			if ok:
+				fr["score"] = (Vector2(d) - mid).length() + (0.01 if l.x + l.y < 0 else 0.0)
+				out.push_back(fr)
+	out.sort_custom(func(x, y): return x["score"] < y["score"])
+	return out
 
 
 # -----------------------------------------------------------------------------
@@ -230,17 +244,17 @@ static func build_plan(w: GameWorld, fr: Dictionary, plan: Array) -> Dictionary:
 	return out
 
 
-## The dining side: an item hatch, a dining belt of `n` cells straight out
-## from it, and single tables with order pads on both sides of the belt,
-## every third cell, each touching the belt (guests reach across their own
-## table). Returns {"belts": [...], "tables": [...]}.
+## The dining side: an item hatch (or the far end of the tube), a dining
+## belt of `n` cells straight out from it, and single tables with order pads
+## on both sides of the belt, every third cell, each touching the belt
+## (guests reach across their own table). {"belts": [...], "tables": [...]}.
 static func build_dining(w: GameWorld, fr: Dictionary, n: int, pads := true) -> Dictionary:
 	var g := w.grid
 	var k: Vector2i = fr["k"]
 	var d: Vector2i = fr["d"]
 	var f: Vector2i = fr["f"]
 	var l: Vector2i = fr["l"]
-	if not g.has_hatch(k, d):
+	if not fr.has("e") and not g.has_hatch(k, d):
 		g.set_hatch(k, d, true)
 		w.replicator.publish(&"layout", g.save_layout())
 	var room := String(g.room_at(d).get("id", ""))
@@ -268,6 +282,16 @@ static func build_dining(w: GameWorld, fr: Dictionary, n: int, pads := true) -> 
 			if ok:
 				tables.push_back(place(w, &"table", tc, 0))
 		i += 3
+	# Every chair must be one guests can walk to (not boxed in by the belt
+	# and a plant pot).
+	var reach := Serving.guest_reach(w, Vector2i(-99999, -99999))
+	for t in tables.duplicate():
+		var st := t.get_component("SeatingTable") as SeatingTable
+		for side in st.seated_sides():
+			if not reach.has(st.chair_cell(side)):
+				tables.erase(t)
+				w.despawn(t)
+				break
 	w.customers.mark_tables_dirty()
 	w.customers._rebuild_clusters()
 	for t in tables:
@@ -276,7 +300,7 @@ static func build_dining(w: GameWorld, fr: Dictionary, n: int, pads := true) -> 
 
 
 ## Puts stock in the hoppers: {role: [supply, crates]}. One crate goes in
-## each hopper; a buffer shelf can hold several.
+## each hopper; a buffer shelf or larder can hold several.
 static func stock(w: GameWorld, parts: Dictionary, what: Dictionary) -> void:
 	for role in what:
 		var f: Fixture = parts.get(role)
@@ -291,20 +315,160 @@ static func stock(w: GameWorld, parts: Dictionary, what: Dictionary) -> void:
 			w.spawn_crate(e[0], sd.quantity, {"slot": [f.net_id, k]})
 
 
-## The whole Main Street self-running diner: {"frame", "parts", "belts",
-## "tables"} or {} if it doesn't fit.
-static func build_diner(w: GameWorld, plates := 12, belt_len := 8) -> Dictionary:
+## Builds a whole self-running restaurant: `plan` in the kitchen (in the
+## first frame where people can still walk it), `stock` in its hoppers, and
+## the dining room. opts: "kitchen", "dining", "belt_len", "tube" (kitchen
+## and dining room apart: link them with a pneumatic tube), "dishes" {role:
+## count} for dispensers, "filters" {role: kind key}.
+## {"frame", "parts", "belts", "tables"} or {} if it fits nowhere.
+static func build_line(w: GameWorld, plan: Array, what: Dictionary, opts := {}) -> Dictionary:
+	var kitchen: StringName = opts.get("kitchen", &"kitchen")
+	var dining: StringName = opts.get("dining", &"dining")
+	var belt_len: int = opts.get("belt_len", 8)
+	var tube: bool = opts.get("tube", false)
 	unlock_all(w)
-	clear_room(w, &"kitchen")
-	var fr := find_frame(w, BURGER, &"kitchen", &"dining", belt_len)
+	clear_room(w, kitchen)
+	var fr := {}
+	var parts := {}
+	for cand in find_frames(w, plan, kitchen, dining, belt_len, tube):
+		parts = build_plan(w, cand, plan)
+		var wp := walk_problems(w, parts)
+		if wp.is_empty():
+			fr = cand
+			break
+		if opts.get("verbose", false):
+			print("    no good: frame at %s (sideways %s): %s" % [cand["k"], cand["l"], wp])
+		for role in parts:
+			w.despawn(parts[role])
+		parts = {}
 	if fr.is_empty():
 		return {}
-	var parts := build_plan(w, fr, BURGER)
-	stock(w, parts, BURGER_STOCK)
-	(parts["dispenser"].get_component("DishDispenser") as DishDispenser).count = plates
-	var tub := w.spawn_item(&"ice_cream_tub", {}, {"slot": [parts["freezer"].net_id, 1]})
+	stock(w, parts, what)
+	var dishes: Dictionary = opts.get("dishes", {})
+	for role in dishes:
+		(parts[role].get_component("DishDispenser") as DishDispenser).count = int(dishes[role])
+	var filters: Dictionary = opts.get("filters", {})
+	for role in filters:
+		for c in (parts[role] as Fixture).components:
+			if c is Machine:
+				(c as Machine).set_filter(filters[role])
+	if tube:
+		parts["tube_dining"] = place(w, &"pneumatic_tube", fr["e"], GameConst.rot_from_dir(-(fr["f"] as Vector2i)))
 	var dn := build_dining(w, fr, belt_len)
-	return {"frame": fr, "parts": parts, "belts": dn["belts"], "tables": dn["tables"], "tub": tub}
+	return {"frame": fr, "parts": parts, "belts": dn["belts"], "tables": dn["tables"]}
+
+
+## The whole Main Street self-running diner.
+static func build_diner(w: GameWorld, plates := 12, belt_len := 8) -> Dictionary:
+	var built := build_line(w, BURGER, BURGER_STOCK, {"belt_len": belt_len, "dishes": {"dispenser": plates}})
+	if not built.is_empty():
+		built["tub"] = w.spawn_item(&"ice_cream_tub", {}, {"slot": [built["parts"]["freezer"].net_id, 1]})
+	return built
+
+
+## The Dining Car Express coffee shop: coffee and croissants (with or
+## without jam). The galley is narrow, so the line out to the hatch crosses
+## the aisle on an overhead rail and the croissants wait, chilled, three
+## crates to a cell, in an ice-box larder.
+const CAFE := [
+	[0, 0, &"overhead_rail", OUT, "out"],
+	[1, 0, &"conveyor", OUT, "out2"],
+	[2, 0, &"ticket_assembler", OUT, "ta"],
+	# Croissants: larder, valve, oven, an arm into the assembler's back.
+	[3, 0, &"grabber", OUT, "croissant_arm"],
+	[4, 0, &"oven", OUT, "oven"],
+	[5, 0, &"order_valve", OUT, "croissant_valve"],
+	[6, 0, &"larder_hopper", OUT, "croissant_larder"],
+	# Jam (an extra) through its own valve into one side, plates the other.
+	[2, -1, &"order_valve", L, "jam_valve"],
+	[2, -2, &"hopper", L, "jam_hopper"],
+	[2, 1, &"plate_dispenser", R, "dispenser"],
+	# Coffee: the cup dispenser, a valve (a cup only for a coffee ticket), the
+	# coffee machine filled with beans by a hopper, an arm onto the line out.
+	[1, 1, &"grabber", R, "coffee_arm"],
+	[1, 2, &"coffee_machine", OUT, "coffee_machine"],
+	[2, 2, &"order_valve", OUT, "cup_valve"],
+	[3, 2, &"cup_dispenser", OUT, "cups"],
+	[0, 2, &"hopper", IN, "beans_hopper"],
+	# The way back: dish drop, dishwasher, a sorter sends cups on to the cup
+	# dispenser and plates round to the plate dispenser.
+	[7, 2, &"dish_drop", OUT, "drop"],
+	[6, 2, &"dishwasher", OUT, "washer"],
+	[5, 2, &"sorter", OUT, "sorter"],
+	[4, 2, &"conveyor", OUT, "cup_return"],
+	[5, 1, &"conveyor", OUT, "plate_return"],
+	[4, 1, &"conveyor", OUT, "plate_return2"],
+	[3, 1, &"conveyor", OUT, "plate_return3"],
+]
+
+const CAFE_STOCK := {
+	"croissant_larder": [&"supply_croissants", 3],
+	"jam_hopper": [&"supply_jam", 1],
+	"beans_hopper": [&"supply_coffee", 1],
+}
+
+
+static func build_cafe(w: GameWorld) -> Dictionary:
+	return build_line(w, CAFE, CAFE_STOCK, {"belt_len": 8, "dishes": {"dispenser": 10, "cups": 10}, "filters": {"sorter": "mug"}})
+
+
+## The Orbital Galley bar: beer and wings. The galley and the lounge don't
+## touch, so pneumatic tubes carry every dish across the station: one for
+## the food, one (another band) for the beer, both landing on the dining
+## belt. A tractor pad by the dish drop gathers anything a gravity hiccup
+## scatters across the kitchen floor. (Dip is crossed off the menu board:
+## this line has no way to add it.)
+const BAR := [
+	[0, 0, &"pneumatic_tube", OUT, "tube"],
+	[1, 0, &"conveyor", OUT, "out"],
+	[2, 0, &"ticket_assembler", OUT, "ta"],
+	# Plates straight into its back from the dispenser.
+	[3, 0, &"plate_dispenser", OUT, "dispenser"],
+	# Wings: two cold hoppers into a valve, the fryer, an arm into its side.
+	[2, 1, &"grabber", R, "wings_arm"],
+	[2, 2, &"fryer", OUT, "fryer"],
+	[2, 3, &"order_valve", R, "wings_valve"],
+	[1, 3, &"cold_hopper", IN, "wings_hopper"],
+	[2, 4, &"cold_hopper", R, "wings_hopper3"],
+	# The way back: dish drop, dishwasher, a sorter sends plates straight on
+	# to the plate dispenser and cups off to the cup dispenser.
+	[6, 1, &"dish_drop", R, "drop"],
+	[6, 2, &"tractor_pad", R, "pad"],
+	[6, 0, &"dishwasher", OUT, "washer"],
+	[5, 0, &"sorter", OUT, "sorter"],
+	[4, 0, &"conveyor", OUT, "plate_return"],
+	[5, 1, &"conveyor", L, "cup_return"],
+	# Beer: the cup dispenser, a valve (a cup only for a beer ticket), the tap
+	# filled with kegs by a hopper, an arm into the beer's own tube.
+	[5, 2, &"cup_dispenser", L, "cups"],
+	[5, 3, &"order_valve", L, "cup_valve"],
+	[5, 4, &"beer_tap", OUT, "beer_tap"],
+	[5, 5, &"hopper", R, "keg_hopper"],
+	[4, 4, &"grabber", OUT, "beer_arm"],
+	[3, 4, &"pneumatic_tube", OUT, "beer_tube"],
+]
+
+const BAR_STOCK := {
+	"wings_hopper": [&"supply_wings", 1],
+	"wings_hopper2": [&"supply_wings", 1],
+	"keg_hopper": [&"supply_kegs", 1],
+}
+
+
+static func build_bar(w: GameWorld) -> Dictionary:
+	w.orders.set_struck(&"dip", true)
+	var built := build_line(w, BAR, BAR_STOCK, {"belt_len": 6, "tube": true, "dishes": {"dispenser": 10, "cups": 10}, "filters": {"sorter": "plate"}})
+	if built.is_empty():
+		return built
+	# The beer's tube lands beside the head of the dining belt.
+	var fr: Dictionary = built["frame"]
+	var parts: Dictionary = built["parts"]
+	var c: Vector2i = (fr["d"] as Vector2i) + (fr["l"] as Vector2i)
+	parts["beer_tube_dining"] = place(w, &"pneumatic_tube", c, GameConst.rot_from_dir(-(fr["l"] as Vector2i)))
+	for role in ["beer_tube", "beer_tube_dining"]:
+		(parts[role].get_component("LinkedPort") as LinkedPort).set_channel(1)
+	w.customers.mark_tables_dirty()
+	return built
 
 
 ## Problems people would have walking this kitchen: [] when staff from the

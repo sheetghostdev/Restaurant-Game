@@ -46,7 +46,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await get_tree().process_frame
-	var tests := [t_diner_service, t_gaps, t_many_tickets, t_partial, t_dessert]
+	var tests := [t_diner_service, t_gaps, t_many_tickets, t_partial, t_dessert, t_train, t_station]
 	for t in tests:
 		if _only == "" or String(t.get_method()).contains(_only):
 			await t.call()
@@ -195,7 +195,8 @@ func dishware() -> int:
 
 
 ## Units of food anywhere: in crates, loose or on things, on clean dishes,
-## and the scoops left in tubs.
+## and the scoops left in tubs. Drinks are left out (`DRINKS`): a bag of
+## beans or a keg turns into many pours inside the machine.
 func food_units() -> int:
 	var n := 0
 	for e in w.entities.values():
@@ -203,13 +204,21 @@ func food_units() -> int:
 			continue
 		if e is CrateItem:
 			var cd := (e as CrateItem).content_def()
-			n += (e as CrateItem).count * (cd.portions if cd and cd.portions > 0 and cd.has_tag("tub") else 1)
+			if cd and not DRINKS.has(cd.id):
+				n += (e as CrateItem).count * (cd.portions if cd.portions > 0 and cd.has_tag("tub") else 1)
 		elif e is FoodItem:
 			var fi := e as FoodItem
-			n += fi.portions_left() if fi.def.portions > 0 and fi.def.has_tag("tub") else 1
+			if not DRINKS.has(fi.def_id):
+				n += fi.portions_left() if fi.def.portions > 0 and fi.def.has_tag("tub") else 1
 		elif e is DishItem and not (e as DishItem).dirty:
-			n += (e as DishItem).contents.size()
+			for id in (e as DishItem).content_ids():
+				if not DRINKS.has(id):
+					n += 1
 	return n
+
+
+## What drink machines are filled with and pour.
+const DRINKS := [&"coffee_beans", &"coffee", &"keg", &"beer", &"soda_syrup", &"soda", &"milk"]
 
 
 ## Watches the tickets: every one that appears, how it went, what it was.
@@ -251,7 +260,9 @@ class Ledger:
 						break
 			if ok:
 				served += 1
-				served_units += MakingRules.needs(e["code"]).size()
+				for cid in MakingRules.needs(e["code"]):
+					if not DRINKS.has(cid):
+						served_units += 1
 			else:
 				missed += 1
 		open_ids = now
@@ -308,6 +319,12 @@ func run_service(built: Dictionary, guests: Array, opts := {}) -> Dictionary:
 		"plates0": disp.count if disp else 0, "ware0": dishware(), "food0": food_units(), "money0": w.economy.money,
 		"ledger": Ledger.new(), "groups": [], "touched": false, "ware_bad": 0, "parts": parts, "disp": disp,
 	}
+	var homes0 := {}
+	for role in parts:
+		var dd := mach(parts[role]) as DishDispenser
+		if dd:
+			homes0[role] = dd.count
+	r["homes0"] = homes0
 	var ledger: Ledger = r["ledger"]
 	var player: Callable = opts.get("player", Callable())
 	var next := 0
@@ -339,13 +356,23 @@ func run_service(built: Dictionary, guests: Array, opts := {}) -> Dictionary:
 		if log_t >= 30.0:
 			log_t = 0.0
 			print("    t=%.0f tickets=%d served=%d missed=%d%s" % [t, w.orders.orders.size(), ledger.served, ledger.missed, _lamps(parts) if opts.get("verbose", false) else ""])
+			for wk in w.staff.workers():
+				print("      staff %s at %s: %s" % [(wk as Worker).role, GameConst.world_to_cell((wk as Worker).global_position), (wk as Worker).status_text()])
 			if dishware() != r["ware0"]:
 				r["ware_bad"] += 1
 		if w.day.phase == GameConst.Phase.CLOSING and w.customers.active_groups() == 0 and next >= guests.size():
 			break
-	# Let the last plates come home.
-	if disp:
-		sim_until(func(): return disp.count == r["plates0"], 120.0)
+	# Let the last plates (and cups) come home.
+	var homes := {}
+	for role in parts:
+		var dd := mach(parts[role]) as DishDispenser
+		if dd:
+			homes[dd] = int(r["homes0"][role])
+	sim_until(func():
+		for dd in homes:
+			if home(dd as DishDispenser) != homes[dd]:
+				return false
+		return true, 120.0)
 	ledger.poll(w)
 	var walked := 0
 	for g in r["groups"]:
@@ -355,6 +382,16 @@ func run_service(built: Dictionary, guests: Array, opts := {}) -> Dictionary:
 	r["t"] = t
 	print("    after %.0fs: %d groups, %d tickets, %d served, %d missed; %s" % [t, r["groups"].size(), ledger.seen.size(), ledger.served, ledger.missed, ledger.codes])
 	return r
+
+
+## The dishes a dispenser holds, plus an empty one waiting in the valve in
+## front of it for a ticket (it is the dispenser's, held on purpose).
+func home(dd: DishDispenser) -> int:
+	var n := dd.count
+	var f := w.grid.fixture_at(dd.fixture.front_cell())
+	if f and f.get_component("OrderValve") and f.primary_slot().item is DishItem and (f.primary_slot().item as DishItem).contents.is_empty():
+		n += (f.primary_slot().item as DishItem).count()
+	return n
 
 
 ## The checks every self-running service must pass.
@@ -372,7 +409,7 @@ func check_service(r: Dictionary, what: String, pads := true) -> void:
 	check(dishware() == r["ware0"] and r["ware_bad"] == 0, "%s: no dish made or lost, all service (%d / %d)" % [what, dishware(), r["ware0"]])
 	var disp: DishDispenser = r["disp"]
 	if disp:
-		check(disp.count == r["plates0"], "%s: every dish ended up clean and back in the dispenser (%d of %d)" % [what, disp.count, r["plates0"]])
+		check(home(disp) == r["plates0"], "%s: every dish ended up clean and back in the dispenser (%d of %d)" % [what, home(disp), r["plates0"]])
 	var food1 := food_units()
 	check(food1 + ledger.served_units == r["food0"], "%s: no food made or lost: %d left + %d eaten = %d at the start" % [what, food1, ledger.served_units, r["food0"]])
 	var red := _red(r["parts"])
@@ -695,3 +732,103 @@ func t_dessert() -> void:
 				off_pad += 1
 	check(second >= 3 and off_pad == second, "%d sundaes ordered on the pads in a second round" % second)
 	check(int(w.day.stats.get("desserts", 0)) - desserts0 == second, "every one scooped, built and taken off the belt (%d)" % (int(w.day.stats.get("desserts", 0)) - desserts0))
+
+
+# -----------------------------------------------------------------------------
+# The same idea in the other places
+# -----------------------------------------------------------------------------
+
+const CAFE_GUESTS := [
+	[4.0, &"regular_folks", 2], [30.0, &"date", 2], [60.0, &"traveler", 1], [90.0, &"business", 2],
+	[125.0, &"regular_folks", 2], [160.0, &"date", 2], [200.0, &"regular", 1], [240.0, &"business", 2],
+]
+
+
+## The Dining Car Express coffee shop: coffee and croissants, the line out
+## over the galley's aisle on an overhead rail, croissants in the larder.
+func t_train() -> void:
+	await start_place("express", "coffee_shop", [&"coffee", &"croissant"])
+	var built := AD.build_cafe(w)
+	check(not built.is_empty(), "train: the self-running coffee shop fits the live galley")
+	if built.is_empty():
+		return
+	print(AD.ascii(w, AD.picture_rect(w, built)))
+	var parts: Dictionary = built["parts"]
+	var rail: Fixture = parts["out"]
+	check(w.grid.walkable(rail.cell), "train: the overhead rail keeps the galley aisle open to walk")
+	w.staff.hire(&"busser")
+	open_service()
+	var over := {"n": 0, "last": null}
+	var cups := mach(parts["cups"]) as DishDispenser
+	var cups0 := cups.count
+	var watch := func(_t: float) -> void:
+		var it: Item = rail.primary_slot().item
+		if it and it != over["last"]:
+			over["last"] = it
+			over["n"] += 1
+	var r := await run_service(built, CAFE_GUESTS, {"watch": watch})
+	check_service(r, "train coffee shop")
+	var codes: Dictionary = r["ledger"].codes
+	check(codes.has("coffee") and (codes.has("croissant") or codes.has("croissant+jam")), "train: coffee and croissants were both ordered and served: %s" % [codes])
+	check(over["n"] >= r["ledger"].served, "train: every dish rode the overhead rail over the aisle (%d)" % over["n"])
+	check(home(cups) == cups0, "train: every cup came back to the cup dispenser through the sorter (%d of %d)" % [home(cups), cups0])
+	var larder: Node = parts["croissant_larder"].get_component("LarderHopper")
+	check(larder != null, "train: the croissants came out of the ice-box larder")
+	_tables_clean(built["tables"])
+
+
+const BAR_GUESTS := [
+	[4.0, &"regular_folks", 2], [30.0, &"work_crew", 2], [60.0, &"traveler", 1], [90.0, &"regular_folks", 2],
+	[125.0, &"date", 2], [160.0, &"regular", 1], [200.0, &"work_crew", 2], [240.0, &"regular_folks", 2],
+]
+
+
+## The Orbital Galley bar: beer and wings, every dish through a pneumatic
+## tube across the station, a tractor pad by the dish drop.
+func t_station() -> void:
+	await start_place("orbital", "bar", [&"beer", &"wings"])
+	var built := AD.build_bar(w)
+	check(not built.is_empty(), "station: the self-running bar fits the live galley and lounge")
+	if built.is_empty():
+		return
+	print(AD.ascii(w, AD.picture_rect(w, built)))
+	var parts: Dictionary = built["parts"]
+	w.staff.hire(&"busser")
+	open_service()
+	var tube_in := mach(parts["tube"]) as LinkedPort
+	var beer_in := mach(parts["beer_tube"]) as LinkedPort
+	var sent := {"n": 0, "last": null, "beer": null}
+	var pad: Fixture = parts["pad"]
+	var stray := {"it": null, "home": false}
+	var cups := mach(parts["cups"]) as DishDispenser
+	var cups0 := cups.count
+	var watch := func(t: float) -> void:
+		var it: Item = tube_in.in_slot().item
+		if it and it != sent["last"]:
+			sent["last"] = it
+			sent["n"] += 1
+		var bt: Item = beer_in.in_slot().item
+		if bt and bt != sent["beer"]:
+			sent["beer"] = bt
+			sent["n"] += 1
+		# Half way through, a gravity hiccup knocks a plate off the
+		# dispenser onto the floor near the pad (the plate is the
+		# dispenser's: nothing is made).
+		if stray["it"] == null and t > 120.0 and (mach(parts["dispenser"]) as DishDispenser).count > 2:
+			(mach(parts["dispenser"]) as DishDispenser).count -= 1
+			var d := w.spawn_item(&"dishware", {"p": 1, "dt": true}, {"none": true})
+			d.place_on_floor(pad.global_position + Vector3(1.2, 0, 0.6))
+			stray["it"] = d
+	var r := await run_service(built, BAR_GUESTS, {"watch": watch})
+	# The stray plate counted as the dispenser's: it should be back there too.
+	check_service(r, "station bar")
+	var codes: Dictionary = r["ledger"].codes
+	check(codes.has("beer") and (codes.has("wings") or codes.has("wings+dip")), "station: beer and wings were both ordered and served: %s" % [codes])
+	check(sent["n"] >= r["ledger"].served, "station: every dish went through the pneumatic tube to the lounge (%d)" % sent["n"])
+	check(stray["it"] != null and (not is_instance_valid(stray["it"]) or not (stray["it"] as Item).is_loose()), "station: the tractor pad gathered a plate a gravity hiccup knocked on the floor, into the dish drop")
+	if home(cups) != cups0:
+		for e in w.entities.values():
+			if e is DishItem and (e as DishItem).mugs > 0:
+				print("    a cup: %s on %s" % [Automation.kind_key(e), (e as DishItem).holder()])
+	check(home(cups) == cups0, "station: every cup came back to the cup dispenser through the sorter (%d of %d)" % [home(cups), cups0])
+	_tables_clean(built["tables"])
