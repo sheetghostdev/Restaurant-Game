@@ -46,11 +46,11 @@ func machine_tick(delta: float) -> void:
 		"simmering":
 			set_status(Lamp.GO, "Watching the pot: it's simmering")
 		"heating":
-			set_status(Lamp.WAIT, "Waiting for the pot to heat up")
+			set_status(Lamp.IDLE, "Waiting for the pot to heat up")
 		"over":
 			set_status(Lamp.STOP, "It boiled over: tip the pot out (GRAB it)")
 		_:
-			set_status(Lamp.WAIT, "Waiting for something in the pot")
+			set_status(Lamp.IDLE, "Waiting for something in the pot")
 
 
 func _set_stirring(on: bool) -> void:

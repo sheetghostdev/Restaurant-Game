@@ -64,7 +64,7 @@ func machine_tick(delta: float) -> void:
 		return
 	if s.item == null:
 		t = 0.0
-		set_status(Lamp.WAIT, "Waiting for something to carry")
+		set_status(Lamp.IDLE, "Waiting for something to carry")
 		return
 	t = minf(t + delta, travel_time)
 	if t < travel_time:

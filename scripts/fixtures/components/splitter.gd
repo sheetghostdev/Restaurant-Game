@@ -31,7 +31,7 @@ func machine_tick(delta: float) -> void:
 	var s := fixture.primary_slot()
 	if s.item == null:
 		t = 0.0
-		set_status(Lamp.WAIT, idle_text())
+		set_status(Lamp.IDLE, idle_text())
 		return
 	t = minf(t + delta, travel_time)
 	if t < travel_time:

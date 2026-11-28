@@ -79,6 +79,7 @@ func tick(delta: float) -> void:
 			continue
 		if not m.fixture.lifted:
 			m.machine_tick(delta)
+			m.lamp_tick(delta)
 		i += 1
 
 

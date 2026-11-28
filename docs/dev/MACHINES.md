@@ -32,18 +32,30 @@ These are enforced in code (`scripts/fixtures/components/automation.gd`,
    own dish off a **dining belt**; staff and players do the rest (see
    "Serving and returning").
 6. **Every machine says what it is doing.** A lamp on its model and a
-   plain-words line when you look at it:
+   plain-words line when you look at it. Each state has its own colour and
+   its own bulb shape, so colour is never the only clue (with
+   `Settings.colorblind_assist()` the bulbs are half as big again):
 
-| Lamp | Means | Examples |
-|---|---|---|
-| green | working | "Carrying tomato", "Moving fries (crispy)", "3 potatoes left" |
-| amber | waiting for something | "Waiting for something behind me", "Waiting for a tomato", "Empty: swap in a fresh crate" |
-| red | blocked, jammed or broken | "Nothing behind me", "Nothing in front of me", "A wall is in the way (fit an item hatch)", "The flat-top grill in front is full", "Jammed: hold USE to clear it", "No power" |
+| Lamp | Shape | Means | Examples |
+|---|---|---|---|
+| green | ball | working | "Carrying tomato", "Moving fries (crispy)", "3 potatoes left" |
+| blue (`Lamp.IDLE`) | flat disc | standing by: nothing wrong | "Waiting for something to carry", "Holding tomato: no ticket needs it", "No open tickets to make", "Waiting for a crate" (a hopper not set yet) |
+| amber | cone | waited longer than it should, or a warning | "Waiting for a clean plate" (after 20 s), "Done: take classic burger" (after 20 s), "Running low: 2 tomatoes left", "Empty: swap in a fresh crate" |
+| red | diamond | stopped: blocked, jammed or broken | "Nothing behind me", "Nothing in front of me", "A wall is in the way (fit an item hatch)", "The flat-top grill in front is full", "Jammed: hold USE to clear it", "No power" |
 
-   A part queued behind a machine that is itself fine (a belt waiting its
-   turn, a hopper behind an order valve that is holding on purpose, a tub
-   waiting for the freezer's to run out) is amber: only the part that is
-   really stuck goes red.
+   A part that waits for something (`set_status(Lamp.WAIT, ...)`) shows
+   blue until it has waited `Machine.late_after` (20 s) without a break,
+   then amber; `set_status(..., true)` (an alert) is amber at once (a hopper
+   running low or empty, a table ready to order on the Table Board, a
+   dishwasher loaded by hand). A part queued behind a machine that is
+   itself working or standing by (a belt waiting its turn, a hopper behind
+   an order valve that is holding on purpose, a tub waiting for the
+   freezer's to run out) is blue: only the part that is really late goes
+   amber and only the part that is really stuck goes red. On the healthy
+   Main Street line about 5% of lamp readings are green, 85% blue, 10%
+   amber (empty spare hoppers) and none red (`autodiner_test`, `NUMBERS
+   lamps`); before, two thirds were amber. `Lamp.IDLE` is 4 (added last,
+   so saved lamps keep their numbers).
 
 7. **Direction is always readable.** Arrows are painted on every part
    (belt surfaces and rails, arm base plates, chutes, splitter decks); a
@@ -118,7 +130,14 @@ What each does:
   empty one comes back to your hands), an arm or a belt (the empty one is
   stacked under the hopper, up to 4, for someone to take). A unit of the same
   food handed to it goes back into the crate. **Cold Hopper** keeps its crate
-  chilled like a fridge, while it has power.
+  chilled like a fridge, while it has power. A hopper **remembers what it
+  holds** (`Hopper.holds`, saved as `h`): it learns from the first crate put
+  in, or USE holding a crate (or one of the food) sets it; USE with empty
+  hands forgets it, only while it is empty. Once set it takes no other
+  crate ("is set to hold tomatoes"). A sign above it shows the food and the
+  units left, white, amber while running low (a quarter of a crate, at
+  least 2), red at none; the lamp is amber at once while low or empty. The
+  Stocker keeps it topped up (see "Closing the loop").
 - **Buffer Shelf** holds four things, first in first out, and lets them out
   of its front; takes from behind or the sides. Players GRAB the oldest.
 - **Auto-Chopper** chops what lands on it and drops the result onto a line
@@ -417,7 +436,7 @@ popped toast waits, `WaffleIron.auto_peek`.
 ## Saves
 
 Machine state is saved with each fixture: lamp and status (`l`, `w`), filter
-(`f`), a belt's jam (`j`) and entry side (`e`), a splitter's next output
+(`f`), what a hopper holds (`h`), a belt's jam (`j`) and entry side (`e`), a splitter's next output
 (`n`), a bridge's crossing direction (`h`); Machines II adds an assembler's
 dish (`j`), a ticket assembler's claim (`c`, `cc`), a valve's gate (`o`), a
 dispenser's count (`n`), a linked end's band (`ch`), a stirrer's paddle
@@ -700,6 +719,301 @@ with nobody at the tables, dishes ride the belts, a guest take a dish off the
 dining belt, plates come back to the dispenser (its count is in the fixture
 state), and what is inside a chute or tube is hidden as on the host.
 
+## Closing the loop (A4)
+
+Package A4 joined the loading dock to the machines, so a restaurant that
+runs itself no longer needs hands every morning, and mapped which dishes
+machines can make.
+
+### The Stocker feeds the machines
+
+The Stocker (`StaffBrain._stocker`) still carries the morning delivery from
+the dock onto shelves, cold food into fridges first. It now also keeps every
+hopper, cold hopper and ice-box larder topped up with the food each is set to
+hold. The rules, in order:
+
+1. **A hopper running low or empty gets a crate**, if its food is on today's
+   menu (and not crossed off the menu board): from the dock when one is
+   there, otherwise from the shelves and fridges, part-used crates first,
+   then the oldest. Pouring a crate into a part-used one leaves the rest in
+   the Stocker's hands; it goes back on a shelf.
+2. **The reserve.** One good crate of each food stays on the shelves and in
+   the fridges for people cooking by hand, and a delivery of a food storage
+   has none of goes there first. The Stocker takes that last crate only when
+   the line would stop without it (the hoppers of that food are down to
+   their last unit) **and** nobody is cooking with that food by hand (no
+   player holds it, no station that no machine part feeds has it on it). So
+   order about one crate a day more than the machines use, or the line runs
+   on the reserve and a second hopper of the same food stands empty.
+3. **Cold food stays cold**: food whose crate comes cold (`SupplyDef.needs_cold`)
+   only goes into a cold hopper or larder, and back into cold storage; with
+   only a warm shelf left it tries a cold hopper with room first. Nothing
+   spoiled is fed to a machine.
+4. **It carries only what something wants**: today's menu, or a hopper set
+   to that food.
+5. With nothing else to do it takes the **empty crates** stacked under
+   hoppers back to the dock, where the driver collects them in the morning.
+
+Anything a player is closer to and heading for is left to them. A player can
+do every one of these by hand: GRAB a crate onto a hopper (swap an empty one,
+or pour into a part-used one), USE with a crate to set what it holds.
+
+### Two whole days, unattended
+
+`tests/loop_test` builds the Main Street burger line (the worked layout
+above without the dessert parts and spare-crate shelves, tomatoes in a cold
+hopper) on the first evening, sets each hopper to its food, crosses potatoes
+and coffee beans off the menu board (the line makes burgers and salads, not
+fries or coffee), sets a standing order of one crate a day each of beef,
+buns, lettuce and tomatoes on auto-order, adds two fridges to the storeroom,
+hires a Stocker and a Busser (the dish drop and dishwasher bring the plates
+back), and lets the next two days run as the game plans them (three stars,
+the game's own guests). Days with trouble that needs hands (a jammed belt, a
+broken grill, a grease fire) are left out: those always need a person.
+
+| | Day 2 | Day 3 |
+|---|---|---|
+| Groups | 6 | 7 |
+| Tickets served | 15 of 15 | 18 of 18 |
+| Walked out | 0 | 0 |
+| Profit | $88 (revenue $184, costs $96) | $86 (revenue $262, costs $176, rent day) |
+| Hoppers filled by the Stocker | 8 | 5 |
+
+At the end of day 3: no full crate left on the dock, no crate spoiled, no
+food on the line run dry, 15 crates in storage and hoppers (no pile-up),
+nothing on red, the money up. A group of four that found no table big
+enough (the belt dining room has three-seat tables) is counted apart; at
+most one a day is allowed.
+
+**The steps a person still takes**, and whether they should stay:
+
+| Step | Why the game asks | Keep it a person's? |
+|---|---|---|
+| The morning paper: pick a story or bin it | the prep countdown waits while the paper is open | Choosing the story should stay (it is a trade-off: cash, guests, a free delivery), but the countdown need not wait for it: open_restaurant already bins an unread paper. Request for the day/paper owner: let the countdown run while the paper is open. |
+| Continue on the results screen | the day's numbers; the safe point for saves | Yes: it is the one moment the day is summed up. |
+| Start the next day, from the evening | the evening is the only time to build, buy and rearrange | Yes: the restaurant is the puzzle, and the evening is when you change it. |
+| Fixing the day's trouble (jams, breakdowns, fires, spills) | events need hands by design | Yes: that is the chaos people are there for. |
+
+### The automation map
+
+Every dish of the four restaurant types, read from the content
+(`tools/dev/seed/20_recipes.gd`, `55_formats.gd`). "Full": crate to table
+with no hands, with existing parts; "one hand step": machines do the rest;
+✓ means a test here runs it end to end (`autodiner_test`, `loop_test`,
+`making_test`), the others follow from the part rules above and the
+appliance rules in MENUS.md.
+
+The hand steps are kept on purpose (`Automation.hand_step`): machines never
+hold a glass under a cocktail shaker (straining) or under a blender's jug
+(pouring a shake or smoothie), and never put a whole pie or cake on the
+dessert stand (cutting). The appliances themselves still work for machines
+in every other way (a shaker shakes by itself, a stand's slices are plated
+by a dispenser).
+
+**Diner** (8 full / 2 one hand step / 0 by hand)
+
+| Dish | Price | | Limit or rule |
+|---|---|---|---|
+| Classic Burger | $11 | full ✓ | ticket assembler, valves, grill, auto-choppers |
+| Crispy Fries | $5 | full | auto-chopper, fryer, smart arm (crispy) |
+| Garden Salad | $8 | full ✓ | the burger line's choppers (loop_test serves salads) |
+| Coffee | $5 | full ✓ | cup dispenser, coffee machine |
+| Tomato Soup | $8 | full | Auto-Stirrer |
+| Club Sandwich | $14 | full ✓ | toaster pops itself; the assembler layers |
+| Waffles | $10 | full ✓ | a machine-fed iron flips itself |
+| Ice Cream Sundae | $8 | full ✓ | scoop arm |
+| Apple Pie | $7 | one hand step: cutting | `hand_step` (dessert stand) |
+| Milkshake | $7 | one hand step: pouring | `hand_step` (blender) |
+
+**Coffee Shop** (8 / 2 / 0)
+
+| Dish | Price | | Limit or rule |
+|---|---|---|---|
+| Coffee | $5 | full ✓ | cup dispenser, coffee machine |
+| Latte | $7 | full ✓ | an assembler adds milk, the machine pours |
+| Croissant | $7 | full ✓ | larder, oven, arm |
+| Muffin | $6 | full ✓ | self-whisking bowl, the assembler serves the tray |
+| Hot Chocolate | $7 | full | Auto-Stirrer |
+| Toasted Bagel | $7 | full | toaster, assembler |
+| Yogurt Parfait | $8 | full ✓ | the assembler layers |
+| Affogato | $8 | full ✓ | the freezer scoops into a parked cup |
+| Berry Smoothie | $8 | one hand step: pouring | `hand_step` (blender) |
+| Cheesecake | $8 | one hand step: cutting | `hand_step` (dessert stand) |
+
+**Pizza Parlor** (9 / 2 / 0)
+
+| Dish | Price | | Limit or rule |
+|---|---|---|---|
+| Pizza | $13 | full ✓ | built raw by an assembler, baked whole |
+| Garden Salad | $8 | full | auto-choppers |
+| Soda | $3 | full | cup dispenser, fountain |
+| Garlic Bread | $7 | full | toaster, assembler |
+| Bruschetta | $9 | full | toaster, auto-chopper (dice), assembler |
+| Gelato | $8 | full | scoop arm (A4: it now scoops whatever its tub holds) |
+| Spaghetti | $14 | full | a machine-fed pasta pot lifts itself; assembler |
+| Tiramisu | $10 | full | the assembler layers; chill cabinet |
+| Calzone | $16 | full | fill on a counter from a belt, smart arm, the dough board folds by itself, oven |
+| Lemonade | $6 | one hand step: straining ✓ | `hand_step` (shaker) |
+| Pizza by the Slice | $6 | one hand step: cutting | `hand_step` (dessert stand) |
+
+**Bar & Grill** (9 / 3 / 0)
+
+| Dish | Price | | Limit or rule |
+|---|---|---|---|
+| Beer | $6 | full ✓ | cup dispenser, valve, tap |
+| Soda | $3 | full | fountain |
+| Chicken Wings (+ dip) | $10 | full ✓ | fryer; dip through its own valve (A4) |
+| Crispy Fries | $5 | full | as the diner |
+| Dark Ale | $8 | full | the ale tap is a drink machine like the beer tap |
+| Onion Rings | $8 | full | auto-chopper, batter station, fryer |
+| Nachos | $10 | full | assembler, broiler |
+| Corn Dog | $11 | full | batter station, fryer, assembler (dip) |
+| Fried Ice Cream | $9 | full ✓ | scoop arm to the batter station (A4), fryer, assembler |
+| Mint Fizz | $9 | one hand step: straining | `hand_step` (shaker) |
+| Sunset | $10 | one hand step: straining | `hand_step` (shaker) |
+| Brownie | $8 | one hand step: cutting | `hand_step` (dessert stand) |
+
+The choices, one line each:
+
+- **Straining stays a person's job** because the shaken drinks are a timing
+  skill (strain while ice-cold) and the bar's cocktails are among its best
+  earners ($10, $9).
+- **Cutting a whole pie or cake stays a person's job** so every restaurant
+  type has a dessert that brings someone into the kitchen, while machines
+  still bake it and plate the slices.
+- **Pouring a shake or smoothie stays a person's job** so the diner and the
+  coffee shop each keep a second hand-finished dish; the blender still
+  blends by itself.
+- **Layered dishes are the assembler's job, on purpose**: layering in order
+  is exactly what the assembler's tray is for; a person can still build them
+  by hand.
+
+Do the hand-finished dishes earn more? At the bar and the coffee shop, yes
+or level ($10/$9/$8 and $8/$8 against a top of $11 and $8). At the diner and
+the pizza parlor, no: the pie and the milkshake ($7) and the lemonade and the
+slice ($6) are among the cheapest, while the club sandwich ($14) and the
+calzone ($16) are fully automatable. Left for the balance owner.
+
+### The gaps, settled
+
+- **Dip on the station bar's wings**: there was no way in on that layout,
+  not a missing rule. A dip valve into the ticket assembler's free side
+  makes wings with and without dip (`BAR_RIG`, ✓).
+- **Strained drinks**: a cup dispenser beside a shaker would strain; kept a
+  person's on purpose (above).
+- **Fried ice cream**: the scoop arm only scooped plain ice cream and only
+  for an assembler, blender or plate. It now scoops whatever its tub holds
+  (gelato, vanilla) and hands a loose scoop to a batter station, but only
+  while an open ticket needs one that nothing on the line ahead already
+  covers, so a scoop never melts on the board (`FRIED_RIG`, ✓).
+- **Layered dishes that only an assembler can build**: deliberate (above).
+- Found on the way: a ticket assembler now gives a cup to the drink machine
+  in front for a drink that is only poured (a plain coffee), and an empty cup
+  in a drink machine (or in such an assembler's out spot) covers its ticket,
+  so one isn't made twice; a coffee machine no longer lets a second cup be
+  stacked onto the one it is pouring into; a hopper feeding a ticket
+  assembler with no ticket is blue, not red.
+
+No new part was needed.
+
+### Other shapes
+
+The burger line is one feed belt into a ticket assembler. These rigs
+(`tests/autodiner_layout.gd`, run by `autodiner_test`) are built from the
+same parts in other shapes, with tickets put on the rail at once (the coffee
+rig: one every 8 s) and each dish taken off a heated pass at the end. One
+character a cell: `H` hopper, `C` cold hopper, `v` order valve, `=` belt
+(down), `<` `>` belts, `T` ticket assembler, `P` plate and `U` cup
+dispenser, `a` arm, `h` heated pass.
+
+**Pizza Parlor: two ovens on a splitter.** Baking is the slow step, so the
+raw pizzas are shared between two ovens and the belts merge again.
+
+```
+  . . H . .      dough
+  . . v . .
+  . P = . .
+  H v T v C      sauce, cheese
+  . . = . .
+  . O S O .      S splitter, O oven
+  . a . a .
+  . > = < .
+  . . h . .
+```
+
+6 pizzas, the first after 14 s, about 19 a minute once running. Plans: the
+ticket assembler and everything it needs (order valve, assembler, dish
+dispenser, sorter, splitter, smart arm, grabber, hopper, cold hopper, belt),
+$3,350; the second oven is an appliance ($180).
+
+**Coffee Shop: one machine, two drinks.** Cups from a dispenser into a
+ticket assembler, milk from a cold hopper into its side for a latte; it
+hands every cup to the coffee machine in front.
+
+```
+  . C H . . .    milk, beans
+  U T M a = h    M coffee machine
+```
+
+6 drinks (3 coffees, 3 lattes) as fast as the tickets come (one every 8 s,
+7.7 a minute). Plans as the pizza line plus the heated pass, $3,530.
+
+**Bar & Grill: fryer and tap, two branches merging.** Wings from the fryer
+into the assembler's side, dip through a valve into the other side, plates
+behind; beer from the tap (a cup let through only for a beer ticket) onto the
+same belt out.
+
+```
+  C . . . . .    wings
+  v . P . . .
+  F a T v H .    F fryer, dip
+  . . = . . .
+  . . = a B H    B beer tap, kegs
+  . . h . v .
+  . . . . U .
+```
+
+8 dishes (3 beers, 5 wings, 3 with dip), the first after 5 s, about 16 a
+minute. Plans as the pizza line, $3,350.
+
+**Fried ice cream: a long chain.** Vanilla tubs into the freezer, the scoop
+arm to the batter station, an arm to the fryer, an arm into the ticket
+assembler (fudge through a valve, plates behind).
+
+```
+  C . . . . .
+  Z s W a F .    Z freezer, s scoop arm, W batter station, F fryer
+  . . . . a .
+  . . h = T P
+  . . . . v .    fudge
+  . . . . H .
+```
+
+3 dishes, the first after 11 s, about 12 a minute. Plans $3,510 (with the
+scoop arm).
+
+The cheapest set of plans that allows a line is the part's plans and every
+plan they need first (`AutodinerLayout.plans_for`). Without a ticket
+assembler a line is much cheaper but makes one dish set by hand: a plain
+assembler or a drink machine fed by a valve ($340 of plans for the
+lemonade rig: belt, hopper, arm, dish dispenser).
+
+### Is there a dominant strategy?
+
+- **The ticket assembler with one order valve per ingredient solves every
+  dish once owned.** Every rig above uses it, and after it the plain
+  assembler has no use left. Proposed (for the balance owner, not done):
+  give the plain assembler something the ticket one lacks, for example
+  building faster (the ticket assembler pays for reading the rail), so a
+  line making one dish all day is still worth building plainly.
+- **The Buffer Shelf as a crate store** (the worked layout's spare crates)
+  is mostly replaced by the Stocker; it keeps its use as a short queue
+  between machines.
+- **The Cellar Chute** (Main Street) would be the Stocker's natural
+  shortcut from the storeroom, but the Stocker doesn't use it. Proposed
+  small rule (not done): let the Stocker load a chute's top end when its
+  bottom end faces a hopper set to that food.
+
 ## Known limits
 
 - Bins are never fed by machines.
@@ -712,15 +1026,11 @@ state), and what is inside a chute or tube is hidden as on the host.
 - There is no pre-rinse part: a sink loaded by machines still needs hands.
 - A hatch stays in the layout if its wall is later knocked through; it does
   nothing there and is drawn only while the wall stands.
-- Lamps rely on colour plus the status words; there is no shape cue for
-  colour-blind players yet.
 - An order valve holds one thing at a time: two kinds through one valve wait
   behind each other. One kind per valve.
-- A self-running line runs on what its hoppers hold: for a whole service,
-  give each valve two or three hoppers (or a shelf of spare crates beside a
-  hopper; a warm shelf spoils meat and lettuce). Nothing restocks a hopper
-  from the dock by itself: a cellar chute (Main Street) brings crates down
-  from the storeroom, but someone puts them in at the top.
-- In a ticket-driven line most parts wait in amber most of the time (a valve
-  "holding: no ticket needs it", hoppers queued behind it): that is the line
-  waiting for guests, not a fault.
+- The Stocker restocks hoppers from the dock and storage (see "Closing the
+  loop"); it doesn't load a cellar chute's top end, and a hopper of food
+  that comes in loose (planters, the food printer) is filled by hand.
+- One coffee machine fed by a ticket assembler (the coffee rig) is solid
+  with tickets arriving one at a time; a burst of mixed coffee and latte
+  tickets all at once once put milk in one cup twice and stalled. Not fixed.

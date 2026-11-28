@@ -57,10 +57,10 @@ func machine_tick(delta: float) -> void:
 		return
 	var key := Automation.peek_key(back)
 	if key == "":
-		set_status(Lamp.WAIT, "Waiting for %s" % (Automation.with_article(filter) if filter != "" else "something behind me"))
+		set_status(Lamp.IDLE, "Waiting for %s" % (Automation.with_article(filter) if filter != "" else "something behind me"))
 		return
 	if not passes(key):
-		set_status(Lamp.WAIT, "Waiting for %s" % Automation.with_article(filter))
+		set_status(Lamp.IDLE, "Waiting for %s" % Automation.with_article(filter))
 		return
 	var drop_from := fixture.cell + front_d * (reach - 1)
 	if not Automation.has_room(front, drop_from):
@@ -68,7 +68,7 @@ func machine_tick(delta: float) -> void:
 		return
 	var got := Automation.try_extract(back, fixture.cell - front_d * (reach - 1), filter)
 	if got == null:
-		set_status(Lamp.WAIT, "Waiting for %s" % (Automation.with_article(filter) if filter != "" else "something behind me"))
+		set_status(Lamp.IDLE, "Waiting for %s" % (Automation.with_article(filter) if filter != "" else "something behind me"))
 		return
 	s.put(got)
 	got.mark_dirty()

@@ -45,7 +45,7 @@ func machine_tick(delta: float) -> void:
 	if s.item == null:
 		t = 0.0
 		_set_open(false)
-		set_status(Lamp.WAIT, "Waiting for something to let through")
+		set_status(Lamp.IDLE, "Waiting for something to let through")
 		return
 	t = minf(t + delta, travel_time)
 	_read_t -= delta
@@ -55,9 +55,9 @@ func machine_tick(delta: float) -> void:
 	var what := Automation.kind_name(Automation.kind_key(s.item)).to_lower()
 	if not open:
 		if want <= 0:
-			set_status(Lamp.WAIT, "Holding %s: no ticket needs it" % what)
+			set_status(Lamp.IDLE, "Holding %s: no ticket needs it" % what)
 		else:
-			set_status(Lamp.WAIT, "Holding %s: %d wanted, %d already on the way" % [what, want, have])
+			set_status(Lamp.IDLE, "Holding %s: %d wanted, %d already on the way" % [what, want, have])
 		return
 	if t < travel_time:
 		set_status(Lamp.GO, "Letting %s through (%d wanted)" % [what, want])

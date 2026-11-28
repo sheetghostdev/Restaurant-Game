@@ -74,7 +74,7 @@ func _makeable(code: String) -> bool:
 	for id in MakingRules.needs(code):
 		if MakingRules.station_kind(id) == "":
 			any = true
-	if not any:
+	if not any and not _pours_ahead(code):
 		return false
 	var d := dish()
 	if d and not d.contents.is_empty():
@@ -82,6 +82,20 @@ func _makeable(code: String) -> bool:
 	if d:
 		return _dish_fits(d, code)
 	return not _needs_before(code)
+
+
+## A drink that is only poured (coffee, beer) is still this machine's work
+## when the drink machine in front pours it: it gives the cup (A4: a coffee
+## bar where one assembler and one machine make both lattes and coffees).
+func _pours_ahead(code: String) -> bool:
+	var front := neighbour(fixture.front_dir())
+	var cb := front.get_component("CoffeeBrewer") as CoffeeBrewer if front else null
+	if cb == null:
+		return false
+	for id in MakingRules.needs(code):
+		if MakingRules.station_kind(id) != "after" or id != cb.product:
+			return false
+	return true
 
 
 ## Could the dish for `code` be finished with what is here now?
@@ -204,7 +218,7 @@ func on_built(_d: DishItem, _code: String) -> void:
 func machine_tick(delta: float) -> void:
 	super.machine_tick(delta)
 	var d := dish()
-	if claim_code == "" and d and not d.contents.is_empty() and lamp == Lamp.WAIT:
+	if claim_code == "" and d and not d.contents.is_empty() and (asked == Lamp.WAIT or asked == Lamp.IDLE):
 		set_status(Lamp.WAIT, "Holding %s until a ticket wants it" % d.display_name().to_lower())
 
 

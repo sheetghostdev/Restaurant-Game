@@ -33,11 +33,11 @@ func machine_tick(delta: float) -> void:
 			return
 		Dishwasher.State.LOADING:
 			if dw.total() == 0:
-				set_status(Lamp.WAIT, "Waiting for dirty dishes")
+				set_status(Lamp.IDLE, "Waiting for dirty dishes")
 			elif dw.fed_t >= 0.0:
 				set_status(Lamp.GO, "Loading · starts by itself")
 			else:
-				set_status(Lamp.WAIT, "Loaded by hand: press USE to start")
+				set_status(Lamp.WAIT, "Loaded by hand: press USE to start", true)
 			return
 	t += delta
 	if t < interval:

@@ -5,15 +5,19 @@ extends FixtureComponent
 ##   * a tick from the world's MachineRegistry (machine_tick), not from the
 ##     every-entity loop, and cached neighbours (refreshed when the layout
 ##     changes),
-##   * a status lamp on the model (green working, amber waiting, red blocked)
-##     and a plain-words reason (status_text),
+##   * a status lamp on the model and a plain-words reason (status_text):
+##     green working, blue standing by (nothing wrong), amber waiting longer
+##     than it should, red stopped. Each state also has its own shape (ball,
+##     flat disc, cone, diamond) so colour is never the only clue,
 ##   * an optional filter: USE holding an item copies its kind, USE with
 ##     empty hands clears it, and a small picture of it floats on the part.
 ## Rules for all machines: docs/dev/MACHINES.md.
 
-enum Lamp { OFF, GO, WAIT, STOP }
+## IDLE ("standing by") was added last so saved lamps keep their numbers.
+enum Lamp { OFF, GO, WAIT, STOP, IDLE }
 
-const LAMP_COLORS := [Color("4a4f55"), Color("5fe08a"), Color("ffc23d"), Color("ff4b3a")]
+const LAMP_COLORS := [Color("4a4f55"), Color("5fe08a"), Color("ffc23d"), Color("ff4b3a"), Color("5ab4ff")]
+const LAMP_ENERGY := [0.0, 2.2, 2.2, 2.2, 1.3]
 
 ## Where the lamp sits on the model (local space).
 @export var lamp_pos := Vector3(0.34, 0.8, -0.34)
@@ -21,17 +25,27 @@ const LAMP_COLORS := [Color("4a4f55"), Color("5fe08a"), Color("ffc23d"), Color("
 @export var uses_filter := false
 @export var filter_pos := Vector3(0, 1.05, 0)
 
+## How long a part may wait for something (Lamp.WAIT) before its lamp turns
+## amber. Until then it shows calm blue: on a healthy line most parts are
+## waiting for the next ticket, and that is not trouble.
+@export var late_after := 20.0
+
 ## True if this machine handles items handed to it (machine_insert) and
 ## taken from it (machine_extract) itself, instead of the generic slot rules.
 var takes_input := false
+## The lamp as shown (and replicated, saved).
 var lamp := Lamp.OFF
+## What the part last asked for: WAIT shows IDLE until `late_after` passes.
+var asked := Lamp.OFF
 var why := ""
+var _late_t := 0.0
 ## Kind key (Automation.kind_key) this machine is limited to; "" = anything.
 var filter := ""
 
 var _cache := {}
 var _epoch := -1
 var _lamp_mi: MeshInstance3D
+var _bulb_mesh: Mesh
 var _filter_vis: Node3D
 var _filter_model: Node3D
 var _filter_tint := Color.WHITE
@@ -54,12 +68,79 @@ func _build_lamp() -> void:
 	housing.add_child(_lamp_mi)
 	_show_lamp()
 	_show_filter()
+	if Settings and not Settings.changed.is_connected(_on_setting):
+		Settings.changed.connect(_on_setting)
+
+
+func _on_setting(key: String) -> void:
+	if key == "colorblind_assist":
+		_show_lamp()
 
 
 func _show_lamp() -> void:
-	if _lamp_mi:
-		_lamp_mi.material_override = Models.mat_emissive(LAMP_COLORS[lamp], 2.2 if lamp != Lamp.OFF else 0.0)
-		LampSign.update(_lamp_mi, lamp)   # hook: V3 (a shape as well as a colour)
+	if _lamp_mi == null:
+		return
+	var l := clampi(lamp, 0, LAMP_COLORS.size() - 1)
+	_lamp_mi.material_override = Models.mat_emissive(LAMP_COLORS[l], LAMP_ENERGY[l])
+	# A shape per state, so the lamp reads without colour: ball (working),
+	# flat disc (standing by), cone (waiting too long), diamond (stopped).
+	# Bigger with Settings.colorblind_assist().
+	var big := Settings.colorblind_assist() if Settings else false
+	if _bulb_mesh == null:
+		_bulb_mesh = _lamp_mi.mesh
+	_lamp_mi.mesh = _bulb_mesh if l == Lamp.GO or l == Lamp.OFF else lamp_shape(l)
+	_lamp_mi.rotation = Vector3(0, PI * 0.25 if l == Lamp.STOP else 0.0, 0)
+	_lamp_mi.scale = Vector3.ONE * (1.45 if big else 1.0)
+	_lamp_mi.position = Vector3(0, 0.03 if big and l != Lamp.IDLE else 0.0, 0)
+	LampSign.update(_lamp_mi, lamp)   # hook: V3 (a "!" sign over a stopped machine)
+
+
+static var _shapes := {}
+
+
+## The bulb's shape for a lamp state (built once).
+static func lamp_shape(l: int) -> Mesh:
+	if _shapes.has(l):
+		return _shapes[l]
+	var m: Mesh = null
+	match l:
+		Lamp.IDLE:
+			var c := CylinderMesh.new()
+			c.top_radius = 0.085
+			c.bottom_radius = 0.085
+			c.height = 0.035
+			c.radial_segments = 16
+			c.rings = 1
+			m = _shifted(c, 0.14)
+		Lamp.WAIT:
+			var c2 := CylinderMesh.new()
+			c2.top_radius = 0.0
+			c2.bottom_radius = 0.085
+			c2.height = 0.15
+			c2.radial_segments = 12
+			c2.rings = 1
+			m = _shifted(c2, 0.19)
+		_:
+			var b := BoxMesh.new()
+			b.size = Vector3(0.11, 0.11, 0.11)
+			m = _shifted(b, 0.18)
+	_shapes[l] = m
+	return m
+
+
+## A primitive mesh raised to `y` (the bulb sits on top of its housing).
+static func _shifted(pm: PrimitiveMesh, y: float) -> Mesh:
+	var st := SurfaceTool.new()
+	st.create_from(pm, 0)
+	var am := st.commit()
+	var out := ArrayMesh.new()
+	var arrays := am.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for i in verts.size():
+		verts[i].y += y
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return out
 
 
 func registry() -> MachineRegistry:
@@ -78,6 +159,7 @@ func on_lifted() -> void:
 	if r:
 		r.remove(self)
 	set_status(Lamp.OFF, "")
+	_late_t = 0.0
 
 
 func _exit_tree() -> void:
@@ -100,14 +182,44 @@ func machine_tick(_delta: float) -> void:
 # Status
 # -----------------------------------------------------------------------------
 
-func set_status(l: int, text: String) -> void:
-	if l == lamp and text == why:
+## `l` is what the part is doing. Lamp.WAIT ("waiting for something that
+## should come") shows calm blue (IDLE) until it has lasted `late_after`
+## seconds, then amber; `alert` shows amber at once (a hopper running low).
+## Lamp.IDLE is standing by on purpose (no ticket needs it, nothing to carry).
+func set_status(l: int, text: String, alert := false) -> void:
+	if l != Lamp.WAIT:
+		_late_t = 0.0
+	elif alert:
+		_late_t = maxf(_late_t, late_after)
+	asked = l
+	var shown := l
+	if l == Lamp.WAIT and _late_t < late_after:
+		shown = Lamp.IDLE
+	if shown == lamp and text == why:
 		return
-	lamp = l
+	lamp = shown
 	why = text
 	_show_lamp()
 	if fixture and Net.is_authority():
 		fixture.mark_dirty()
+
+
+## From the registry after each tick: a wait that has gone on too long
+## turns amber even if the part doesn't say anything new.
+func lamp_tick(delta: float) -> void:
+	if asked != Lamp.WAIT:
+		return
+	_late_t += delta
+	if lamp == Lamp.IDLE and _late_t >= late_after:
+		lamp = Lamp.WAIT
+		_show_lamp()
+		if fixture and Net.is_authority():
+			fixture.mark_dirty()
+
+
+## Standing by or working: nothing anyone needs to look at.
+func is_calm() -> bool:
+	return lamp == Lamp.GO or lamp == Lamp.IDLE
 
 
 ## Checks the things every machine needs (power, not broken). Returns false
@@ -187,14 +299,18 @@ func hand_to(d: Vector2i, it: Item, steps := 1, where := "in front") -> bool:
 	var why_not := Automation.refusal(target, it, where, from)
 	# Queued behind a machine that is itself fine (a valve holding on
 	# purpose, a belt waiting its turn): that is waiting, not a jam. Only the
-	# part that is really stuck shows red (hook: X1).
+	# part that is really stuck shows red (hook: X1). Queued behind a part
+	# that is working or standing by is calm blue: only the part that is
+	# really late or stuck changes colour (A4).
 	var lamp_now := Lamp.STOP
 	if why_not.ends_with(" is full"):
 		for c in target.components:
 			if c is Machine and (c as Machine).lamp != Lamp.STOP and (c as Machine).lamp != Lamp.OFF:
-				lamp_now = Lamp.WAIT
+				lamp_now = Lamp.IDLE
 	elif Automation.machine_of(target) == null and (why_not.ends_with(" already has a tub in") or why_not.ends_with(" still has plenty in it")):
-		lamp_now = Lamp.WAIT   # a refill waits until the station has room for it
+		lamp_now = Lamp.IDLE   # a refill waits until the station has room for it
+	elif why_not.ends_with("has no open ticket that needs it"):
+		lamp_now = Lamp.IDLE   # a ticket assembler with nothing to make: standing by (A4)
 	set_status(lamp_now, why_not)
 	return false
 
@@ -362,6 +478,7 @@ func set_state(d: Dictionary) -> void:
 	var t := String(d.get("w", ""))
 	if l != lamp or t != why:
 		lamp = l
+		asked = l
 		why = t
 		_show_lamp()
 	var f := String(d.get("f", ""))

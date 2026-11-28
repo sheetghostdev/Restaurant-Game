@@ -236,7 +236,15 @@ func _do_task(delta: float) -> void:
 		task = {}
 		_think = 0.6
 		return
+	if not q.get("hold", false) and task.get("_held", false):
+		# hook: A4. A held job (wiping a table) just finished: don't roll on
+		# into whatever USE does next there (taking the order pad off).
+		task = {}
+		_stuck = 0.0
+		_think = 0.35
+		return
 	if q.get("hold", false):
+		task["_held"] = true
 		f.interact_perform(self, verb, delta)
 		if q.has("anim"):
 			play_action(q["anim"], 0.25)

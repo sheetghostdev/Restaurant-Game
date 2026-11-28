@@ -48,7 +48,28 @@ func content_id() -> StringName:
 		var c := s.item as CrateItem
 		if c and c.count > 0:
 			return c.content_id
-	return &""
+	return holds
+
+
+## Three crates of its food when full.
+func full_units() -> int:
+	return super.full_units() * CRATES
+
+
+## Room for more of its food: each free or empty spot holds a crate.
+func room() -> int:
+	if holds == &"":
+		return 0
+	var sd := Content.supply_for_item(holds)
+	var q := sd.quantity if sd else 0
+	var n := 0
+	for s in crate_slots():
+		var c := s.item as CrateItem
+		if c == null or c.count <= 0:
+			n += q
+		else:
+			n += maxi(0, c.capacity - c.count)
+	return n
 
 
 func _left_text() -> String:
@@ -95,6 +116,8 @@ func machine_insert(it: Item, _from: Vector2i) -> bool:
 		var id := content_id()
 		if id != &"" and cr.content_id != id:
 			return false
+		if holds == &"":
+			set_holds(cr.content_id)
 		# Top up a part-used crate of the same food first.
 		for s in crate_slots():
 			var c := s.item as CrateItem

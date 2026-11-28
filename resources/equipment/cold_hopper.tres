@@ -14,4 +14,4 @@ model = &"part_cold_hopper"
 can_break = true
 powered = true
 collision_height = 0.95
-description = "A hopper that keeps its crate chilled like a fridge, so meat and greens can wait in it."
+description = "A hopper that keeps its crate chilled like a fridge, so meat and greens can wait in it. USE with a crate sets what it holds."

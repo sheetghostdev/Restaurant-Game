@@ -62,7 +62,7 @@ func machine_tick(delta: float) -> void:
 		return
 	var why_not := demand_at(front, d)
 	if why_not != "":
-		set_status(Lamp.WAIT, why_not)
+		set_status(Lamp.IDLE, why_not)
 		return
 	t = 0.0
 	var one := _make()
@@ -75,7 +75,7 @@ func machine_tick(delta: float) -> void:
 	# Not taken: it goes back on the pile (it was never really off it).
 	var reason := Automation.refusal(front, one, "in front", fixture.cell)
 	world().despawn(one)
-	set_status(Lamp.WAIT, "Waiting: %s" % reason.substr(0, 1).to_lower() + reason.substr(1))
+	set_status(Lamp.IDLE, "Waiting: %s" % reason.substr(0, 1).to_lower() + reason.substr(1))
 
 
 ## "" if the line starting at `f` (in world direction `d` from here) wants a

@@ -79,7 +79,7 @@ func machine_tick(delta: float) -> void:
 	_tick_t = 0.5
 	var n := held_count()
 	if n == 0:
-		set_status(Lamp.WAIT, "Waiting for finished dishes")
+		set_status(Lamp.IDLE, "Waiting for finished dishes")
 		return
 	var it := fixture.slots[oldest_i].item as DishItem
 	var name := Automation.kind_name(Automation.kind_key(it)).to_lower()

@@ -12,4 +12,4 @@ daily_wage = 30.0
 work_speed = 0.7
 uniform = Color(0.47843137, 0.56078434, 0.3529412, 1)
 unlock_day = 2
-description = "Carries deliveries from the dock onto shelves (cold stuff first)."
+description = "Carries deliveries from the dock onto shelves (cold stuff first) and keeps every hopper topped up with what it is set to hold. Leaves one crate of each food on the shelves for people cooking by hand."

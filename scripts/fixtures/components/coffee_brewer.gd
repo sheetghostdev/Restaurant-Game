@@ -148,6 +148,8 @@ func auto_refuse(it: Item) -> String:
 		return "still has plenty in it" if beans + servings_per_bag > capacity + servings_per_bag / 2 else ""
 	if it is FoodItem:
 		return "only takes %s and clean cups" % Content.display_name(refill).to_lower()
+	if it is DishItem and fixture.slot(slot_index) and fixture.slot(slot_index).item != null:
+		return "already has a cup in it"   # hook: A4 (a second cup was stacked onto the one pouring)
 	return ""
 
 

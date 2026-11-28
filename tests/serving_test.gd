@@ -944,7 +944,9 @@ func t_unwanted() -> void:
 	var nobody := dish(&"fries")
 	put_on(b2, nobody)
 	sim(3.0)
-	check(nobody.holder() == b2 and mach(b2).lamp == Machine.Lamp.WAIT and why(b2).begins_with("Nobody here ordered"), "an unwanted dish waits at the end, amber: \"%s\"" % why(b2))
+	check(nobody.holder() == b2 and mach(b2).lamp == Machine.Lamp.IDLE and why(b2).begins_with("Nobody here ordered"), "an unwanted dish waits at the end, calm at first: \"%s\"" % why(b2))   # A4
+	sim(mach(b2).late_after)
+	check(nobody.holder() == b2 and mach(b2).lamp == Machine.Lamp.WAIT, "and amber once it has waited too long: \"%s\"" % why(b2))   # A4: was amber at once
 	var sundae := dish(&"sundae")
 	w.despawn(nobody)
 	put_on(b2, sundae)

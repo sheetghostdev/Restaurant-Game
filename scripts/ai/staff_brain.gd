@@ -232,29 +232,277 @@ static func _pass_pickup(w: Worker) -> Dictionary:
 	return _t(best, GameConst.Verb.GRAB, "Picking up an order", true)
 
 
+## The Stocker: carries deliveries from the dock onto shelves (cold food into
+## fridges first) and keeps machine feed points (hoppers, cold hoppers, the
+## ice-box larder) topped up with the food each one is set to hold, from the
+## dock or from storage. Package A4. The rules, in order:
+##   1. A hopper running low (amber) or empty (red) whose food is on today's
+##      menu gets a crate: from the dock if one is there, else from shelves
+##      and fridges, part-used crates first.
+##   2. Storage keeps a reserve for people cooking by hand: one good crate of
+##      each food stays on the shelves and in the fridges (a delivery of a
+##      food storage has none of goes there first). The Stocker takes that
+##      last crate only when the line would stop without it (the hoppers of
+##      that food are down to their last unit) and nobody is cooking with it by
+##      hand (no player holds it, no station without a machine feeding it has
+##      it on). So: order one crate a day more than the machines use.
+##   3. Cold food only goes into a cold hopper (or larder) and back into cold
+##      storage; nothing spoiled is fed to a machine.
+##   4. It only carries food today's menu or a machine wants.
+##   5. When nothing else needs doing it takes the empty crates stacked under
+##      hoppers back to the dock for the driver.
+## Anything a player is closer to and heading for is left to them.
 static func _stocker(w: Worker) -> Dictionary:
 	var held := w.held()
 	var world := w.world
 	if held:
-		var dest: Fixture = _storage_for(w, held as CrateItem) if held is CrateItem else null
+		var cr := held as CrateItem
+		if cr and cr.count > 0 and not cr.spoiled:
+			var feed := _feed_for(w, cr, true)
+			if feed and not (_from_dock(w) and _needs_reserve(w, cr)):
+				return _t(feed, GameConst.Verb.GRAB, "Filling the %s" % feed.display_name().to_lower())
+		var dest: Fixture = _storage_for(w, cr) if cr else null
+		if dest and cr.count > 0 and _needs_cold(cr.content_id) and not dest.primary_slot().is_cold():
+			# Only a warm shelf left: a cold hopper with room is better.
+			var cold := _feed_for(w, cr, false)
+			if cold:
+				return _t(cold, GameConst.Verb.GRAB, "Filling the %s" % cold.display_name().to_lower())
 		if dest:
 			return _t(dest, GameConst.Verb.GRAB, "Stocking shelves")
+		if cr and cr.count > 0 and not cr.spoiled:
+			# Storage is full: any hopper of this food with room will do.
+			var any := _feed_for(w, cr, false)
+			if any:
+				return _t(any, GameConst.Verb.GRAB, "Filling the %s" % any.display_name().to_lower())
 		# Empty, or storage filled up on the way: leave it on the dock rather
 		# than holding it forever.
 		return _drop_task(w, "Returning a crate to the dock")
-	# Nearest reachable delivered crate on the floor that has somewhere to go.
 	var from := GameConst.world_to_cell(w.global_position)
+	# 1. A hopper running low: fetch a crate for it.
+	var fetch := _fetch_for_hopper(w, from)
+	if not fetch.is_empty():
+		return fetch
+	# 2. Nearest reachable delivered crate on the floor that has somewhere to go.
 	var crates := []
 	for it in world.items_root.get_children():
 		if it is CrateItem and (it as CrateItem).count > 0 and (it as CrateItem).is_loose():
 			crates.push_back(it)
 	crates.sort_custom(func(a, b): return a.global_position.distance_to(w.global_position) < b.global_position.distance_to(w.global_position))
 	for cr in crates:
-		if _storage_for(w, cr) == null:
+		if not _wanted(w, cr):
+			continue
+		if _storage_for(w, cr) == null and _feed_for(w, cr, false) == null:
 			continue
 		if not world.grid.nav.reachable(from, GameConst.world_to_cell(cr.global_position)):
 			continue
 		return {"target": cr, "verb": GameConst.Verb.GRAB, "label": "Unloading the delivery"}
+	# 3. Empty crates stacked under hoppers go back to the dock.
+	for f in _feed_points(w):
+		if _hopper_of(f).empties_waiting() > 0 and not _taken(w, f) and not Serving.player_ahead(world, w, f):
+			return _t(f, GameConst.Verb.GRAB, "Clearing empty crates", true)
+	return {}
+
+
+## Hoppers and the larder: every machine feed point that holds a crate.
+static func _feed_points(w: Worker) -> Array:
+	var out := []
+	for f in w.world.grid.all_fixtures():
+		if not f.lifted and not f.is_blocked() and _hopper_of(f):
+			out.push_back(f)
+	out.sort_custom(func(a, b): return a.global_position.distance_to(w.global_position) < b.global_position.distance_to(w.global_position))
+	return out
+
+
+static func _hopper_of(f: Fixture) -> Hopper:
+	for c in f.components:
+		if c is Hopper:
+			return c
+	return null
+
+
+## Raw food today's menu uses, less anything crossed off the menu board.
+static func _menu_food(w: Worker) -> Array[StringName]:
+	var out: Array[StringName] = []
+	if w.world.format:
+		for id in Content.menu_ingredients(w.world.format):
+			if not w.world.orders.is_struck(id):
+				out.push_back(id)
+	return out
+
+
+## Food that must be kept cold (its supply comes in a cold crate).
+static func _needs_cold(id: StringName) -> bool:
+	var sd := Content.supply_for_item(id)
+	return sd != null and sd.needs_cold
+
+
+## Today's menu (or a machine) wants this crate's food.
+static func _wanted(w: Worker, cr: CrateItem) -> bool:
+	if _menu_food(w).has(cr.content_id):
+		return true
+	for f in _feed_points(w):
+		if _hopper_of(f).holds == cr.content_id:
+			return true
+	return false
+
+
+## A feed point set to this crate's food that should get it: running low
+## (`low_only`) or with room at all. Cold food only into a cold one.
+static func _feed_for(w: Worker, cr: CrateItem, low_only: bool) -> Fixture:
+	var cold := _needs_cold(cr.content_id)
+	var menu := _menu_food(w)
+	for f in _feed_points(w):
+		var h := _hopper_of(f)
+		if h.holds != cr.content_id or not menu.has(h.holds) or not f.is_working():
+			continue
+		if h.room() <= 0 or (low_only and not h.is_low()):
+			continue
+		var s: ItemSlot = f.slot(h.crate_slot)
+		if cold and not (s and s.is_cold()):
+			continue
+		if _taken(w, f) or Serving.player_ahead(w.world, w, f):
+			continue
+		if access_cell(w.world, f, w.global_position) == Vector2i(-9999, -9999):
+			continue
+		return f
+	return null
+
+
+## The worker is standing in the loading area (it just picked this up there).
+static func _from_dock(w: Worker) -> bool:
+	var c := GameConst.world_to_cell(w.global_position)
+	var rt := w.world.grid.room_type_at(c)
+	return c in w.world.grid.delivery_zone or (rt != null and rt.id == &"loading")
+
+
+## Storage fixtures holding a good crate of `id`.
+static func _in_storage(w: Worker, id: StringName) -> Array:
+	var out := []
+	for f in w.world.grid.all_fixtures():
+		if f.def.category != "storage" or f.lifted:
+			continue
+		var s: ItemSlot = f.primary_slot()
+		var c := s.item as CrateItem if s else null
+		if c and c.content_id == id and c.count > 0 and not c.spoiled:
+			out.push_back(f)
+	return out
+
+
+## The reserve is missing: storage has no good crate of this food, and room
+## for one (and the line can do without this crate).
+static func _needs_reserve(w: Worker, cr: CrateItem) -> bool:
+	return _in_storage(w, cr.content_id).is_empty() and _storage_for(w, cr) != null and not _may_take_reserve(w, cr.content_id)
+
+
+## The reserve may go to the machines: the hoppers set to `id` have at most
+## one unit left between them, and nobody is cooking with it by hand.
+static func _may_take_reserve(w: Worker, id: StringName) -> bool:
+	var left := 0
+	var low := 0
+	for f in _feed_points(w):
+		var h := _hopper_of(f)
+		if h.holds == id:
+			left += h.stock_left()
+			low = maxi(low, h.low_at())
+	if low == 0 or left > 1:
+		return false
+	return not _cooked_by_hand(w, id)
+
+
+## A player holds this food (or a crate or dish of it), or a station that no
+## machine part feeds has it on: someone is cooking with it by hand.
+static func _cooked_by_hand(w: Worker, id: StringName) -> bool:
+	for pl in w.world.players():
+		if _has_food((pl as Node).call("held"), id):
+			return true
+	for f in w.world.grid.all_fixtures():
+		if f.lifted or Automation.machine_of(f) != null or f.def.category == "storage":
+			continue
+		if not (f.get_component("Cooker") or f.get_component("Processor") or f.get_component("MenuStation")):
+			continue
+		var used := false
+		for s in f.slots:
+			if _has_food(s.item, id):
+				used = true
+		if used and not _machine_fed(w, f):
+			return true
+	return false
+
+
+static func _has_food(it, id: StringName) -> bool:
+	if it == null or not (it is Item):
+		return false
+	if it is CrateItem:
+		return (it as CrateItem).content_id == id and (it as CrateItem).count > 0
+	if it is DishItem:
+		for c in (it as DishItem).content_ids():
+			if Content.base_ingredients(c).has(id):
+				return true
+		return false
+	return Content.base_ingredients((it as Item).def_id).has(id)
+
+
+## A machine part next to `f` hands things into it (an arm, a belt, a valve
+## or a hopper facing it).
+static func _machine_fed(w: Worker, f: Fixture) -> bool:
+	for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		var n := w.world.grid.fixture_at(f.cell + d)
+		if n == null or n.lifted:
+			continue
+		var m := Automation.machine_of(n)
+		if m == null:
+			for c in n.components:
+				if c is Machine:
+					m = c
+		if m and f.cell in m.output_cells():
+			return true
+	return false
+
+
+## Rule 1: the nearest low hopper a crate can be fetched for, and the crate
+## to fetch (on the dock, or in storage beyond the reserve).
+static func _fetch_for_hopper(w: Worker, from: Vector2i) -> Dictionary:
+	var world := w.world
+	var menu := _menu_food(w)
+	for f in _feed_points(w):
+		var h := _hopper_of(f)
+		if h.holds == &"" or not menu.has(h.holds) or not h.is_low() or h.room() <= 0 or not f.is_working():
+			continue
+		if _taken(w, f) or access_cell(world, f, w.global_position) == Vector2i(-9999, -9999):
+			continue
+		var s: ItemSlot = f.slot(h.crate_slot)
+		if _needs_cold(h.holds) and not (s and s.is_cold()):
+			continue   # a warm hopper set to cold food: left to a person
+		# A delivered crate still on the floor first.
+		for it in world.items_root.get_children():
+			var cr := it as CrateItem
+			if cr == null or cr.content_id != h.holds or cr.count <= 0 or cr.spoiled or not cr.is_loose() or _taken(w, cr):
+				continue
+			if world.grid.nav.reachable(from, GameConst.world_to_cell(cr.global_position)) and not _needs_reserve(w, cr):
+				return {"target": cr, "verb": GameConst.Verb.GRAB, "label": "Fetching %s for the %s" % [Content.display_name(h.holds).to_lower(), f.display_name().to_lower()]}
+		# Then storage, never the last crate (unless the line would stop):
+		# part-used crates first.
+		var shelves := _in_storage(w, h.holds)
+		if shelves.is_empty() or (shelves.size() < 2 and not _may_take_reserve(w, h.holds)):
+			continue
+		# Part-used crates first, then the oldest: the reserve left behind is
+		# the freshest full one.
+		shelves.sort_custom(func(a, b):
+			var ca := a.primary_slot().item as CrateItem
+			var cb := b.primary_slot().item as CrateItem
+			var pa := ca.count < ca.capacity
+			var pb := cb.count < cb.capacity
+			if pa != pb:
+				return pa
+			if pa and ca.count != cb.count:
+				return ca.count < cb.count
+			return ca.spoil_time > cb.spoil_time)
+		for sf in (shelves if shelves.size() == 1 else shelves.slice(0, shelves.size() - 1)):
+			if _taken(w, sf) or Serving.player_ahead(world, w, sf):
+				continue
+			if access_cell(world, sf, w.global_position) == Vector2i(-9999, -9999):
+				continue
+			return _t(sf, GameConst.Verb.GRAB, "Fetching %s for the %s" % [Content.display_name(h.holds).to_lower(), f.display_name().to_lower()], true)
 	return {}
 
 
