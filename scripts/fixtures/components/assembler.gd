@@ -102,6 +102,11 @@ func wanted(id: StringName) -> int:
 	if codes.is_empty():
 		return 0
 	var total := 0
+	# Food that melts is only taken for the dish being built: it would melt
+	# waiting on the tray for the next one.
+	var d := Content.item(id)
+	if d and d.melt_seconds > 0.0:
+		codes = codes.slice(0, 1)
 	for k in codes.size():
 		var n := MakingRules.count_in(MakingRules.needs(codes[k]), id)
 		if k == 0 and dish():

@@ -47,6 +47,7 @@ func _ready() -> void:
 	t_ticket_assembler()
 	t_double_booking()
 	t_valve()
+	t_attachments()
 	t_diner_courses()
 	t_place_parts()
 	t_conservation()
@@ -622,6 +623,61 @@ func t_valve() -> void:
 
 
 # -----------------------------------------------------------------------------
+# Attachments and appliances that now run for machines
+# -----------------------------------------------------------------------------
+
+func t_attachments() -> void:
+	print("[attachments]")
+	clear()
+	var st := place(&"auto_stirrer", c(0, 0), S)
+	place(&"counter", c(0, 1), 0)
+	sim(0.2)
+	check(mach(st).lamp == Machine.Lamp.STOP and mach(st).why == "Face me to a soup pot or a milk pan", "a stirrer facing a counter: \"%s\"" % mach(st).why)
+	var sa := place(&"scoop_arm", c(2, 1), S)
+	place(&"counter", c(2, 0), 0)
+	place(&"counter", c(2, 2), 0)
+	sim(0.2)
+	check(mach(sa).why == "Put an ice cream freezer behind me", "a scoop arm with no freezer behind: \"%s\"" % mach(sa).why)
+	# With a freezer behind and an assembler that doesn't want ice cream in
+	# front, it never scoops.
+	var fz := place(&"ice_cream_freezer", c(2, 0), S)
+	var tub := food(&"ice_cream_tub", fz, 1)
+	var a := place(&"assembler", c(2, 2), S)
+	asm(a).set_job("salad")
+	sim(8.0)
+	check((tub as FoodItem).portions_left() == 8 and item_on(sa) == null, "it only scoops when the machine in front wants a scoop (%s)" % mach(sa).why)
+	asm(a).set_job("sundae")
+	var t := sim_until(func(): return asm(a).staged_ids().has(&"ice_cream"), 10.0)
+	check(t > 0.0 and (tub as FoodItem).portions_left() == 7, "set to sundaes, it scoops one onto the assembler's tray (%.1fs)" % t)
+	sim(6.0)
+	check((tub as FoodItem).portions_left() == 7, "and only the one it needs")
+	# The waffle iron: batter off a belt, flipped by itself, an arm takes the
+	# golden waffle (arms couldn't see it before).
+	clear()
+	var hb := place(&"cold_hopper", c(0, 2), E)
+	place(&"conveyor", c(1, 2), E)
+	place(&"waffle_iron", c(2, 2), E)
+	place(&"grabber", c(3, 2), E)
+	var dst := place(&"counter", c(4, 2), 0)
+	crate_in(hb, &"supply_waffle_batter", 1)
+	t = sim_until(func(): return item_on(dst) != null, 40.0)
+	var wf := item_on(dst) as FoodItem
+	check(wf != null and wf.def_id == &"waffle" and wf.quality() >= 0.95, "a machine-fed waffle iron flips itself; an arm takes the golden waffle (%.1fs)" % t)
+	# The mixing bowl: hand whisking still beats the machine's.
+	clear()
+	var bowl := place(&"mixing_bowl", c(1, 1), S)
+	var mx := bowl.get_component("Mixer") as Mixer
+	Automation.try_insert(bowl, w.spawn_item(&"flour"), c(1, 0))
+	Automation.try_insert(bowl, w.spawn_item(&"egg"), c(1, 0))
+	check(mx.machine_fed, "filled by a machine, the bowl whisks by itself")
+	sim(3.0)
+	check(bowl.primary_slot().item == null and mx.work > 0.0, "slowly: not done after 3 s (%.1f of %.1f)" % [mx.work, Content.item(&"muffin_tray").mix_work])
+	t = sim_until(func(): return bowl.primary_slot().item != null, 10.0)
+	check(t > 0.0, "a tray of batter after %.1fs more (by hand: 2.5 s)" % t)
+	clear()
+
+
+# -----------------------------------------------------------------------------
 # A machine-made dish of every course: the Diner
 # -----------------------------------------------------------------------------
 
@@ -1144,6 +1200,7 @@ func t_look() -> void:
 	check(words == parts.size(), "and says what it is doing (%d/%d)" % [words, parts.size()])
 	var a: Fixture = placed[4]
 	asm(a).set_job("burger+tomato_sliced")
+	asm(a)._look_t = 0.0
 	await get_tree().process_frame
 	check(asm(a)._sign != null and asm(a)._sign.get_child_count() >= 3, "the assembler shows a picture of its dish and what it waits for")
 	for id in parts:
