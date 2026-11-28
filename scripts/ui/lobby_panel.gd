@@ -165,6 +165,14 @@ func _toggle(text: String) -> Button:
 	b.add_theme_stylebox_override("hover_pressed", on)
 	b.add_theme_color_override("font_pressed_color", Color.WHITE)
 	b.add_theme_color_override("font_hover_pressed_color", Color.WHITE)
+	# Focus is a ring around the button, so the picked one stays readable.
+	var ring := StyleBoxFlat.new()
+	ring.draw_center = false
+	ring.set_border_width_all(3)
+	ring.border_color = Pal.UI_INK
+	ring.set_corner_radius_all(10)
+	ring.set_expand_margin_all(3)
+	b.add_theme_stylebox_override("focus", ring)
 	b.focus_entered.connect(func(): Audio.play_ui(&"ui_hover", -6.0))
 	return b
 

@@ -218,9 +218,7 @@ func _open_lobby(m: String) -> void:
 	_lobby = LobbyPanel.make(m)
 	var root := _left.get_parent() as Control
 	root.add_child(_lobby)
-	_lobby.set_anchors_preset(Control.PRESET_CENTER)
-	_lobby.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_lobby.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_center_lobby.call_deferred()
 	_left.visible = false
 	_new_panel.visible = false
 	_lobby_shade.visible = false
@@ -239,6 +237,12 @@ func _open_lobby(m: String) -> void:
 		_lobby.set_status("")
 		main.start_join(text))
 	_lobby.focus_first.call_deferred()
+
+
+func _center_lobby() -> void:
+	if is_instance_valid(_lobby):
+		_lobby.reset_size()
+		_lobby.position = ((_lobby.get_parent_area_size() - _lobby.size) * 0.5).max(Vector2.ZERO)
 
 
 func _close_lobby() -> void:
