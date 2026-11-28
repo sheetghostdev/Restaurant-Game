@@ -354,7 +354,11 @@ func t_cookbook() -> void:
 	check(om.learned.is_empty(), "nothing learned yet")
 	var appeal0 := w.stats.mul(&"menu_appeal")
 	check(is_equal_approx(appeal0, 1.0), "menu_appeal starts at 1.0")
-	var groups0 := w.customers.expected_groups(5, 2.0)
+	# Guest counts are whole numbers and scale with crew size, so one dish's
+	# +6% shows on some days and rounds away on others: compare a range.
+	var groups0 := []
+	for d in range(1, 15):
+		groups0.push_back(w.customers.expected_groups(d, 3.0))
 	# Gates: day, stars, money.
 	check(om.learn_lock_reason(&"club_sandwich").begins_with("From day"), "the club sandwich waits for day 2 (%s)" % om.learn_lock_reason(&"club_sandwich"))
 	check(om.learn_lock_reason(&"waffles").begins_with("Needs"), "waffles need stars (%s)" % om.learn_lock_reason(&"waffles"))
@@ -367,10 +371,18 @@ func t_cookbook() -> void:
 	check(om.learned.has(&"tomato_soup") and absf(w.economy.money - (money - 60.0)) < 0.01, "learned tomato soup for $60")
 	check(om.is_active(&"tomato_soup") and RecipeManager.menu.has(&"tomato_soup"), "it goes straight on the menu")
 	check(w.stats.mul(&"menu_appeal") > appeal0 + 0.05 and w.stats.mul(&"menu_spend") > 1.02, "one more dish: more appeal (%.2f) and spend (%.2f)" % [w.stats.mul(&"menu_appeal"), w.stats.mul(&"menu_spend")])
-	check(w.customers.expected_groups(5, 2.0) > groups0, "and more guests are expected (%d -> %d)" % [groups0, w.customers.expected_groups(5, 2.0)])
+	var groups1 := []
+	var more := 0
+	var fewer := 0
+	for d in range(1, 15):
+		var g := w.customers.expected_groups(d, 3.0)
+		groups1.push_back(g)
+		more += int(g > groups0[d - 1])
+		fewer += int(g < groups0[d - 1])
+	check(more > 0 and fewer == 0, "and more guests are expected over days 1-14 (%s -> %s)" % [groups0, groups1])
 	Net.request("menu_dish", ["tomato_soup", false])
 	check(not om.is_active(&"tomato_soup") and om.learned.has(&"tomato_soup"), "taken off the menu, still learned")
-	check(is_equal_approx(w.stats.mul(&"menu_appeal"), 1.0) and w.customers.expected_groups(5, 2.0) == groups0, "appeal back to normal")
+	check(is_equal_approx(w.stats.mul(&"menu_appeal"), 1.0) and w.customers.expected_groups(5, 3.0) == groups0[4], "appeal back to normal")
 	check(not om.set_on_menu(&"burger", false), "starters stay on the menu")
 	check(not om.set_on_menu(&"sundae", true), "can't serve a dish before learning it")
 	Net.request("menu_dish", ["tomato_soup", true])
