@@ -114,8 +114,11 @@ func _physics_process(delta: float) -> void:
 			_check_stack(p, delta)
 		var t := find_target(p)
 		_targets[p] = t
-		_toss[p] = Toss.plan(self, p) if p.held() and p.carried_fixture == null else {}
-		_hints[p] = _build_hint(p, t)
+		if p.is_local():
+			# Only this screen shows hints; a remote player's toss is
+			# planned when they press (their own screen shows theirs).
+			_toss[p] = Toss.plan(self, p) if p.held() and p.carried_fixture == null else {}
+			_hints[p] = _build_hint(p, t)
 		p.grab_pressed = false
 		p.use_pressed = false
 		p.alt_pressed = false
