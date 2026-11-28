@@ -317,7 +317,9 @@ func _move(delta: float) -> void:
 	_update_facing(mv, mag)
 	var stat := _speed_stat()
 	var speed := WALK_SPEED * _speed_factor() * stat
+	var _pt := PerfProbe.t0()
 	var slippery := world != null and world.disasters != null and world.disasters.is_slippery(global_position)
+	PerfProbe.add(&"player.slippery", _pt)
 	var horiz := Vector3(velocity.x, 0, velocity.z)
 	_contact = Vector3.ZERO
 	# --- Dash: on its own button, short, with a brief cooldown ---
@@ -338,12 +340,18 @@ func _move(delta: float) -> void:
 			_dash_cd = DASH_COOLDOWN
 	else:
 		horiz = _steer(horiz, mv, mag, speed, delta, slippery)
+	_pt = PerfProbe.t0()
 	velocity = horiz + _separation() + _contact
+	PerfProbe.add(&"player.separation", _pt)
 	var start := global_position
+	_pt = PerfProbe.t0()
 	move_and_slide()
+	PerfProbe.add(&"player.move_and_slide", _pt)
 	_record_wall()
 	if mag > 0.5 or _dash_t > 0.0:
+		_pt = PerfProbe.t0()
 		_corner_assist(start, horiz, delta)
+		PerfProbe.add(&"player.corner_assist", _pt)
 	# Keep our own intent as momentum (not what the wall left of it), so
 	# sliding off a corner carries on at full speed.
 	velocity = horiz

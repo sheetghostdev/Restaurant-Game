@@ -821,9 +821,21 @@ func _physics_process(delta: float) -> void:
 		return
 	if get_tree().paused:
 		return
+	if PerfProbe.on:
+		_probed_tick(delta)
+		return
 	for e in entities.values():
 		if is_instance_valid(e) and e.is_inside_tree():
 			e.server_tick(delta)
+
+
+## The same tick, timed per kind of entity for the performance harness.
+func _probed_tick(delta: float) -> void:
+	for e in entities.values():
+		if is_instance_valid(e) and e.is_inside_tree():
+			var t0 := PerfProbe.t0()
+			e.server_tick(delta)
+			PerfProbe.add(StringName("tick:" + String(e.get_kind())), t0)
 
 
 func stats_add(key: StringName, amount: float, sub: StringName = &"") -> void:
