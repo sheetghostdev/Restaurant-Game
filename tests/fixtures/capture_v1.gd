@@ -12,6 +12,10 @@ var w: GameWorld
 
 
 func _ready() -> void:
+	if GameConst.SAVE_VERSION != 1:
+		print("capture_v1: this build writes save version %d; the v1 fixtures must not be regenerated" % GameConst.SAVE_VERSION)
+		get_tree().quit(1)
+		return
 	Saves.active_slot = "capture_v1"
 	Saves.delete()
 	Engine.time_scale = 4.0

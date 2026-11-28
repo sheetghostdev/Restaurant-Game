@@ -46,21 +46,73 @@ func setup_new() -> void:
 	_begin_morning(true)
 
 
+## Saves are only taken at safe points (see Saves.can_save_now): a morning,
+## the day's results, or an evening. The phase is kept so loading resumes
+## exactly there; nothing from service or closing is ever written.
 func save_data() -> Dictionary:
-	return {"day": day, "paper": paper, "today": today}
+	var d := {"day": day, "phase": phase_key(), "paper": paper, "today": today, "streak": streak}
+	match phase:
+		GameConst.Phase.MORNING:
+			d["prep_left"] = snappedf(prep_left, 0.1)
+		GameConst.Phase.RESULTS, GameConst.Phase.EVENING:
+			d["results"] = last_results
+	return d
+
+
+## "morning" / "results" / "evening" (the phases a save can hold); mid-day
+## phases name themselves but are never saved.
+func phase_key() -> String:
+	match phase:
+		GameConst.Phase.MORNING: return "morning"
+		GameConst.Phase.SERVICE: return "service"
+		GameConst.Phase.CLOSING: return "closing"
+		GameConst.Phase.RESULTS: return "results"
+	return "evening"
 
 
 func load_data(d: Dictionary) -> void:
-	day = d.get("day", 1)
+	day = maxi(int(d.get("day", 1)), 1)
+	streak = maxi(int(d.get("streak", 0)), 0)
+	var sp = d.get("paper", {})
+	var st = d.get("today", {})
+	match String(d.get("phase", "morning")):
+		"results", "evening":
+			_resume_day_end(String(d["phase"]), sp if sp is Dictionary else {}, st if st is Dictionary else {}, d.get("results", {}) if d.get("results") is Dictionary else {})
+			return
 	_begin_morning(false, true)
+	if d.has("prep_left"):
+		prep_left = clampf(float(d["prep_left"]), 5.0, prep_total)
 	# A story already picked (or binned) this morning stays picked: its
 	# bookings come back, its one-off cash or crates were saved already.
-	var sp: Dictionary = d.get("paper", {})
-	if not sp.get("offers", []).is_empty() and int(sp.get("pick", -1)) != -1:
+	if sp is Dictionary and sp.get("offers") is Array and not (sp["offers"] as Array).is_empty() and int(sp.get("pick", -1)) != -1:
 		paper = sp
-		today = d.get("today", {})
+		today = st if st is Dictionary else {}
 		_plan_story(today)
 		_publish_paper()
+
+
+## Resuming after the day is done: its takings, wages and verdicts were
+## applied before the save, so nothing is replayed. "results" shows the
+## day's ledger again (with its Continue / tour buttons); "evening" goes
+## straight to planning, with tomorrow's order as it was.
+func _resume_day_end(key: String, sp: Dictionary, st: Dictionary, results: Dictionary) -> void:
+	paper = sp
+	today = st   # e.g. a clearance sale lasts until tomorrow morning
+	_reset_stats()
+	_warned.clear()
+	world.build.roll_deals()
+	last_results = results
+	if key == "results" and not results.is_empty():
+		phase = GameConst.Phase.RESULTS
+		hour = float(world.format.close_hour) + 1.0
+		world.replicator.publish(&"results", results)
+		Events.day_results.emit.call_deferred(results)
+	else:
+		phase = GameConst.Phase.EVENING
+		hour = evening_hour()
+	_publish_paper()
+	_phase_changed()
+	Events.notify("Welcome back — the end of day %d" % day if phase == GameConst.Phase.RESULTS else "Welcome back — evening of day %d" % day, &"info")
 
 
 func _reset_stats() -> void:
@@ -172,6 +224,7 @@ func finish_day() -> void:
 	world.replicator.publish(&"results", r)
 	Events.day_results.emit(r)
 	_phase_changed()
+	Saves.autosave(world)   # hook: F1 safe point: the day is settled
 
 
 # -----------------------------------------------------------------------------
@@ -335,6 +388,7 @@ func continue_from_results() -> void:
 	hour = evening_hour()
 	Events.notify("Evening — plan tomorrow: expand, buy, rearrange", &"info")
 	_phase_changed()
+	Saves.autosave(world)   # hook: F1 safe point: the start of the evening
 
 
 func start_next_day() -> void:
