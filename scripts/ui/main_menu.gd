@@ -8,9 +8,12 @@ var _cam: Camera3D
 var _angle := 0.0
 var _status: Label
 var _buttons: VBoxContainer
-var _join_box: HBoxContainer
-var _addr: LineEdit
 var _name: LineEdit
+var _lobby: LobbyPanel
+var _lobby_shade: Control
+var _rejoin_label := ""       ## set after a dropped connection: offers "Rejoin"
+var _host_setup := {}         ## a new restaurant waiting for "how will friends join?"
+var _host_picked := false     ## the host way was picked on the way into the new-game screen
 var _settings: SettingsPanel
 var _settings_btn: Button   # hook: F5
 var _center := Vector3(11, 0, 4)
@@ -154,16 +157,6 @@ func _build_ui() -> void:
 	_buttons = VBoxContainer.new()
 	_buttons.add_theme_constant_override("separation", 8)
 	v.add_child(_buttons)
-	_join_box = HBoxContainer.new()
-	_join_box.visible = false
-	_addr = LineEdit.new()
-	_addr.text = Settings.get_value("last_address")
-	_addr.custom_minimum_size = Vector2(260, 0)
-	_join_box.add_child(_addr)
-	_join_box.add_child(UITheme.button("Connect", func():
-		Settings.set_value("last_address", _addr.text)
-		main.start_join(_addr.text)))
-	v.add_child(_join_box)
 	var name_row := HBoxContainer.new()
 	name_row.add_child(UITheme.label("Your name ", 18, "bold", Pal.UI_PAPER))
 	_name = LineEdit.new()
@@ -203,12 +196,74 @@ func _build_ui() -> void:
 		_build_backdrop(StringName(m.get("location", "main_street")), StringName(m.get("format", "diner")))
 		refresh())
 	_new_panel.started.connect(func(setup: Dictionary, host: bool):
+		if host and not _host_picked:
+			# Ask how friends will join first; the restaurant opens after.
+			_host_setup = setup
+			_open_lobby("host")
+			return
 		Saves.delete()
 		if host:
 			main.start_host(setup)
 		else:
 			main.start_offline(false, setup))
 	_new_panel.set_meta(&"shade", shade)
+	_lobby_shade = shade
+	if "--lobby=join" in OS.get_cmdline_user_args() or "--lobby=host" in OS.get_cmdline_user_args():
+		_open_lobby.call_deferred("join" if "--lobby=join" in OS.get_cmdline_user_args() else "host")   # dev: screenshots
+
+
+## Playing together: the host or join screen (LobbyPanel) in place of the menu.
+func _open_lobby(m: String) -> void:
+	_close_lobby()
+	_lobby = LobbyPanel.make(m)
+	var root := _left.get_parent() as Control
+	root.add_child(_lobby)
+	_lobby.set_anchors_preset(Control.PRESET_CENTER)
+	_lobby.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_lobby.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_left.visible = false
+	_new_panel.visible = false
+	_lobby_shade.visible = false
+	_lobby.closed.connect(func():
+		_close_lobby()
+		_host_setup = {}
+		_left.visible = true
+		_lobby_shade.visible = true
+		refresh())
+	_lobby.host_chosen.connect(_on_host_chosen)
+	_lobby.join_chosen.connect(func(target: Dictionary):
+		_lobby.set_status("")
+		main.start_join_target(target))
+	_lobby.address_chosen.connect(func(text: String):
+		Settings.set_value("last_address", text.strip_edges())
+		_lobby.set_status("")
+		main.start_join(text))
+	_lobby.focus_first.call_deferred()
+
+
+func _close_lobby() -> void:
+	if is_instance_valid(_lobby):
+		_lobby.queue_free()
+	_lobby = null
+
+
+func _on_host_chosen(kind: StringName, opts: Dictionary) -> void:
+	main.host_method = {"kind": kind, "opts": opts}
+	if not _host_setup.is_empty():
+		# A new restaurant, opened for friends.
+		var setup := _host_setup
+		_host_setup = {}
+		_close_lobby()
+		Saves.delete()
+		main.start_host(setup)
+	elif Saves.has_save():
+		_close_lobby()
+		main.start_host()
+	else:
+		# Nothing saved: pick the restaurant next, then it opens for friends.
+		_close_lobby()
+		_host_picked = true
+		_new_game()
 
 
 var _slot_detail: Label
@@ -251,14 +306,19 @@ func refresh() -> void:
 		Saves.active_slot = free
 		_new_game(), 24))
 	var has_save: bool = Saves.has_save()
+	_host_picked = false
 	if has_save:
-		_buttons.add_child(UITheme.button("Host Online (this restaurant)", func(): main.start_host(), 22))
+		_buttons.add_child(UITheme.button("Host Online (this restaurant)", func(): _open_lobby("host"), 22))
 	else:
-		_buttons.add_child(UITheme.button("Host Online Game", func(): _new_game(), 22))
-	_buttons.add_child(UITheme.button("Join Online Game", func():
-		_join_box.visible = not _join_box.visible
-		if _join_box.visible:
-			_addr.grab_focus(), 22))
+		_buttons.add_child(UITheme.button("Host Online Game", func(): _open_lobby("host"), 22))
+	_buttons.add_child(UITheme.button("Join Online Game", func(): _open_lobby("join"), 22))
+	if _rejoin_label != "":
+		var rj := UITheme.button("Rejoin %s" % _rejoin_label, func():
+			_rejoin_label = ""
+			main.rejoin(), 22)
+		_buttons.add_child(rj)
+		_buttons.move_child(rj, 0)
+		first = rj
 	_settings_btn = UITheme.button("Settings", func(): _show_settings(true), 22)   # hook: F5
 	_buttons.add_child(_settings_btn)
 	_buttons.add_child(UITheme.button("Quit", func(): get_tree().quit(), 22))
@@ -382,6 +442,24 @@ func _new_game() -> void:
 func set_status(text: String) -> void:
 	if _status:
 		_status.text = text
+	if is_instance_valid(_lobby):
+		_lobby.set_status(text)
+
+
+## After a dropped connection: a "Rejoin" button at the top ("" removes it).
+func show_rejoin(label: String) -> void:
+	_rejoin_label = label if label != "" else "the game"
+	refresh()
+
+
+func has_rejoin() -> bool:
+	return _rejoin_label != ""
+
+
+func clear_rejoin() -> void:
+	if _rejoin_label != "":
+		_rejoin_label = ""
+		refresh()
 
 
 func _process(delta: float) -> void:

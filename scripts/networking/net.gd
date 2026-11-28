@@ -27,6 +27,12 @@ signal world_reinit_received(meta: Dictionary, layout: Dictionary)
 signal extra_player_ready(tag: int, player: Node)
 ## Client: the host corrected the position of one of our players.
 signal position_corrected(net_id: int)
+## The games found by `start_discovery()` changed.
+signal games_changed
+## The player accepted an invitation (Steam overlay, friends list): join it.
+signal invite_accepted(target: Dictionary)
+## Hosting: how friends reach this game changed (a Steam lobby is ready).
+signal reach_changed
 ## Client: one of our players pressed a button; `shown` is what the screen
 ## showed straight away ("" feedback only, "pickup", "putdown", "drop").
 signal press_feedback(player: Node, verb: int, shown: String)
@@ -106,9 +112,24 @@ var _join_started := 0
 var _join_address := ""
 var _got_world := false
 var _bye_reason := ""
+var _bye_kind := ""            ## "closed", "kicked", "rejected" from the host's goodbye
+var _rejoin_offer := false
 var _extra_tag := 0
 var _extra_device := {}        ## tag -> device asked for
 var _extra_waiting := {}       ## tag -> [net_id, msec]
+var _awaiting_peer := false    ## joining: the transport hasn't given us a connection yet
+var _join_target := {}
+var _info_sent := {}           ## host: what the transport last advertised
+var _info_check := 0
+## kind -> NetTransport (Steam, LAN, direct). See NetTransports.
+var transports := {}
+## The back end of the current session (null offline).
+var transport: NetTransport
+## The last game joined (for "Rejoin").
+var last_target := {}
+## Why the last host_via / join_target failed, in words for the player.
+var host_error := ""
+var join_error := ""
 var _button_queue := {}        ## host: net_id -> [[bits, claim, seq], ...] not applied yet
 var _press_seq := {}           ## host: net_id -> sequence number of the latest press applied
 var _rtt := {}                 ## peer -> round trip in ms
@@ -130,6 +151,7 @@ func _ready() -> void:
 	_builtin.register_all(self)
 	_parse_sim_args()
 	predict.net = self
+	set_transports(NetTransports.build())
 	Events.world_ready.connect(func(w: GameWorld):
 		if not w.interaction.acted.is_connected(_on_acted):
 			w.interaction.acted.connect(_on_acted))
@@ -208,14 +230,76 @@ static func default_port() -> int:
 	return DEFAULT_PORT
 
 
+# -----------------------------------------------------------------------------
+# Transports: how machines find and reach each other (see NetTransport)
+# -----------------------------------------------------------------------------
+
+## The back end for `kind` (&"steam", &"lan", &"direct"), or null.
+func transport_of(kind: StringName) -> NetTransport:
+	return transports.get(kind)
+
+
+## The ways to host or join, best first: [{kind, title, available, why}].
+func transport_choices() -> Array:
+	return NetTransports.choices(transports)
+
+
+## Tests: replace the back ends (e.g. with a stand-in for Steam).
+func set_transports(ts: Dictionary) -> void:
+	for t in transports.values():
+		(t as NetTransport).stop_discovery()
+	transports = ts
+	for k in transports:
+		_hook_transport(transports[k])
+
+
+func _hook_transport(t: NetTransport) -> void:
+	if not t.client_ready.is_connected(_on_transport_ready):
+		t.client_ready.connect(_on_transport_ready)
+		t.failed.connect(_on_transport_failed)
+		t.games_changed.connect(func(): games_changed.emit())
+		t.invite_accepted.connect(func(target: Dictionary): invite_accepted.emit(target))
+		t.reach_changed.connect(func(): reach_changed.emit())
+	if t is LanTransport:
+		(t as LanTransport).info_source = host_info
+
+
+## What a hosting game tells people looking for one.
+func host_info() -> Dictionary:
+	var w := GameWorld.current
+	var ok := w != null and is_instance_valid(w) and w.location != null
+	return {
+		"name": w.restaurant_name if ok else "",
+		"place": w.location.display_name if ok else "",
+		"host": sanitize_name(player_name),
+		"players": w.players().size() if ok else 1,
+		"max": GameConst.MAX_PLAYERS,
+		"version": build_version(),
+		"proto": PROTOCOL,
+		"open": ok,
+	}
+
+
+## Hosts on the home network (LAN, found by other games there; the address
+## works too). Kept for older callers: see `host_via`.
 func host(port := -1) -> Error:
-	if port <= 0:
-		port = default_port()
+	return host_via(&"lan", {"port": port})
+
+
+## Hosts a game that friends reach through `kind`. `opts`: "port" (LAN,
+## direct), "lobby": "friends" / "invite" / "public" (Steam). On failure
+## `host_error` says why, in words for the player.
+func host_via(kind: StringName, opts := {}) -> Error:
+	var tr := transport_of(kind)
+	if tr == null or not tr.available():
+		host_error = tr.unavailable_reason() if tr else "That way of playing together isn't available."
+		return ERR_UNAVAILABLE
 	_finish_linger()
-	var p := ENetMultiplayerPeer.new()
-	var err := p.create_server(port, MAX_CLIENTS)
-	if err != OK:
-		return err
+	_stop_transport()
+	var p := tr.host(opts)
+	if p == null:
+		host_error = tr.last_error
+		return ERR_CANT_CREATE
 	# Clients talk to the host only; never pass their packets on to others.
 	# (Godot only lets this change while no peer is active.)
 	if multiplayer is SceneMultiplayer:
@@ -224,40 +308,169 @@ func host(port := -1) -> Error:
 	multiplayer.multiplayer_peer = _wrap(p)
 	online = true
 	_reset_session()
+	transport = tr
+	host_error = ""
+	_info_sent = {}
 	hosted.emit()
+	# Advertise once the restaurant exists (it is opened right after this).
+	_after_hosted.call_deferred(tr)
 	return OK
 
 
-## `address` may carry its own port ("192.168.1.20:24680").
+func _after_hosted(tr: NetTransport) -> void:
+	if transport == tr and is_hosting():
+		_info_sent = host_info()
+		tr.after_hosted(_info_sent)
+
+
+## Joins by address ("192.168.1.20", "192.168.1.20:24680"). See `join_target`.
 func join(address: String, port := -1) -> Error:
-	if port <= 0:
-		port = default_port()
-	var a := address.strip_edges()
-	if a.count(":") == 1:
-		var parts := a.split(":")
-		if parts[1].is_valid_int():
-			a = parts[0]
-			port = int(parts[1])
-	if a == "":
-		a = "127.0.0.1"
+	var t := DirectTransport.parse_address(address, port if port > 0 else default_port())
+	if t.is_empty():
+		join_error = "\"%s\" doesn't look like an address. It should look like 192.168.1.20 or 192.168.1.20:%d." % [address.left(40), default_port()]
+		return ERR_INVALID_PARAMETER
+	t["kind"] = "direct"
+	t["label"] = String(t["address"])
+	return join_target(t)
+
+
+## Joins a game: a target from `found_games()` (LAN, Steam), an invitation,
+## or {"kind": "direct", "address", "port"}. The world arrives with
+## `world_init_received`; failure with `join_failed(reason)` (or an Error
+## here, with `join_error`).
+func join_target(target: Dictionary) -> Error:
+	var tr := transport_of(StringName(String(target.get("kind", "direct"))))
+	if tr == null or not tr.available():
+		join_error = tr.unavailable_reason() if tr else "That way of playing together isn't available."
+		return ERR_UNAVAILABLE
 	_finish_linger()
-	var p := ENetMultiplayerPeer.new()
-	var err := p.create_client(a, port)
-	if err != OK:
-		return err
-	multiplayer.multiplayer_peer = _wrap(p)
-	online = true
+	if online:
+		leave()
 	_reset_session()
+	_rejoin_offer = false
 	_is_client = true
 	_joining = true
 	_join_started = Time.get_ticks_msec()
-	_join_address = a
+	_join_address = String(target.get("label", target.get("address", "the host")))
+	_join_target = target.duplicate()
+	transport = tr
+	_awaiting_peer = true
+	var err := tr.join(target)
+	if err != OK:
+		_awaiting_peer = false
+		_is_client = false
+		_joining = false
+		transport = null
+		join_error = tr.last_error if tr.last_error != "" else "Could not connect to %s." % _join_address
+		return err
 	return OK
+
+
+## A transport has the connection for the game we are joining.
+func _on_transport_ready(peer: MultiplayerPeer) -> void:
+	if not _awaiting_peer:
+		peer.close()
+		return
+	_awaiting_peer = false
+	multiplayer.multiplayer_peer = _wrap(peer)
+	online = true
+
+
+func _on_transport_failed(reason: String) -> void:
+	if _awaiting_peer:
+		_rejoin_offer = not last_target.is_empty() and _join_target == last_target
+		_awaiting_peer = false
+		_is_client = false
+		_joining = false
+		_stop_transport()
+		join_failed.emit(reason)
+	elif is_hosting():
+		Events.notify(reason, &"warning")
+	elif _is_client and online:
+		_end_client(reason)
+
+
+func _stop_transport() -> void:
+	if transport:
+		transport.leave()
+		transport = null
+
+
+## True right after a session ended in a way "Rejoin" can fix (the
+## connection dropped, or getting back in failed).
+func offer_rejoin() -> bool:
+	return _rejoin_offer and can_rejoin()
+
+
+## The last game this machine got into (for "Rejoin"); {} if none.
+func can_rejoin() -> bool:
+	return not last_target.is_empty()
+
+
+func rejoin_label() -> String:
+	return String(last_target.get("label", ""))
+
+
+func rejoin() -> Error:
+	if last_target.is_empty():
+		join_error = "There's no game to go back to."
+		return ERR_DOES_NOT_EXIST
+	var tr := transport_of(StringName(String(last_target.get("kind", "direct"))))
+	return join_target(tr.rejoin_target(last_target) if tr else last_target)
+
+
+## Look for games to join (home network, Steam friends): `found_games()`,
+## signal `games_changed`.
+func start_discovery() -> void:
+	for t in transports.values():
+		(t as NetTransport).start_discovery()
+
+
+func stop_discovery() -> void:
+	for t in transports.values():
+		(t as NetTransport).stop_discovery()
+
+
+func found_games() -> Array:
+	return NetTransports.all_games(transports)
+
+
+## Hosting: how friends get in, in one sentence ("" when not hosting).
+func reach_text() -> String:
+	return transport.reach_text() if transport and is_hosting() else ""
+
+
+func hosting_kind() -> StringName:
+	return transport.kind if transport and is_hosting() else &""
+
+
+func can_invite() -> bool:
+	return transport != null and is_hosting() and transport.can_invite()
+
+
+## Steam: opens the overlay's invite dialog for this game.
+func invite_friends() -> void:
+	if can_invite():
+		transport.invite()
+
+
+## Tests and "Leave": drop the connection at once, as a crash or a cable
+## pulled would (no goodbye is sent).
+func drop_connection() -> void:
+	var p := multiplayer.multiplayer_peer
+	if not online or p == null or p is OfflineMultiplayerPeer:
+		return
+	if _is_client:
+		_end_client("Lost the connection to the host.")
+	else:
+		leave()
 
 
 ## Ends the session. A host tells everyone first ("The host closed the
 ## game") and keeps the connection alive a moment so the message gets out.
 func leave() -> void:
+	_awaiting_peer = false
+	_stop_transport()
 	var p := multiplayer.multiplayer_peer
 	if p and online and not (p is OfflineMultiplayerPeer):
 		if is_hosting() and not _peer_names.is_empty():
@@ -309,6 +522,7 @@ func _reset_session() -> void:
 	_joining = false
 	_got_world = false
 	_bye_reason = ""
+	_bye_kind = ""
 	_extra_waiting.clear()
 	_button_queue.clear()
 	_press_seq.clear()
@@ -322,15 +536,26 @@ func _finish_linger() -> void:
 		_linger_peer = null
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_req_from = 0
 	var now := Time.get_ticks_msec()
+	for t in transports.values():
+		(t as NetTransport).poll(delta)
 	if _linger_peer:
 		_linger_peer.poll()
 		if now >= _linger_until:
 			_finish_linger()
+	if _awaiting_peer and now - _join_started > int(CONNECT_TIMEOUT * 1000.0):
+		_on_transport_failed("Couldn't get into %s in time. The host may have closed the game." % _join_address)
+		return
 	if not online:
 		return
+	if is_hosting() and transport and now >= _info_check:
+		_info_check = now + 1000
+		var info := host_info()
+		if info != _info_sent:
+			_info_sent = info
+			transport.update_info(info)
 	if _joining and not _got_world and now - _join_started > int(CONNECT_TIMEOUT * 1000.0):
 		var connected := multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
 		_end_client("The host didn't answer. They may be on a different version of the game." if connected
@@ -424,6 +649,10 @@ func _end_client(reason: String) -> void:
 	if not online or not _is_client:
 		return
 	var had_world := _got_world
+	# "Rejoin" makes sense after a drop, or when getting back in failed;
+	# not after being removed, refused or the host closing the game.
+	_rejoin_offer = not last_target.is_empty() and _bye_kind == "" and (had_world or _join_target == last_target)
+	_stop_transport()
 	var p := multiplayer.multiplayer_peer
 	if p:
 		p.close()
@@ -454,6 +683,7 @@ func _reject(id: int, reason: String, kind := "rejected") -> void:
 @rpc("authority", "reliable")
 func _s_bye(kind: String, reason: String) -> void:
 	_bye_reason = reason
+	_bye_kind = kind
 	if kind != "closed":
 		_end_client.call_deferred(reason)
 
@@ -1115,6 +1345,8 @@ func _s_open_catalog(net_id: int, tab: String) -> void:
 func _s_world_init(meta: Dictionary, layout: Dictionary) -> void:
 	_got_world = true
 	_joining = false
+	if not _join_target.is_empty():
+		last_target = _join_target.duplicate()
 	world_init_received.emit(meta, layout)
 
 
