@@ -58,6 +58,8 @@ var _listener: AudioListener3D
 var unknown_ids := {}
 ## Tests set this to drive the limiter's clock; < 0 means real time.
 var clock_override := -1.0
+## Own random source: picking variants must not shift the game's global RNG.
+var rng := RandomNumberGenerator.new()
 
 # --- music
 var _music := {}            ## track name -> AudioStreamPlayer
@@ -231,16 +233,16 @@ func resolve(name: StringName) -> AudioStream:
 		return vs[0]
 	var g := group_of(name)
 	var last: int = _last_pick.get(g, -1)
-	var i := randi() % vs.size()
+	var i := rng.randi() % vs.size()
 	if i == last:
-		i = (i + 1 + randi() % (vs.size() - 1)) % vs.size()
+		i = (i + 1 + rng.randi() % (vs.size() - 1)) % vs.size()
 	_last_pick[g] = i
 	return vs[i]
 
 
 func _pitch_for(name: StringName) -> float:
 	var spread := VARIANT_PITCH if variants_of(name).size() > 1 else PLAIN_PITCH
-	return randf_range(1.0 - spread, 1.0 + spread)
+	return rng.randf_range(1.0 - spread, 1.0 + spread)
 
 
 ## A loop file played as a one-shot (play_at of "mop_loop") plays once.
@@ -320,6 +322,9 @@ func play_at(name: StringName, pos: Vector3, volume_db := 0.0, pitch := 1.0, loc
 	var s := resolve(name)
 	if s == null:
 		return
+	# One draw from the global RNG per play, exactly as before 1.0: seeded
+	# game tests replay the same dice only if this stays put.
+	var jitter := randf_range(0.99, 1.01)
 	var g := group_of(name)
 	var adm := _admit(g)
 	if not adm["ok"]:
@@ -335,7 +340,7 @@ func play_at(name: StringName, pos: Vector3, volume_db := 0.0, pitch := 1.0, loc
 	p.stream = _as_oneshot(s)
 	p.global_position = pos
 	p.volume_db = volume_db
-	p.pitch_scale = pitch * _pitch_for(name)
+	p.pitch_scale = pitch * _pitch_for(name) * jitter
 	p.play()
 	_started(p, g)
 

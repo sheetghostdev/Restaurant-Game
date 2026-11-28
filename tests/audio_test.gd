@@ -20,6 +20,7 @@ var _log: Array[String] = []
 
 func _ready() -> void:
 	seed(1234)
+	Audio.rng.seed = 1234
 	await t_code_ids()
 	await t_variants()
 	await t_unknown_ids()
