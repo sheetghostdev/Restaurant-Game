@@ -319,9 +319,12 @@ func _apply_menu() -> void:
 	RecipeManager.menu = active.duplicate() if not active.is_empty() else starters()
 	if Net.is_authority() and world.stats:
 		var n := extra_dishes()
-		world.stats.set_source(&"menu:cookbook", {
-			&"menu_appeal": {"mul": 1.0 + APPEAL_PER_DISH * n},
-			&"menu_spend": {"mul": 1.0 + SPEND_PER_DISH * n}})
+		if n == 0:
+			world.stats.clear_source(&"menu:cookbook")
+		else:
+			world.stats.set_source(&"menu:cookbook", {
+				&"menu_appeal": {"mul": 1.0 + APPEAL_PER_DISH * n},
+				&"menu_spend": {"mul": 1.0 + SPEND_PER_DISH * n}})
 	menu_changed.emit()
 	Events.orders_changed.emit()
 

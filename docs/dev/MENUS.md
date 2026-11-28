@@ -43,6 +43,9 @@ loads with the starter menu; unknown ids are skipped. Requests: `learn_dish`
 `RecipeManager.menu` is the active menu everything matches against;
 `RecipeManager.menu_ids(format)` is what `Content.menu_for` and
 `Content.menu_ingredients` read (menu board, food printer, planters).
+`Content.supplies_for` lists, for the running restaurant, only the supplies
+today's menu uses (the format's `supplies` must hold everything its whole
+cookbook needs).
 
 ## Add an ingredient
 

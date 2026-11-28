@@ -174,7 +174,7 @@ static func _round_cake(b: MeshBuilder, n: int, pie: bool, cut := true) -> void:
 	var r := 0.14
 	var h := 0.05 if pie else 0.065
 	var side := CRUST if pie else Color("fbf2dc")
-	var top := Color("ecc888") if pie else Color("fff6e2")
+	var top := Color("cf9450") if pie else Color("fff6e2")
 	var fill := Color("f2d890") if pie else Color("fffaf0")
 	for k in clampi(n, 0, 6):
 		var a0 := TAU * k / 6.0 + (0.035 if cut else 0.0)
@@ -184,12 +184,12 @@ static func _round_cake(b: MeshBuilder, n: int, pie: bool, cut := true) -> void:
 			# Lattice strips and a fat crimped rim over each slice.
 			var am := (a0 + a1) * 0.5
 			for j in 2:
-				b.push_at(Vector3(cos(am) * r * (0.4 + j * 0.3), h + 0.005, sin(am) * r * (0.4 + j * 0.3)), -am + PI * 0.5)
+				b.push_at(Vector3(cos(am) * r * (0.4 + j * 0.3), h + 0.018, sin(am) * r * (0.4 + j * 0.3)), -am + PI * 0.5)
 				b.box(Vector3.ZERO, Vector3(0.018, 0.012, r * (0.45 + j * 0.25)), Color("fff4dc"), 0.004)
 				b.pop()
 			for j in 3:
 				var aa := lerpf(a0, a1, (j + 0.5) / 3.0)
-				b.sphere(Vector3(cos(aa) * (r - 0.01), h + 0.004, sin(aa) * (r - 0.01)), Vector3(0.02, 0.014, 0.02), CRUST_DARK.lightened(0.05 * (j % 2)))
+				b.sphere(Vector3(cos(aa) * (r - 0.01), h + 0.014, sin(aa) * (r - 0.01)), Vector3(0.02, 0.014, 0.02), CRUST_DARK.lightened(0.05 * (j % 2)))
 		else:
 			# Biscuit base under the cream filling.
 			_wedge(b, r, 0.016, a0, a1, Color("d8a060"), Color("d8a060"), Color("c88a48"), 0.0)

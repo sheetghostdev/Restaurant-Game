@@ -212,9 +212,11 @@ func supplies_for(format: RestaurantFormatDef) -> Array:
 	if format == null or format.supplies.is_empty():
 		return sorted_values(supplies)
 	var out := []
+	# The running restaurant only buys what today's menu uses. # hook: C1
+	var need := menu_ingredients(format) if format.id == RecipeManager.menu_format else ([] as Array[StringName])   # hook: C1
 	for id in format.supplies:
 		var s: SupplyDef = supplies.get(id)
-		if s:
+		if s and (need.is_empty() or need.has(s.item_id)):   # hook: C1
 			out.push_back(s)
 	out.sort_custom(func(a, b): return String(a.id) < String(b.id))
 	return out

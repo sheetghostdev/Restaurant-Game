@@ -863,10 +863,11 @@ func t_dessert_round() -> void:
 	check(st.has_dirty_dishes(), "their empty plates are still on the table")
 	var dessert_id: StringName = g.members[0].orders.back()["recipe"]
 	# Their drink's empty cup too: both places in front of them are taken.
-	var m0 := g.members[0]
-	var cup_slot := st.side_slot(m0.seat_side, 1)
-	if cup_slot.item == null:
-		cup_slot.put(w.spawn_item(&"dishware", {"p": 0, "m": 1, "dt": true}))
+	for mm in g.members:
+		var mst := mm.seat_table.get_component("SeatingTable") as SeatingTable
+		var cup_slot := mst.side_slot(mm.seat_side, 1)
+		if cup_slot.item == null:
+			cup_slot.put(w.spawn_item(&"dishware", {"p": 0, "m": 1, "dt": true}))
 	put_down()
 	p.hold(_perfect(Content.recipe(dessert_id), []))
 	check(query(g.members[0].seat_table).get("label", "").begins_with("Serve"), "serving dessert over the empty plate")
