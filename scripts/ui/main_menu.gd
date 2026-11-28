@@ -13,6 +13,8 @@ var _addr: LineEdit
 var _name: LineEdit
 var _settings: SettingsPanel
 var _settings_btn: Button   # hook: F5
+var _profile_btn: Button   # hook: P1
+var _profile: Control   # hook: P1 (the profile screen's card)
 var _center := Vector3(11, 0, 4)
 var _radius := 27.0
 var _confirm_new := false
@@ -214,6 +216,27 @@ func _build_ui() -> void:
 var _slot_detail: Label
 
 
+## hook: P1. The profile screen takes the place of the menu while it is open.
+func show_profile(on: bool) -> void:
+	if on and _profile == null:
+		var panel := ProfilePanel.make()
+		panel.set_anchors_preset(Control.PRESET_CENTER)
+		panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+		panel.closed.connect(func(): show_profile(false))
+		_left.get_parent().add_child(panel)
+		_profile = panel
+	if _profile:
+		_profile.visible = on
+		if on:
+			(_profile as ProfilePanel).refresh()
+			(_profile as ProfilePanel).focus_first.call_deferred()
+	_left.visible = not on
+	(_new_panel.get_meta(&"shade") as Control).visible = not on
+	if not on and is_instance_valid(_profile_btn):
+		_profile_btn.grab_focus.call_deferred()
+
+
 ## hook: F5. The settings take the place of the menu while they are open.
 func _show_settings(on: bool) -> void:
 	(_settings.get_meta(&"card") as Control).visible = on
@@ -259,6 +282,8 @@ func refresh() -> void:
 		_join_box.visible = not _join_box.visible
 		if _join_box.visible:
 			_addr.grab_focus(), 22))
+	_profile_btn = UITheme.button("Profile & Medals", func(): show_profile(true), 22)   # hook: P1
+	_buttons.add_child(_profile_btn)   # hook: P1
 	_settings_btn = UITheme.button("Settings", func(): _show_settings(true), 22)   # hook: F5
 	_buttons.add_child(_settings_btn)
 	_buttons.add_child(UITheme.button("Quit", func(): get_tree().quit(), 22))

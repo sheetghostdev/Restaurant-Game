@@ -175,6 +175,8 @@ const WORDS := {
 	&"arm_speed": ["grabber arms move %s faster", "grabber arms move %s slower"],
 	&"auto_chop_speed": ["auto-choppers work %s faster", "auto-choppers work %s slower"],
 	&"player_speed": ["you move %s faster", "you move %s slower"],
+	&"guests": ["%s more guests", "%s fewer guests"],   # hook: P1
+	&"rep_loss": ["walkouts cost %s more", "walkouts cost %s less"],   # hook: P1
 }
 
 

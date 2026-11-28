@@ -1,6 +1,8 @@
 class_name Difficulty
-## Difficulty presets (Settings "difficulty"). Systems on the host multiply
-## their base tuning by these factors, so balance stays in one place.
+## Difficulty presets. Each restaurant keeps the level it was started on
+## (GameWorld.difficulty_started, saved with it); the "difficulty" setting is
+## only the default for new restaurants. Systems on the host multiply their
+## base tuning by these factors, so balance stays in one place.
 ##   patience   - how long guests wait (queue, ordering, food)
 ##   groups     - how many groups come per day
 ##   overcook   - cooking speed once food is past perfect (lower = more time
@@ -26,7 +28,17 @@ const PRESETS := [
 ]
 
 
+## The difficulty in play: the one the running restaurant was started on
+## (kept in its save), else the setting (which new restaurants start with).
 static func level() -> int:
+	var w := GameWorld.current
+	if w != null and is_instance_valid(w) and w.difficulty_started >= 0:
+		return clampi(w.difficulty_started, 0, PRESETS.size() - 1)
+	return setting_level()
+
+
+## The machine-wide setting: the default for the next new restaurant.
+static func setting_level() -> int:
 	var v = Settings.get_value("difficulty") if Settings else NORMAL
 	return clampi(int(v) if v != null else NORMAL, 0, PRESETS.size() - 1)
 

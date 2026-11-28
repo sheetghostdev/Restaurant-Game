@@ -47,6 +47,9 @@ func _ready() -> void:
 			main.menu._new_panel._pick_location(StringName(setup["location"]))
 		if setup.has("format"):
 			main.menu._new_panel._pick_format(StringName(setup["format"]))
+	if "--profile" in OS.get_cmdline_user_args() and main.menu:   # hook: P1
+		_seed_profile()   # hook: P1
+		main.menu.show_profile(true)   # hook: P1
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--players=") and _world():
 			var n := int(a.substr(10))
@@ -224,6 +227,8 @@ func _run_scenario() -> void:
 			if scenario == "evening":
 				w.debug_command("end_service", [])
 				await get_tree().create_timer(4.0).timeout
+		"milestone", "results_career", "results_final":   # hook: P1
+			await _career_scenario(w)
 		"fire":
 			w.debug_command("start_service", [])
 			(w.grid.fixtures_of(&"grill")[0].get_component("Flammable") as Flammable).ignite()
@@ -322,6 +327,65 @@ func _stage_kitchen(w: GameWorld) -> void:
 	for f in w.grid.all_fixtures():
 		if f.get_component("CoffeeBrewer"):
 			w.spawn_item(&"dishware", {"p": 0, "m": 1}, {"slot": [f.net_id, 0]})
+
+
+## hook: P1. Career moments: a milestone mid-service, a day-3 results screen
+## with a milestone, a medal and the rent, or a final notice with the loan.
+func _career_scenario(w: GameWorld) -> void:
+	Profile.use_path("user://shot_profile.json")
+	w.day.auto_open = false
+	w.day.day = 3
+	w.economy.reputation = 1.82
+	w.day.stats["rep_start"] = 1.82
+	if scenario == "results_final":
+		w.career.trouble_days = Career.FINAL_NOTICE_AT - 1
+		w.career.trouble_reason = "debt"
+	w.debug_command("start_service", [])
+	for a in ["family", "work_crew", "regular_folks"]:
+		var g := w.customers.spawn_group(Content.archetype(StringName(a)), true)
+		if scenario != "milestone" and g:
+			w.day.record_group(g, 0.92, false)
+	if scenario == "results_final":
+		var g2 := w.customers.spawn_group(Content.archetype(&"regular_folks"), true)
+		w.day.record_group(g2, 0.0, true)
+	await get_tree().create_timer(0.6).timeout
+	w.economy.change_reputation(2.02 - w.economy.reputation)
+	if scenario == "milestone":
+		await get_tree().create_timer(0.5).timeout
+		return
+	if scenario == "results_final":
+		w.economy.money = -420.0
+	w.day.stats["revenue"] = 212.0
+	w.day.stats["people_served"] = 7
+	w.debug_command("end_service", [])
+	await get_tree().create_timer(0.3).timeout
+	w.debug_command("end_service", [])
+	await get_tree().create_timer(2.5).timeout
+
+
+## hook: P1. A profile with a few medals and unlocks, for the profile screen.
+func _seed_profile() -> void:
+	Profile.use_path("user://shot_profile.json")
+	Profile.award_medal("main_street", "diner", "gold")
+	Profile.award_medal("main_street", "coffee_shop", "bronze")
+	Profile.award_medal("express", "coffee_shop", "silver")
+	Profile.award_medal("orbital", "bar", "bronze")
+	for id in [&"hat_cap", &"apron_red", &"hat_bandana", &"apron_green", &"hat_crown"]:
+		Profile.unlock_cosmetic(id)
+	Profile.set_choice(0, "hat", &"hat_crown")
+	Profile.set_choice(0, "apron", &"apron_red")
+	var life: Dictionary = Profile.data["lifetime"]
+	life["days"] = 41
+	life["guests"] = 1287
+	life["earned"] = 18650.0
+	life["restaurants"] = 4
+	life["milestones"] = 19
+	life["legendary"] = 1
+	life["best_stars"] = 5.0
+	Profile.data["best_tour"] = 3820
+	Profile.data["best_tour_leg"] = 4
+	Profile.record_restaurant({"seed": 1, "name": "The Corner Diner", "location": "main_street", "format": "diner", "place": "Main Street", "type": "Diner", "best": 5.0, "days": 23, "served": 790, "outcome": "legendary"})
+	Profile.record_restaurant({"seed": 2, "name": "Platform Nine Coffee", "location": "express", "format": "coffee_shop", "place": "Dining Car Express", "type": "Coffee Shop", "best": 3.6, "days": 11, "served": 402, "outcome": "open"})
 
 
 func _report_bad_transforms(n: Node) -> void:

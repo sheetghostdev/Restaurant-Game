@@ -156,6 +156,7 @@ func _launch(continue_save: bool, setup := {}) -> bool:
 			fmt = &"diner"
 		if not Content.locations.has(loc):
 			loc = &"main_street"
+		w.career.prepare(setup, tour)   # hook: P1 (the run's seed and difficulty)
 		w.start_new(loc, fmt, String(setup.get("name", "")), tour)
 	w.add_local_player(Inputs.KB_A)
 	if "--coop-test" in OS.get_cmdline_user_args():
@@ -202,6 +203,31 @@ func end_tour() -> void:
 	_teardown_world()
 	Net.leave()
 	show_menu()
+
+
+## hook: P1. Career: reopen the active slot with the same crew (a closed
+## restaurant retrying its last day from that morning's save).
+func reload_slot() -> void:
+	if world == null or not Net.is_authority():
+		return
+	var devices := []
+	for p in world.players():
+		if p.is_local() and p.device != Inputs.KB_A:
+			devices.push_back(p.device)
+	if not _launch(true):
+		return
+	for dev in devices:
+		world.add_local_player(dev)
+	if Net.is_online():
+		Net.reinit_peers()
+	Events.notify("Back to this morning: one more chance", &"big", Pal.UI_WARN)
+
+
+## hook: P1. Career: the restaurant closed for good; back to the title.
+func close_restaurant(note: String) -> void:
+	end_tour()
+	if menu:
+		menu.set_status(note)
 
 
 ## Quit to title: saves at a safe point; mid-day it keeps the last safe

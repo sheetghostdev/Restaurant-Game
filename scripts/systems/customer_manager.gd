@@ -35,13 +35,48 @@ func _ready() -> void:
 # Schedule
 # -----------------------------------------------------------------------------
 
-## Groups expected on `day` at this reputation (the forecast's number).
+## Groups who want to come on `day` at this reputation, before the dining
+## room's limit (see planned_groups). Demand grows with the "demand day" (a
+## tour keeps counting across places) up to a ceiling set by the crew size;
+## the crew's own share and any easing come through the `guests` stat
+## (sources "crew" and "comeback", see Career and docs/dev/PROGRESSION.md).
 func expected_groups(day: int, reputation: float) -> int:
 	var fmt := world.format
 	var loc_demand := world.location.demand if world.location else 1.0
-	var growth := minf(1.0 + (day - 1) * 0.16, 2.6)
+	var growth := Career.growth(world.career.crew if world.career else 2, Career.demand_day(world, day))
 	var rep_mult := 0.75 + reputation * 0.13
-	return maxi(int(round(fmt.base_groups * growth * rep_mult * loc_demand * Difficulty.factor("groups"))), 3)
+	var groups := fmt.base_groups * growth * rep_mult * loc_demand * Difficulty.factor("groups") * Stats.mul_of(world, &"guests")
+	return maxi(int(round(groups)), Career.MIN_GROUPS)
+
+
+## Tables (clusters of pushed-together tables) guests can sit at.
+func table_count() -> int:
+	var n := 0
+	for c in clusters():
+		if not (c["seats"] as Array).is_empty():
+			n += 1
+	return n
+
+
+## Most groups the dining room can seat in one service: each table cluster
+## turns over about once every Career.SEAT_TURN_SECONDS.
+func seat_cap() -> int:
+	var tables := table_count()
+	if tables == 0:
+		return Career.MIN_GROUPS
+	return maxi(int(floor(tables * world.format.service_seconds / Career.SEAT_TURN_SECONDS)), Career.MIN_GROUPS)
+
+
+## The groups actually planned: demand × today's story, capped by seats.
+## {"n", "wanted", "cap", "tables"}.
+func planned_groups(day: int, reputation: float, mult := 1.0) -> Dictionary:
+	var wanted := maxi(int(round(expected_groups(day, reputation) * mult)), 2)
+	var cap := seat_cap()
+	return {"n": mini(wanted, cap), "wanted": wanted, "cap": cap, "tables": table_count()}
+
+
+## What the last plan_day decided (for the forecast): see planned_groups.
+var plan_info := {}
 
 
 func plan_day(day: int, reputation: float, mult := 1.0) -> void:
@@ -49,7 +84,8 @@ func plan_day(day: int, reputation: float, mult := 1.0) -> void:
 	forecast.clear()
 	_sched_i = 0
 	var fmt := world.format
-	var n := maxi(int(round(expected_groups(day, reputation) * mult)), 2)
+	plan_info = planned_groups(day, reputation, mult)
+	var n := int(plan_info["n"])
 	var hours: Array[int] = []
 	var weights: Array[float] = []
 	var total_w := 0.0
@@ -72,9 +108,8 @@ func plan_day(day: int, reputation: float, mult := 1.0) -> void:
 	rest.sort_custom(func(a, b): return a[0] > b[0])
 	for k in n - given:
 		per_hour[rest[k % rest.size()][1]] += 1
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(day * 7919 + int(reputation * 100))
-	var archs := _eligible_archetypes(day, reputation)
+	var rng := Career.rng(world, "guests", day, int(reputation * 100))
+	var archs := _eligible_archetypes(Career.demand_day(world, day), reputation)
 	var per_day := {}
 	for i in hours.size():
 		var h := hours[i]

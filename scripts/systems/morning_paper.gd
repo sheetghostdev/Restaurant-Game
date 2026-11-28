@@ -12,10 +12,11 @@ class_name MorningPaper
 const FIRST_DAY := 2
 
 
-## Today's three stories, seeded by the day so every player sees the same.
+## Today's three stories, from the run's seed and the day (Career.rng): the
+## same for every player, the same again with the same seed, different in a
+## different run.
 static func offers(world: GameWorld, day: int) -> Array:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([day, String(world.format.id), String(world.location.id), world.restaurant_name])
+	var rng := Career.rng(world, "paper", day)
 	var pool := _pool(world, day, rng)
 	for i in range(pool.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
@@ -43,7 +44,8 @@ static func _pool(world: GameWorld, day: int, rng: RandomNumberGenerator) -> Arr
 	var late := rng.randi_range(maxi(open_h + 2, close_h - 4), maxi(open_h + 2, close_h - 2))
 	var menu := Content.menu_for(fmt, day)
 	var pool := []
-	var coach := 2 + mini(day / 3, 2)
+	# Coach parties grow with demand (a tour keeps counting across places).
+	var coach := 2 + mini(Career.demand_day(world, day) / 3, 2)
 	var coach_bonus := 40.0 * coach + 10.0
 	pool.push_back({"id": "coach", "kind": "Booking", "title": "Coach party at %s" % GameConst.clock_text(mid),
 		"text": "A coach tour stops here: %d groups arrive together at %s. Seat and serve them all for a %s bonus." % [coach, GameConst.clock_text(mid), GameConst.money(coach_bonus)],

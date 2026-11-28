@@ -72,6 +72,8 @@ func change_reputation(delta: float) -> void:
 	if floor(reputation * 2.0) > floor(old * 2.0):
 		Audio.play_ui(&"level_up")
 	_publish(0.0, reputation - old)
+	if world and world.career and reputation != old:
+		world.career.on_reputation(reputation)   # star milestones fire the moment they're reached
 
 
 func _publish(dm: float, dr: float) -> void:

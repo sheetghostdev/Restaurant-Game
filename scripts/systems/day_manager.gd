@@ -43,6 +43,7 @@ func _ready() -> void:
 
 func setup_new() -> void:
 	day = 1
+	world.career.begin_new()
 	_begin_morning(true)
 
 
@@ -111,6 +112,7 @@ func _resume_day_end(key: String, sp: Dictionary, st: Dictionary, results: Dicti
 		phase = GameConst.Phase.EVENING
 		hour = evening_hour()
 	_publish_paper()
+	_publish_forecast()
 	_phase_changed()
 	Events.notify("Welcome back — the end of day %d" % day if phase == GameConst.Phase.RESULTS else "Welcome back — evening of day %d" % day, &"info")
 
@@ -122,7 +124,7 @@ func _reset_stats() -> void:
 		"sat_sum": 0.0, "sat_n": 0, "waste": 0, "waste_cost": 0.0,
 		"ingredients_used": {}, "prepped": 0, "dishes_washed": 0, "repairs": 0, "fires": 0,
 		"rep_start": world.economy.reputation if world.economy else 0.0,
-		"rep_walkouts": 0.0, "lost_sales": 0.0, "best_streak": 0,
+		"rep_walkouts": 0.0, "lost_sales": 0.0, "best_streak": 0, "milestone_cash": 0.0,
 		"groups_planned": world.customers.schedule.size() if world.customers else 0,
 	}
 
@@ -146,7 +148,16 @@ func _begin_morning(first_day: bool, from_load := false) -> void:
 	paper = {}
 	_booked = {"seen": 0, "lost": 0, "party_happy": false}
 	_reset_stats()
-	world.disasters.plan_day(day)
+	world.career.on_morning()
+	# Today's guests are planned for whoever is in the crew now; players who
+	# join or leave before the doors open re-plan it (see _check_crew), later
+	# changes count from the next morning.
+	world.career.set_crew(Career.count_crew(world))
+	# Events come from the run's seed (the event manager draws from the global
+	# random stream), and from the demand day, so a tour's later places get
+	# the later days' events.
+	seed(Career.day_seed(world, "events", day))
+	world.disasters.plan_day(Career.demand_day(world, day))
 	world.customers.plan_day(day, world.economy.reputation)
 	stats["groups_planned"] = world.customers.schedule.size()
 	if not from_load:
@@ -154,15 +165,23 @@ func _begin_morning(first_day: bool, from_load := false) -> void:
 	world.staff.on_new_day()
 	world.build.roll_deals()
 	_pick_goals()
-	if day >= MorningPaper.FIRST_DAY:
+	if world.career.start_day_review():
+		# The Grand Review replaces the paper: one story, already chosen.
+		var h := world.career.review_headline()
+		paper = {"offers": [h], "pick": 0}
+		today = (h["fx"] as Dictionary).duplicate()
+		_plan_story(today)
+	elif day >= MorningPaper.FIRST_DAY:
 		paper = {"offers": MorningPaper.offers(world, day), "pick": -1}
 	_publish_paper()
-	world.replicator.publish(&"forecast", {"f": world.disasters.forecast.duplicate(), "g": world.customers.schedule.size(), "rh": world.customers.rush_hours(), "goals": goals.map(func(g): return "%s (+%s)" % [g["text"], GameConst.money(g["reward"])])})
+	_publish_forecast()
 	_phase_changed()
 	if from_load:
 		Events.notify("Welcome back — Day %d" % day, &"info")
 		return
-	if day > 1 or not first_day:
+	if world.career.review == "today":
+		Events.notify("The Grand Review is today!", &"big", Pal.UI_STAR)
+	elif day > 1 or not first_day:
 		Events.notify("Day %d — the delivery truck is here" % day, &"info")
 	Saves.autosave(world)
 
@@ -216,7 +235,13 @@ func finish_day() -> void:
 	_discard_leftovers()
 	world.staff.pay_wages()
 	_check_goals(true)
+	# Rent, loan, the review, trouble, tomorrow's easing, milestones; then
+	# tomorrow is planned for whoever is in the crew now.
+	var career := world.career.on_day_end()
+	world.career.set_crew(Career.count_crew(world))
 	var r := build_results()
+	r["career"] = career
+	r["tomorrow"] = _tomorrow(r)
 	_headline_results(r)
 	_tour_results(r)
 	last_results = r
@@ -271,7 +296,7 @@ func choose_headline(i: int) -> void:
 
 ## Re-plans today's guests for a story: more or fewer of them, and bookings.
 func _plan_story(fx: Dictionary) -> void:
-	if fx.has("groups_mult") or fx.has("burst") or fx.has("party") or fx.has("critic"):
+	if fx.has("groups_mult") or fx.has("burst") or fx.has("party") or fx.has("critic") or fx.has("critics"):
 		var cm := world.customers
 		cm.plan_day(day, world.economy.reputation, float(fx.get("groups_mult", 1.0)))
 		var at := float(fx.get("hour", world.format.open_hour + 1))
@@ -283,8 +308,45 @@ func _plan_story(fx: Dictionary) -> void:
 			cm.add_booking(at + 0.4, "family" if world.format.archetypes.has(&"family") else "regular_folks", "party")
 		if fx.has("critic"):
 			cm.add_booking(at + 0.6, "critic", "")
+		if fx.has("critics"):
+			# The Grand Review: critics spread through the day.
+			var span := float(world.format.close_hour - world.format.open_hour)
+			var n := int(fx["critics"])
+			for k in n:
+				cm.add_booking(world.format.open_hour + span * (k + 0.7) / (n + 0.5), "critic", "")
 		stats["groups_planned"] = cm.schedule.size()
-		world.replicator.publish(&"forecast", {"f": world.disasters.forecast.duplicate(), "g": cm.schedule.size(), "rh": cm.rush_hours(), "goals": goals.map(func(g): return "%s (+%s)" % [g["text"], GameConst.money(g["reward"])])})
+		_publish_forecast()
+
+
+## The prep panel's forecast: today's guests, rushes, goals, events, and the
+## career's notes (seats, easing, rent, warnings). In the evening the notes
+## are about tomorrow.
+func _publish_forecast() -> void:
+	if world.replicator == null:
+		return
+	var cm := world.customers
+	var morning := phase == GameConst.Phase.MORNING
+	world.replicator.publish(&"forecast", {"f": world.disasters.forecast.duplicate(), "g": cm.schedule.size(), "rh": cm.rush_hours(),
+		"goals": goals.map(func(g): return "%s (+%s)" % [g["text"], GameConst.money(g["reward"])]),
+		"n": world.career.notes(morning, cm.plan_info), "crew": world.career.crew})
+
+
+## Host, morning: the crew changed before the doors opened (someone joined or
+## left): plan today's guests again for the new crew. Once the first guests
+## have arrived nothing is re-planned; the next morning counts.
+func _check_crew() -> void:
+	if phase != GameConst.Phase.MORNING or _warned.has("guests") or world.customers.active_groups() > 0:
+		return
+	var n := Career.count_crew(world)
+	if n == world.career.crew:
+		return
+	world.career.set_crew(n)
+	world.customers.plan_day(day, world.economy.reputation)
+	_plan_story(today)
+	_pick_goals()
+	stats["groups_planned"] = world.customers.schedule.size()
+	_publish_forecast()
+	Events.notify("Today's guests re-planned for a crew of %d" % n, &"info")
 
 
 func _publish_paper() -> void:
@@ -363,10 +425,16 @@ func _tour_results(r: Dictionary) -> void:
 	t["earned"] = float(t.get("earned", 0.0)) + maxf(float(r.get("revenue", 0.0)), 0.0)
 	var rep := world.economy.reputation
 	var v := Tour.verdict(t, day, rep)
+	var nl := Tour.next_location(t)
+	if v == "complete":
+		nl = Tour.LEGS[0]   # where the endless tour would go next
+	var nt := t.duplicate()
+	nt["leg"] = Tour.leg(t) + 1
 	r["tour"] = {
 		"leg": Tour.leg(t), "legs": Tour.LEGS.size(), "day": day, "days": Tour.DAYS,
 		"target": Tour.target(t), "rep": snappedf(rep, 0.01), "verdict": v,
-		"place": Tour.place_name(Tour.location(t)), "next": Tour.place_name(Tour.next_location(t)) if Tour.next_location(t) != &"" else "",
+		"place": Tour.place_name(Tour.location(t)), "next": Tour.place_name(nl) if nl != &"" else "",
+		"next_target": Tour.target(nt), "loop": Tour.is_loop(t),
 		"score": Tour.score(t, rep), "strike": t.get("strike", false),
 	}
 	world.replicator.publish(&"tour", t)
@@ -382,17 +450,18 @@ func _strike_out() -> void:
 
 
 func continue_from_results() -> void:
-	if phase != GameConst.Phase.RESULTS:
-		return
+	if phase != GameConst.Phase.RESULTS or world.career.closed:
+		return   # a closed restaurant goes no further: retry the day or accept it
 	phase = GameConst.Phase.EVENING
 	hour = evening_hour()
 	Events.notify("Evening — plan tomorrow: expand, buy, rearrange", &"info")
+	_publish_forecast()   # the evening's notes are about tomorrow
 	_phase_changed()
 	Saves.autosave(world)   # hook: F1 safe point: the start of the evening
 
 
 func start_next_day() -> void:
-	if phase != GameConst.Phase.EVENING:
+	if phase != GameConst.Phase.EVENING or world.career.closed:
 		return
 	world.build.drop_all_carried()
 	_discard_leftovers()   # nothing prepped in the evening keeps overnight either
@@ -451,9 +520,21 @@ func build_results() -> Dictionary:
 		"lost_sales": snappedf(stats.get("lost_sales", 0.0), 0.01),
 		"best_streak": stats.get("best_streak", 0),
 		"groups_planned": stats.get("groups_planned", 0),
-		"groups_tomorrow": world.customers.expected_groups(day + 1, world.economy.reputation),
+		"groups_tomorrow": int(world.customers.planned_groups(day + 1, world.economy.reputation)["n"]),
 		"goals": goals.map(func(g): return {"text": g["text"], "reward": g["reward"], "done": g["done"]}),
+		"rep_start": snappedf(float(stats.get("rep_start", world.economy.reputation)), 0.01),
+		"milestone_cash": snappedf(float(stats.get("milestone_cash", 0.0)), 0.01),
+		"seed": world.career.run_seed,
 	}
+
+
+## Tomorrow at a glance, and why: {"groups", "why": [...], "notes": [...]}.
+func _tomorrow(r: Dictionary) -> Dictionary:
+	var info := world.customers.planned_groups(day + 1, world.economy.reputation)
+	var c := world.career
+	return {"groups": int(info["n"]), "crew": c.crew,
+		"why": c.tomorrow_reasons(int(info["n"]), int(r.get("groups_planned", 0)), float(r.get("reputation_delta", 0.0)), info),
+		"notes": c.notes(false, info)}
 
 
 # -----------------------------------------------------------------------------
@@ -477,8 +558,7 @@ func stats_add(key: StringName, amount: float, sub: StringName = &"") -> void:
 
 func _pick_goals() -> void:
 	goals.clear()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([day, String(world.format.id)])
+	var rng := Career.rng(world, "goals", day)
 	var people := 0
 	for e in world.customers.schedule:
 		people += 2
@@ -538,7 +618,8 @@ func record_group(g: CustomerGroup, satisfaction: float, upset: bool) -> void:
 		# Walking out costs: reputation (fewer guests tomorrow), the sale, and
 		# the streak. Say so, loudly, so it's clear what went wrong.
 		stats["groups_lost"] += 1
-		var loss := 0.12 * weight * Difficulty.factor("rep_loss") * rep_mult()
+		# (an easy day after a rough one softens this, never to nothing: see Career.EASE)
+		var loss := 0.12 * weight * Difficulty.factor("rep_loss") * rep_mult() * Stats.mul_of(world, &"rep_loss")
 		world.economy.change_reputation(-loss)
 		if g.tag != "":
 			_booked["lost"] += 1
@@ -573,7 +654,7 @@ func record_group(g: CustomerGroup, satisfaction: float, upset: bool) -> void:
 	stats["sat_n"] += g.members.size()
 	var rep := (satisfaction - 0.62) * 0.09 * weight
 	if rep < 0.0:
-		rep *= Difficulty.factor("rep_loss")
+		rep *= Difficulty.factor("rep_loss") * Stats.mul_of(world, &"rep_loss")
 	world.economy.change_reputation(rep * rep_mult())
 	if g.tag == "booking":
 		_booked["seen"] += 1
@@ -642,6 +723,7 @@ func _physics_process(delta: float) -> void:
 	if _sync_t <= 0.0:
 		_sync_t = 0.5
 		_publish()
+		_check_crew()
 
 
 ## The clock follows the restaurant's hours: a coffee shop's prep starts
