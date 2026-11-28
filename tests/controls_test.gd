@@ -63,6 +63,7 @@ func _ready() -> void:
 	await t_bindings()
 	await t_controls_panel()
 	await t_hints()
+	await t_rumble()
 	print("")
 	print("==== %d checks, %d failures ====" % [checks, failures])
 	for l in _log:
@@ -394,6 +395,31 @@ func t_dash() -> void:
 	await frames(30)
 	inp(p)
 	check(p.global_position.x > 16.25 and storage_cell(p.global_position), "dashing while pushing into the wall: still on this side")
+	# A closed sliding door (as on the train between stops) in the storage
+	# doorway: a dash at it stops; once it opens, you go through.
+	var door := SlidingDoor.new()
+	door.grid = w.grid
+	door.door_type = "f3_test_door"
+	w.grid.set_locked("f3_test_door", true)
+	door.position = Vector3(16.0, 0, 4.5)
+	door.rotation.y = PI * 0.5
+	w.effects_root.add_child(door)
+	await frames(2)
+	stand(p, Vector3(15.3, 0, 4.5), Vector3(1, 0, 0))
+	await frames(2)
+	inp(p, Vector2(1, 0), false, false, false, true)
+	await frames(30)
+	inp(p)
+	check(p.global_position.x < 15.9, "dashing at a closed door stops at the door (x %.2f)" % p.global_position.x)
+	w.grid.set_locked("f3_test_door", false)
+	await pframes(60)
+	stand(p, Vector3(15.3, 0, 4.5), Vector3(1, 0, 0))
+	await frames(2)
+	inp(p, Vector2(1, 0), false, false, false, true)
+	await frames(30)
+	inp(p)
+	check(p.global_position.x > 16.5, "  and through it once it's open")
+	door.queue_free()
 	# No dash while carrying furniture.
 	var f := spawn_fx(&"counter", Vector2i(18, 6), 0)
 	stand(p, Vector3(18.5, 0, 5.3), Vector3(0, 0, 1))
@@ -782,6 +808,8 @@ func t_rule6_bin() -> void:
 	Settings.set_value("input_toggle_hold", true)
 	var tom3 := give(p, &"tomato")
 	await frames(3)
+	var tp := PlayerChip.parts_for(w.interaction.hint_for(p), true)
+	check(not tp.is_empty() and "twice" in tp[0][2] and not ("hold" in tp[0][2]), "toggle mode: the bin's prompt says press twice (no hold)")
 	await press(p, "grab")
 	check(p.held() == tom3, "toggle mode: one press doesn't throw away")
 	await frames(20)
@@ -1204,6 +1232,14 @@ func t_hints() -> void:
 	for g in glyphs:
 		labels.push_back((g as InputGlyph).label_text())
 	check(chip != null and "Space" in labels and "E" in labels, "the chip draws the real keys for this player: %s" % str(labels))
+	var words := []
+	var visible_words := true
+	for l in (chip.find_children("*", "Label", true, false) if chip else []):
+		if (l as Label).text != "" and (l as Label).get_parent() is HBoxContainer and (l as Label).get_parent() != chip._hints:
+			words.push_back((l as Label).text)
+			if (l as Label).get_combined_minimum_size().x < 10.0:
+				visible_words = false
+	check(visible_words and "Chop" in words, "  next to readable words %s" % str(words))
 	var chip2: PlayerChip = w.hud._chip_rows.get(p2)
 	var g2 := chip2.find_children("*", "InputGlyph", true, false) if chip2 else []
 	var l2 := []
@@ -1211,4 +1247,55 @@ func t_hints() -> void:
 		l2.push_back((g as InputGlyph).label_text())
 	check(chip2 != null and not g2.is_empty() and not ("Space" in l2), "a controller player's chip shows pad buttons: %s" % str(l2))
 	check(not ("R:" in w.hud._join_hint.text) or Inputs.glyph(Inputs.KB_A, "recipe_book") == "R", "the HUD's hint line comes from the bindings: \"%s\"" % w.hud._join_hint.text)
+	await cleanup()
+
+
+# -----------------------------------------------------------------------------
+# Vibration
+# -----------------------------------------------------------------------------
+
+func t_rumble() -> void:
+	print("[vibration]")
+	var got := []
+	var rec := func(dev, _weak, _strong): got.push_back(dev)
+	Inputs.rumbled.connect(rec)
+	stand(p2, Vector3(17.0, 0, 3.0), Vector3(1, 0, 0))
+	await frames(2)
+	await press(p2, "dash", 1)
+	check(got.has(p2.device), "a controller player's dash gives a short buzz")
+	got.clear()
+	await press(p, "dash", 1)
+	check(got.is_empty(), "  a keyboard player's dash doesn't try to vibrate anything")
+	Events.customer_left.emit(false, Vector3.ZERO)
+	check(got.has(p2.device), "a walkout buzzes every controller")
+	got.clear()
+	Events.order_served.emit(&"burger", 1.0, p2.global_position)
+	check(got.has(p2.device), "serving a dish buzzes the server's controller")
+	got.clear()
+	var grill := w.grid.fixture_at(Vector2i(10, 0))
+	var patty: FoodItem = w.spawn_item(&"patty", {}, {"slot": [grill.net_id, 0]})
+	var prof: CookProfile = patty.def.cook_profile
+	var bad := -1
+	for i in range(prof.perfect_stage + 1, prof.stage_ends.size()):
+		if prof.stage_quality[i] < 0.5:
+			bad = i
+			break
+	patty.cook = prof.stage_ends[bad - 1] - prof.rate * Difficulty.factor("overcook") * 0.6
+	stand(p2, Vector3(10.5, 0, 1.7), Vector3(0, 0, -1))
+	var burned := false
+	for i in 240:
+		await frames(1)
+		if got.has(p2.device):
+			burned = true
+			break
+	w.despawn(patty)
+	check(bad > 0 and burned, "food starting to burn buzzes controllers nearby")
+	got.clear()
+	Settings.set_value("input_vibration", false)
+	Events.customer_left.emit(false, Vector3.ZERO)
+	await frames(40)
+	await press(p2, "dash", 1)
+	check(got.is_empty(), "with vibration off, nothing vibrates")
+	Settings.set_value("input_vibration", null)
+	Inputs.rumbled.disconnect(rec)
 	await cleanup()

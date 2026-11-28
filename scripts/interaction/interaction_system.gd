@@ -749,6 +749,7 @@ func _build_hint(p: Node, t: Node) -> Dictionary:
 			elif is_destructive(t, p):
 				h["grab"] = "%s %s" % [g.get("label", "Throw away"), held.display_name()] if held and not (held is DishItem) else g.get("label", "")
 				h["grab_hold"] = not Inputs.toggle_hold()
+				h["grab_twice"] = Inputs.toggle_hold()
 				h["grab_danger"] = true
 				var b: Dictionary = _bin.get(p, {})
 				if not b.is_empty() and b["target"] == t:

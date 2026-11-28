@@ -5,7 +5,7 @@ extends PanelContainer
 ## button for their device. Never an empty box: with nothing to do it shows
 ## the always-available moves (dash, ping).
 
-const GLYPH_H := 26.0
+const GLYPH_H := 22.0
 
 var player: PlayerCharacter
 var _name: Label
@@ -21,7 +21,7 @@ func _ready() -> void:
 	add_theme_stylebox_override("panel", sb)
 	custom_minimum_size = Vector2(270, 0)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 3)
+	v.add_theme_constant_override("separation", 1)
 	add_child(v)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -47,6 +47,8 @@ static func parts_for(h: Dictionary, toggle: bool) -> Array:
 		var flags := []
 		if h.get("grab_hold", false):
 			flags.push_back("hold")
+		if h.get("grab_twice", false):
+			flags.push_back("twice")
 		if h.get("grab_danger", false):
 			flags.push_back("danger")
 		if h.get("grab_blocked", false):
@@ -79,6 +81,8 @@ func update_hint(h: Dictionary) -> void:
 		held_text = held.display_name()
 	var leaving := Inputs.leave_progress(player.device)
 	var parts := parts_for(h, Inputs.toggle_hold())
+	if h.get("idle", false) and player.device != Inputs.p1_device:
+		parts.push_back(["back", "Leave", ["hold"]])
 	var extra := ""
 	if h.get("idle", false) and String(h.get("name", "")) != "":
 		extra = String(h["name"])
@@ -109,13 +113,19 @@ func _prompt(p: Array, reminder: bool) -> Control:
 		if reminder and danger:
 			hl.add_theme_font_size_override("font_size", 17)
 		box.add_child(hl)
+	elif "twice" in flags:
+		box.add_child(UITheme.label("Twice", 14, "bold", Pal.UI_BAD if danger else Pal.UI_INK_SOFT))
 	var g := Inputs.glyph_control(player.device, String(p[0]), GLYPH_H) as InputGlyph
 	g.dim = off
 	box.add_child(g)
 	var col := Pal.UI_BAD if danger else (Pal.UI_INK_SOFT if off else Pal.UI_INK)
-	var t := UITheme.label(String(p[1]), 15, "bold", col)
+	var text := String(p[1])
+	var t := UITheme.label(text, 15, "bold", col)
+	# Long labels ("Take clean dishes (10)") are cut with an ellipsis rather
+	# than stretching the card across the screen.
+	var wpx := UITheme.font("bold").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	t.custom_minimum_size = Vector2(minf(t.get_minimum_size().x, 210.0), 0)
 	t.clip_text = true
+	t.custom_minimum_size = Vector2(minf(ceilf(wpx) + 2.0, 210.0), 0)
 	box.add_child(t)
 	return box

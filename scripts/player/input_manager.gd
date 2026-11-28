@@ -20,6 +20,9 @@ signal device_join_requested(device: int)
 signal device_leave_requested(device: int)
 ## Bindings or input options changed (glyphs redraw on this).
 signal bindings_changed
+## A controller was told to vibrate (for tests and anything that wants to
+## echo it on screen).
+signal rumbled(device: int, weak: float, strong: float)
 
 const KB_A := 0
 const KB_B := 1
@@ -688,6 +691,7 @@ func rumble(device: int, weak: float, strong: float, duration: float) -> void:
 	if device < PAD_BASE or not vibration_on():
 		return
 	Input.start_joy_vibration(device - PAD_BASE, clampf(weak, 0, 1), clampf(strong, 0, 1), duration)
+	rumbled.emit(device, weak, strong)
 
 
 func _rumble_near(pos: Vector3, radius: float, weak: float, strong: float, duration: float) -> void:
@@ -819,7 +823,7 @@ func hud_hint_line(player_count: int, authority: bool) -> String:
 	var hints := ["%s: recipe book" % glyph(p1, "recipe_book")]
 	if player_count < GameConst.MAX_PLAYERS and (authority or Net.has_method("request_extra_player")):
 		if is_claimed(KB_A) and not is_claimed(KB_B):
-			hints.push_back("%s: second keyboard player" % glyph(KB_B, "grab"))
+			hints.push_back("%s: 2nd keyboard player" % glyph(KB_B, "grab"))
 		elif is_claimed(KB_B) and not is_claimed(KB_A):
 			hints.push_back("%s: keyboard player" % glyph(KB_A, "grab"))
 		var pad := PAD_BASE
@@ -828,8 +832,5 @@ func hud_hint_line(player_count: int, authority: bool) -> String:
 				pad = PAD_BASE + jp
 				break
 		hints.push_back("Controller %s: join" % glyph(pad, "grab"))
-	for d in _claimed:
-		if d != p1_device:
-			hints.push_back("Hold %s: leave" % glyph(d, "back"))
-			break
+	# (How to leave is on each joined player's own card.)
 	return "  ·  ".join(hints)
