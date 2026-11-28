@@ -67,6 +67,8 @@ var _clock := 0.0         ## game seconds (physics), so windows don't depend on 
 ## Chance per second of a tall dirty pile toppling while walking, times the
 ## square of how many dishes it holds over DishItem.SAFE_STACK.
 const TOPPLE_RATE := 0.006
+## Its own dice, so tests can seed them (`rng.seed = n`) and never flake.
+var rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
@@ -240,7 +242,7 @@ func _check_stack(p: PlayerCharacter, delta: float) -> void:
 		return
 	var over := pile.count() - DishItem.SAFE_STACK
 	var rate := TOPPLE_RATE * over * over * (2.0 if speed > PlayerCharacter.WALK_SPEED + 0.5 else 1.0)
-	if randf() < rate * delta:
+	if rng.randf() < rate * delta:
 		world.disasters.topple_dishes(p, pile)
 
 

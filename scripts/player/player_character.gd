@@ -315,11 +315,17 @@ func _speed_factor() -> float:
 	return 1.0
 
 
+## The player_speed stat (upgrades, today's story); 1.0 without a world.
+func _speed_stat() -> float:
+	return world.stats.mul(&"player_speed") if world != null and world.stats != null else 1.0
+
+
 func _move(delta: float) -> void:
 	var mv := input_move
 	var mag := mv.length()
 	_update_facing(mv, mag)
-	var speed := WALK_SPEED * _speed_factor()
+	var stat := _speed_stat()
+	var speed := WALK_SPEED * _speed_factor() * stat
 	var slippery := world != null and world.disasters != null and world.disasters.is_slippery(global_position)
 	var horiz := Vector3(velocity.x, 0, velocity.z)
 	_contact = Vector3.ZERO
@@ -334,7 +340,7 @@ func _move(delta: float) -> void:
 		_start_dash(mv, mag)
 	if _dash_t > 0.0:
 		_dash_t -= delta
-		horiz = _dash_dir * DASH_SPEED * (0.75 if _speed_factor() < 1.0 else 1.0)
+		horiz = _dash_dir * DASH_SPEED * stat * (0.75 if _speed_factor() < 1.0 else 1.0)
 		if _dash_t <= 0.0:
 			# Leave the dash at walking pace, so it never overshoots a counter.
 			horiz = _dash_dir * speed * (1.0 if mag > 0.3 else 0.35)

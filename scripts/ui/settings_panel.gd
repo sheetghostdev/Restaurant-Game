@@ -15,8 +15,9 @@ signal back_requested
 const BUILTIN_TABS := ["Display", "Graphics", "Sound", "Game", "Controls", "Comfort"]
 ## Which Settings section each built-in tab's reset button puts back.
 const RESET_SECTIONS := {"Display": "display", "Graphics": "graphics", "Sound": "sound", "Game": "game", "Comfort": "comfort"}
-const CONTROLS_PANEL := "res://scripts/ui/controls_panel.gd"
 const LABEL_WIDTH := 240.0
+## The tallest the scrolling tab body gets before it scrolls.
+const MAX_BODY_HEIGHT := 500.0
 
 var _titles: Array[String] = []
 var _builders: Array[Callable] = []
@@ -159,8 +160,17 @@ func _show_tab(i: int) -> void:
 		if _pages[j]:
 			_pages[j].visible = j == i
 	_reset_btn.visible = RESET_SECTIONS.has(_titles[i])
+	# Opening the real controls screen (not walking along the tab bar) puts
+	# focus on its first row.
+	if _titles[i] == "Controls" and _pages[i].has_method("focus_first") and not _tab_has_focus():
+		_pages[i].focus_first.call_deferred()
 	_fit.call_deferred()
 	_link_focus.call_deferred()
+
+
+func _tab_has_focus() -> bool:
+	var f := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	return f != null and f in _tab_buttons
 
 
 func _reset_current() -> void:
@@ -176,7 +186,9 @@ func _fit() -> void:
 		return
 	var page := _pages[_current]
 	var natural := page.get_combined_minimum_size().y if page else 200.0
-	var room := get_viewport_rect().size.y - 300.0
+	# Never taller than ~500: with the tab bar and footer the card then fits a
+	# 1280x800 screen at 120% scale, and longer tabs scroll (focus follows).
+	var room := minf(get_viewport_rect().size.y - 300.0, MAX_BODY_HEIGHT)
 	_scroll.custom_minimum_size.y = clampf(natural + 6.0, 150.0, maxf(150.0, room))
 
 
@@ -382,23 +394,7 @@ func _page_game() -> Control:
 
 
 func _page_controls() -> Control:
-	# Another package supplies the real key and button settings; this screen
-	# works without it.
-	if ResourceLoader.exists(CONTROLS_PANEL):
-		var scr = load(CONTROLS_PANEL)
-		if scr != null and scr.has_method("make"):
-			var c = scr.make()
-			if c is Control:
-				return c
-	var help := UITheme.label(
-		"Keyboard A: WASD move · Space grab/drop · E use/chop/wash · Q rotate/ping · Shift sprint\n" +
-		"Keyboard B: Arrows · Enter grab · R-Shift use · / rotate · R-Ctrl sprint\n" +
-		"Gamepad: Stick · A grab · X use · Y rotate/ping · B/LT sprint · Start pause\n" +
-		"Before opening and in the evening: GRAB empty furniture to pick it up (hold GRAB to move it with things on it).\n" +
-		"R / right stick: recipe book. Tab: overview. +/-: zoom. F1: debug.", 15, "regular", Pal.UI_INK_SOFT)
-	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	help.custom_minimum_size = Vector2(460, 0)
-	return help
+	return ControlsPanel.make()
 
 
 func _page_comfort() -> Control:

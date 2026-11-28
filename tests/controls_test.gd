@@ -48,6 +48,7 @@ func _ready() -> void:
 	await frames(4)
 	check(absf(get_physics_process_delta_time() - DT) < 0.0001, "each physics step is 1/60 s of game time (%.4f)" % get_physics_process_delta_time())
 	await t_movement()
+	await t_speed_stat()
 	await t_dash()
 	await t_sliding()
 	await t_doorways()
@@ -325,6 +326,22 @@ func t_movement() -> void:
 	var tap_from := p.global_position
 	await frames(8)
 	check(p.facing.z > 0.99 and flat(p.global_position - tap_from).length() < 0.15, "a quick tap turns you on the spot")
+
+
+func t_speed_stat() -> void:
+	print("[player_speed stat]")
+	var dist := []
+	for mul in [1.0, 1.2]:
+		w.stats.set_source(&"controls_test", {&"player_speed": {"mul": mul}})
+		stand(p, Vector3(16.0, 0, 4.5), Vector3(1, 0, 0))
+		await frames(2)
+		inp(p, Vector2(1, 0))
+		await frames(24)
+		dist.push_back(p.global_position.x - 16.0)
+		inp(p)
+		await frames(10)
+	w.stats.clear_source(&"controls_test")
+	check(dist[0] > 1.0 and absf(dist[1] / dist[0] - 1.2) < 0.05, "a x1.2 player_speed source makes a walk cover about 20%% more ground (%.2f m -> %.2f m)" % [dist[0], dist[1]])
 
 
 func _pad_axes(pad: int, x: float, y: float) -> void:
