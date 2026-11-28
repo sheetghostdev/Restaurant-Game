@@ -73,11 +73,11 @@ static func hand_step(f: Fixture, it: Item) -> String:
 		return ""
 	if it is DishItem:
 		if f.get_component("Shaker"):
-			return "is strained into a glass by hand"
+			return "strains into a glass only for a person"
 		if f.get_component("Blender"):
-			return "is poured into a glass by hand"
+			return "pours into a glass only for a person"
 	elif it is FoodItem and (it as FoodItem).def.cut_work > 0.0 and f.get_component("DessertStand"):
-		return "is for cutting by hand: put the whole one on yourself"
+		return "cuts a whole one only for a person: put it on yourself"
 	return ""
 
 

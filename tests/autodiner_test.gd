@@ -1033,7 +1033,7 @@ func t_shapes() -> void:
 		var shf: Fixture = r["parts"]["shaker"]
 		var sk := shf.get_component("Shaker") as Shaker
 		var cups := mach(r["parts"]["cups"]) as DishDispenser
-		check(sk.batch() != null and r["codes"].is_empty() and cups.count == 12 and cups.why.contains("by hand"), "lemonade: fed by hoppers the shaker shakes by itself; the cup dispenser waits (\"%s\")" % cups.why)
+		check(sk.batch() != null and r["codes"].is_empty() and cups.count == 12 and cups.why.contains("only for a person"), "lemonade: fed by hoppers the shaker shakes by itself; the cup dispenser waits (\"%s\")" % cups.why)
 		_stand_by(shf)
 		p.hold(w.spawn_item(&"dishware", {"p": 0, "m": 1}))
 		w.interaction._perform(shf, p, GameConst.Verb.GRAB, 0.0)
