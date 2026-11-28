@@ -253,6 +253,7 @@ func _after_start() -> void:
 ## Locations with their own rules get a theme node: the train's timetable
 ## and platform, the space station's starfield.
 func _start_theme() -> void:
+	Audio.set_music_place(location.theme)  # hook: S1
 	match location.theme:
 		"train":
 			var tl := TrainLine.new()
