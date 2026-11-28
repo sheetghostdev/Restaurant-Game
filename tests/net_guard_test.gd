@@ -70,8 +70,10 @@ func _host() -> void:
 func _upgrade_id() -> StringName:
 	var ids := Content.upgrades.keys().map(func(k): return String(k))
 	ids.sort()
+	# One that needs nothing first (no plans, stars, days or other upgrade).
 	for id in ids:
-		if not Content.upgrades[StringName(id)].repeatable:
+		var u: UpgradeDef = Content.upgrades[StringName(id)]
+		if u.requires == &"" and u.requires_blueprint == &"" and u.unlock_stars <= 1.0 and u.unlock_day <= 1 and u.price_for(0) <= 500.0:
 			return StringName(id)
 	return StringName(ids[0])
 

@@ -529,8 +529,12 @@ func t_save_load() -> void:
 	var plans := w.build.blueprints.duplicate()
 	var cook := w.stats.mul(&"cook_speed")
 	var bins := w.stats.add(&"bin_capacity")
-	w.debug_command("end_service", [])
-	await wait(0.3)
+	# Saves only happen at safe points: step the day on to one.
+	for i in 4:
+		if Saves.can_save_now(w):
+			break
+		w.debug_command("end_service", [])
+		await wait(0.3)
 	check(Saves.save_game(w), "saved")
 	main.start_offline(true)
 	await wait(0.8)
