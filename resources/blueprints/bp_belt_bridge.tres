@@ -6,9 +6,9 @@
 script = ExtResource("1_yuu2k")
 id = &"bp_belt_bridge"
 display_name = "Belt Bridge"
-price = 220.0
+price = 260.0
 requires = Array[StringName]([&"bp_splitter"])
 unlock_stars = 3.0
-unlock_day = 5
+unlock_day = 7
 unlocks = Array[StringName]([&"belt_bridge"])
 description = "Lets two lines cross without mixing, so a bigger kitchen doesn't tie itself in knots."

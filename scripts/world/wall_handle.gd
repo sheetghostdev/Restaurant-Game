@@ -43,13 +43,13 @@ func interact_query(actor: Node, verb: int) -> Dictionary:
 		if manager.world.grid.has_hatch(a, b):
 			return {"label": "Take out the item hatch"}
 		if manager.can_fit_hatch(a, b):
-			return {"label": "Fit an item hatch (%s)" % GameConst.money(BuildManager.HATCH_COST)}
+			return {"label": "Fit an item hatch (%s)" % GameConst.money(manager.hatch_cost())}   # hook: U1
 		return {}
 	if verb != GameConst.Verb.USE or actor.held() != null:
 		return {}
 	if manager.world.grid.opening_type(a, b) == "":
-		return {"label": "Knock through (%s)" % GameConst.money(BuildManager.KNOCK_COST), "hold": true, "progress": _hold / HOLD, "anim": CharacterRig.Anim.REPAIR}
-	return {"label": "Wall it up (%s)" % GameConst.money(BuildManager.BRICK_COST), "hold": true, "progress": _hold / HOLD, "anim": CharacterRig.Anim.REPAIR}
+		return {"label": "Knock through (%s)" % GameConst.money(manager.knock_cost()), "hold": true, "progress": _hold / HOLD, "anim": CharacterRig.Anim.REPAIR}   # hook: U1
+	return {"label": "Wall it up (%s)" % GameConst.money(manager.brick_cost()), "hold": true, "progress": _hold / HOLD, "anim": CharacterRig.Anim.REPAIR}   # hook: U1
 
 
 func interact_perform(actor: Node, verb: int, delta: float) -> bool:

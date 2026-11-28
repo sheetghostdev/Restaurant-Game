@@ -91,7 +91,7 @@ func _set_wait(seconds: float) -> void:
 
 func start(spawn: Vector3) -> void:
 	state = State.ARRIVING
-	_set_wait(manager.QUEUE_PATIENCE)
+	_set_wait(manager.queue_patience())   # hook: U1
 	_arrived = 0
 	for m in members:
 		m.bubble = ""
@@ -217,7 +217,7 @@ func _tick_pad(delta: float) -> void:
 		_pad_t = 0.0
 		return
 	_pad_t += delta
-	if _pad_t >= PAD_DELAY:
+	if _pad_t >= manager.pad_delay():   # hook: U1
 		_pad_t = 0.0
 		take_order(null)
 
@@ -498,7 +498,7 @@ func _deliver(m: Customer, dish: DishItem, order: Dictionary, slot: ItemSlot) ->
 	var price := RecipeManager.order_price(order) * archetype.spend * world().day.price_mult(r) * Stats.mul_of(world(), &"menu_spend")
 	var tip := price * 0.25 * archetype.tip * sat * sat * (1.0 + world().day.tip_bonus() + manager.decor_bonus("tips")) * world().day.tips_mult() * Stats.mul_of(world(), &"tips")   # hook: F4
 	if order.get("pad", false):
-		tip *= PAD_TIP   # ordered on a pad: no personal touch
+		tip *= manager.pad_tip()   # ordered on a pad: no personal touch   # hook: U1
 	revenue += price + tip
 	order["price"] = price
 	order["tip"] = tip

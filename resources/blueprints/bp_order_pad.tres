@@ -6,9 +6,10 @@
 script = ExtResource("1_2hcsd")
 id = &"bp_order_pad"
 display_name = "Order Pads"
-price = 180.0
+price = 220.0
 requires = Array[StringName]([&"bp_status_board"])
-unlock_stars = 3.0
-unlock_day = 4
+unlock_stars = 2.5
+unlock_day = 5
 unlocks = Array[StringName]([&"order_pad"])
+branch = "serving"
 description = "Fit a pad to a table ($40 each, before opening) and its guests order by themselves. Slower, and tips are a little smaller."

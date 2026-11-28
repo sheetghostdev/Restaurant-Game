@@ -6,9 +6,10 @@
 script = ExtResource("1_gjcmn")
 id = &"bp_assembler"
 display_name = "Assembler"
-price = 300.0
+price = 420.0
 requires = Array[StringName]([&"bp_grabber", &"bp_dish_dispenser"])
-unlock_stars = 3.0
-unlock_day = 5
+unlock_stars = 2.5
+unlock_day = 8
 unlocks = Array[StringName]([&"assembler"])
+branch = "making"
 description = "The machine that puts a dish together. Show it a finished dish and it builds that dish from what your belts and arms bring."

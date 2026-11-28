@@ -297,10 +297,15 @@ func _snap_dir(v: Vector3) -> Vector2i:
 ## What a piece of equipment costs today (supplier deals, and sales from
 ## the Morning Paper).
 func price_of(fd: FixtureDef) -> float:
-	var m := world.day.equip_mult()
+	var m := world.day.equip_mult() * Stats.mul_of(world, &"equip_price")   # hook: U1 (Trade Account)
 	if fd.id in deals:
 		m *= DEAL_MULT
 	return roundf(fd.price * m)
+
+
+## How many pieces of equipment are on special (Supplier Hotline adds more).
+func deal_count() -> int:
+	return DEAL_COUNT + int(Stats.add_of(world, &"deal_slots"))
 
 
 func is_deal(id: StringName) -> bool:
@@ -332,7 +337,7 @@ func roll_deals(new_day := true) -> void:
 	var pool := []
 	for fd in Content.sorted_values(Content.fixtures):
 		if fd.purchasable and fd.price > 0.0 and (fd.only_theme == "" or fd.only_theme == theme) \
-				and fd.unlock_day <= world.day.day and fd.unlock_reputation <= world.economy.reputation \
+				and fd.unlock_day <= world.day.day and fd.unlock_reputation <= stars_best() \
 				and fixture_unlocked(fd) and _useful_here(fd):
 			pool.push_back(fd)
 	for i in range(pool.size() - 1, 0, -1):
@@ -346,7 +351,7 @@ func roll_deals(new_day := true) -> void:
 	# Different kinds of equipment where possible, and fresh ones after a call.
 	for pass_i in 3:
 		for fd in pool:
-			if picked.size() >= DEAL_COUNT or fd.id in picked:
+			if picked.size() >= deal_count() or fd.id in picked:
 				continue
 			if pass_i < 2 and fd.id in old:
 				continue
@@ -432,6 +437,15 @@ func _theme() -> String:
 	return world.location.theme if world and world.location else "street"
 
 
+## The best rating this restaurant has ever reached: what every star gate
+## (upgrades, plans, expansions) compares with, so one bad day never
+## re-locks anything you could already buy.
+func stars_best() -> float:
+	if world.career:
+		return world.career.stars_reached()
+	return world.economy.reputation
+
+
 ## Whether this place sells it at all (some are for one place only).
 func upgrade_offered(u: UpgradeDef) -> bool:
 	return u.only_theme == "" or u.only_theme == _theme()
@@ -449,7 +463,7 @@ func upgrade_lock_reason(u: UpgradeDef) -> String:
 		return "Fully upgraded"
 	if u.unlock_day > world.day.day:
 		return "From day %d" % u.unlock_day
-	if u.unlock_stars > world.economy.reputation + 0.001:
+	if u.unlock_stars > stars_best() + 0.001:
 		return "Needs %s" % stars_text(u.unlock_stars)
 	if u.requires != &"" and upgrade_level(u.requires) < u.requires_level:
 		var r := Content.upgrade(u.requires)
@@ -538,7 +552,7 @@ func blueprint_lock_reason(b: BlueprintDef) -> String:
 		return "Owned"
 	if b.unlock_day > world.day.day:
 		return "From day %d" % b.unlock_day
-	if b.unlock_stars > (world.career.stars_reached() if world.career else world.economy.reputation) + 0.001:   # hook: A2 (best rating reached)
+	if b.unlock_stars > stars_best() + 0.001:
 		return "Needs %s" % stars_text(b.unlock_stars)
 	for r in b.requires:
 		if not has_blueprint(r):
@@ -588,6 +602,24 @@ func apply_shared_upgrades(d: Dictionary) -> void:
 	purchases_changed.emit()
 
 
+## What an expansion costs after Builder's Discount.
+func expansion_price(e: ExpansionDef) -> float:
+	return roundf(e.price * Stats.mul_of(world, &"build_cost"))
+
+
+## Doorways and hatches (Builder's Discount too).
+func knock_cost() -> float:
+	return roundf(KNOCK_COST * Stats.mul_of(world, &"build_cost"))
+
+
+func brick_cost() -> float:
+	return roundf(BRICK_COST * Stats.mul_of(world, &"build_cost"))
+
+
+func hatch_cost() -> float:
+	return roundf(HATCH_COST * Stats.mul_of(world, &"build_cost"))
+
+
 func buy_expansion(exp_id: StringName) -> bool:
 	var e: ExpansionDef = Content.expansions.get(exp_id)
 	if e == null or exp_id in world.grid.built_expansions:
@@ -598,12 +630,12 @@ func buy_expansion(exp_id: StringName) -> bool:
 	if e.unlock_day > world.day.day:
 		Events.notify("%s can be built from day %d" % [e.display_name, e.unlock_day], &"error")
 		return false
-	if e.unlock_stars > world.economy.reputation + 0.001:  # hook: L1
+	if e.unlock_stars > stars_best() + 0.001:  # hook: L1
 		Events.notify("%s needs %s" % [e.display_name, stars_text(e.unlock_stars)], &"error")  # hook: L1
 		return false  # hook: L1
 	if not fits(e) or (e.requires != &"" and not (e.requires in world.grid.built_expansions)):
 		return false
-	if not world.economy.spend(e.price, e.display_name):
+	if not world.economy.spend(expansion_price(e), e.display_name):
 		return false
 	world.grid.built_expansions.push_back(exp_id)
 	if e.grows_room != &"":
@@ -812,11 +844,11 @@ func toggle_opening(a: Vector2i, b: Vector2i) -> bool:
 			if f and f.def.blocks_movement:
 				Events.notify("Move the %s out of the way first" % f.display_name(), &"error")
 				return false
-		if not world.economy.spend(KNOCK_COST, "Knock through wall"):
+		if not world.economy.spend(knock_cost(), "Knock through wall"):
 			return false
 		g.set_opening(a, b, "door")
 	else:
-		if not world.economy.spend(BRICK_COST, "Wall up doorway"):
+		if not world.economy.spend(brick_cost(), "Wall up doorway"):
 			return false
 		g.set_opening(a, b, "")
 	world.customers.mark_tables_dirty()
@@ -842,7 +874,7 @@ func toggle_hatch(a: Vector2i, b: Vector2i) -> bool:
 	if g.has_hatch(a, b):
 		g.set_hatch(a, b, false)
 	else:
-		if not can_fit_hatch(a, b) or not world.economy.spend(HATCH_COST, "Item hatch"):
+		if not can_fit_hatch(a, b) or not world.economy.spend(hatch_cost(), "Item hatch"):
 			return false
 		g.set_hatch(a, b, true)
 	world.replicator.publish(&"layout", g.save_layout())

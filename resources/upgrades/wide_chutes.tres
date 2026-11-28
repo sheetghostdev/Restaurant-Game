@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_48jhh"]
+
+[resource]
+script = ExtResource("1_48jhh")
+id = &"wide_chutes"
+display_name = "Wide Chutes"
+category = "machines"
+icon = "fixture:hopper"
+max_level = 2
+prices = PackedFloat32Array(70, 160)
+price = 70.0
+effects = {
+&"hopper_empties": {
+"add": 2
+}
+}
+requires_blueprint = &"bp_hopper"
+description = "Hoppers stack two more empty crates on the side before anyone has to clear them."

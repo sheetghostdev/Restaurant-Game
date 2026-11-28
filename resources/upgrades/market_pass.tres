@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_12ssl"]
+
+[resource]
+script = ExtResource("1_12ssl")
+id = &"market_pass"
+display_name = "Market Pass"
+category = "supply"
+icon = "fixture:market_stall"
+max_level = 3
+prices = PackedFloat32Array(120, 280, 560)
+price = 120.0
+effects = {
+&"market_price": {
+"mul": -0.08
+}
+}
+unlock_day = 2
+only_theme = "train"
+description = "A stamp card from every stall on the line. Everything you buy on the platform costs a little less."

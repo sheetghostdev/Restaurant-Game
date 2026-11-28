@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_cplri"]
+
+[resource]
+script = ExtResource("1_cplri")
+id = &"interior_designer"
+display_name = "Interior Designer"
+category = "building"
+icon = "fixture:plant_pot"
+max_level = 3
+prices = PackedFloat32Array(220, 520, 1100)
+price = 220.0
+effects = {
+&"decor": {
+"mul": 0.2
+}
+}
+unlock_stars = 2.5
+unlock_day = 5
+description = "Someone with an eye for it moves the plants and pictures around. Everything in the dining room helps more."

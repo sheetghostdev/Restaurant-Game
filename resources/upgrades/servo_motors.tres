@@ -9,11 +9,12 @@ display_name = "Servo Motors"
 category = "machines"
 icon = "fixture:grabber"
 max_level = 3
-prices = PackedFloat32Array(100, 220, 440)
+prices = PackedFloat32Array(110, 260, 560)
+price = 110.0
 effects = {
 &"arm_speed": {
 "mul": 0.2
 }
 }
 requires_blueprint = &"bp_grabber"
-description = "Quicker motors for the grabber arms."
+description = "Quicker motors for arms, hoppers and dispensers."

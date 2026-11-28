@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_wsl81"]
+
+[resource]
+script = ExtResource("1_wsl81")
+id = &"comfy_shoes"
+display_name = "Comfy Shoes"
+icon = "staff:waiter"
+max_level = 3
+prices = PackedFloat32Array(80, 200, 450)
+price = 80.0
+effects = {
+&"player_speed": {
+"mul": 0.06
+}
+}
+unlock_day = 2
+description = "Proper kitchen shoes for you and your crew. You walk and dash a little quicker."

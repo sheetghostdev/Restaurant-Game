@@ -65,6 +65,16 @@ func rush_price(s: SupplyDef) -> float:
 	return supply_price(s) * (1.0 + (RUSH_MARKUP - 1.0) * Stats.mul_of(world, &"rush_markup"))
 
 
+## Seconds a rush order's van takes (Express Vans). # hook: U1
+func rush_delay() -> float:
+	return RUSH_DELAY * Stats.mul_of(world, &"rush_delay")
+
+
+## Most crates of one food that can be ordered for a day (Bigger Orders). # hook: U1
+func order_limit() -> int:
+	return 9 + int(Stats.add_of(world, &"order_limit"))
+
+
 func order_cost() -> float:
 	var total := 0.0
 	for k in order:
@@ -82,7 +92,7 @@ func ordered_crates() -> int:
 
 
 func set_order(supply_id: StringName, crates: int) -> void:
-	order[supply_id] = clampi(crates, 0, 9)
+	order[supply_id] = clampi(crates, 0, order_limit())   # hook: U1
 	if order[supply_id] == 0:
 		order.erase(supply_id)
 	_publish_order()
@@ -190,7 +200,7 @@ func rush_order(supply_id: StringName, crates := 1) -> bool:
 	var items := []
 	for i in crates:
 		items.push_back({"supply": String(supply_id)})
-	pending.push_back({"at": _clock + RUSH_DELAY, "vehicle": "van", "items": items, "label": "Rush order"})
+	pending.push_back({"at": _clock + rush_delay(), "vehicle": "van", "items": items, "label": "Rush order"})
 	Events.notify("Rush order placed — arriving soon", &"info")
 	return true
 

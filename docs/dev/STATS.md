@@ -41,9 +41,9 @@ the same numbers. Stats are never saved.
 | `staff_wage` | mul | `StaffDef.daily_wage` | `StaffManager.pay_wages`, catalog | Staff Canteen (−10%/level) |
 | `belt_speed` | mul | `Conveyor.travel_time` 1.1 s; bridge 1.1 s; splitter, sorter and buffer shelf 0.8 s; order valve 0.8 s, overhead rail 1.1 s (A2) | their `travel_time` getters (see `docs/dev/MACHINES.md`) | Belt Gearbox (+25%/level) |
 | `arm_speed` | mul | `Grabber.interval` 1.4 s (grabber, long and smart arms; clockwork arm 2.1 s); `Hopper.interval` 1.4 s (and the ice-box larder); A2: `DishDispenser.interval` 1.2 s, `ScoopArm.interval` 2.6 s, `Assembler.place_time` 0.6 s a layer | their `interval` / `place_time` getters | Servo Motors (+20%/level) |
-| `guests` | mul | groups from `CustomerManager.expected_groups` (see PROGRESSION.md) | `CustomerManager.expected_groups` | crew size (source `crew`, ×0.70 solo … ×1.85 for six), easing (source `comeback`, ×0.8 / ×0.65) |
+| `guests` | mul | groups from `CustomerManager.expected_groups` (see PROGRESSION.md) | `CustomerManager.expected_groups` | crew size (source `crew`, ×0.70 solo … ×1.85 for six), easing (source `comeback`, ×0.8 / ×0.65); Neighbourhood Ads (+6%/level) |
 | `rep_loss` | mul | stars lost per walkout (0.12 × weight) and for unhappy guests | `DayManager.record_group` | easing (source `comeback`, ×0.8 / ×0.65) |
-| `player_speed` | mul | player move speed | `player_character.gd`: walk speed and dash speed (so dash distance); the network movement limits scale with it | nothing yet |
+| `player_speed` | mul | player move speed | `player_character.gd`: walk speed and dash speed (so dash distance); the network movement limits scale with it | Comfy Shoes (+6%/level) |
 | `truck_delay` | mul | a traffic jam holds deliveries up 40 s (Main Street) | `PlaceHazards` | Back-alley Route (×0.25) |
 | `power_dip` | mul | a power dip stops powered machines for 12 s (Main Street) | `PlaceHazards.halts` | Backup Generator (×0.4, then none) |
 | `tunnel_dark` | mul | a tunnel darkens the train and slows chopping and washing by 45% | `PlaceHazards` | Battery Lamps (×0.3) |
@@ -51,12 +51,36 @@ the same numbers. Stats are never saved.
 | `gravity_drift` | mul | a gravity hiccup drifts loose floor items up to 2.2 m | `PlaceHazards._start_drift` | Magnetic Floor Plates (×0.35, then none) |
 | `flare_pause` | mul | a solar flare stops planters and the printer for 16 s | `PlaceHazards.halts` | Flare Shielding (×0.4, then none) |
 | `menu_appeal` | mul | `CustomerManager.expected_groups` (the day's guests) | `expected_groups` (`# hook: C1`) | the menu: +6% per dish on it beyond the starters (`OrderManager`, source `menu:cookbook`; see `docs/dev/MENUS.md`) |
-| `menu_spend` | mul | every dish's price × archetype spend | `CustomerGroup.serve` | the menu: +3% per dish beyond the starters (same source) |
+| `menu_spend` | mul | every dish's price × archetype spend | `CustomerGroup.serve` | the menu: +3% per dish beyond the starters (same source); Fine China (+5%/level) |
+| `mix_speed` | mul | 1 s of whisking or blending per second held (auto: ×0.4 / `auto_speed`) | `Mixer._whisk`, `Blender._blend` (`# hook: U1`) | Stand Mixer (+25%/level) |
+| `rack_capacity` | add | `DishRack.capacity` 14 | `DishRack.capacity` getter | Deeper Racks (+4/level) |
+| `staff_walk` | mul | `Worker.speed` (on top of `staff_speed`) | `Worker.speed` getter | Comfy Clogs (+10%/level) |
+| `skill_server`, `skill_busser`, `skill_stocker`, `skill_dishwasher` | mul | `Worker.work_speed` of that job (on top of `staff_speed`) | `Worker.work_speed` getter, by `role` (`Worker.SKILL_STATS`) | Waiter's Notebook, Busser's Cart, Stocker's Trolley, Rubber Gloves (+15%/level) |
+| `queue_patience` | mul | `CustomerManager.QUEUE_PATIENCE` 70 s at the door | `CustomerManager.queue_patience()` | Door Snacks (+20%/level) |
+| `pad_penalty` | mul | the order-pad tip penalty, 30% (`1 − CustomerGroup.PAD_TIP`) | `CustomerManager.pad_tip()` | Pad Software (×0.67, ×0.34, none) |
+| `pad_delay` | mul | `CustomerGroup.PAD_DELAY` 8 s | `CustomerManager.pad_delay()` | Pad Software (−15%/level) |
+| `dessert_chance` | mul | the format's dessert chance (0.3) | `CustomerManager.dessert_chance` | Dessert Trolley (+25%/level) |
+| `rush_delay` | mul | `DeliveryManager.RUSH_DELAY` 22 s | `DeliveryManager.rush_delay()` | Express Vans (−20%/level) |
+| `order_limit` | add | 9 crates of one food a day | `DeliveryManager.order_limit()` (`set_order`) | Bigger Orders (+3/level) |
+| `deal_slots` | add | `BuildManager.DEAL_COUNT` 3 specials a day | `BuildManager.deal_count()` | Supplier Hotline (+1/level) |
+| `market_price` | mul | the stall's own price | `MarketStall.cost()` (train) | Market Pass (−8%/level) |
+| `printer_price` | mul | `FoodPrinter.unit_price` (on top of `supply_price`) | `FoodPrinter.unit_price` (station) | Bulk Ink Cartridges (−10%/level) |
+| `grow_speed` | mul | a planter's `grow_seconds` | `Grower.server_tick` (station) | Grow Lights (+25%/level) |
+| `rent` | mul | `Career.rent_amount()` $80 + $50 a room | `Career.rent_amount` | Friendly Landlord (−15%/level) |
+| `build_cost` | mul | an expansion's price; knocking through $60, walling up $30, an item hatch $25 | `BuildManager.expansion_price/knock_cost/brick_cost/hatch_cost` | Builder's Discount (−8%/level) |
+| `equip_price` | mul | `FixtureDef.price` (on top of the Morning Paper's sales) | `BuildManager.price_of` | Trade Account (−5%/level) |
+| `decor` | mul | the dining room's decor bonus (patience, eating, tips, mess) | `CustomerManager.decor_bonus` | Interior Designer (+20%/level) |
+| `hopper_empties` | add | `Hopper.max_empties` 4 | `Hopper.max_empties` getter | Wide Chutes (+2/level) |
+| `dispenser_capacity` | add | `DishDispenser.capacity` 12 | `DishDispenser.capacity` getter | Deep Dispenser Wells (+6/level) |
+| `pass_hold` | mul | `HeatedPass.HOLD` 45 s | `HeatedPass.hold_time()` | Brighter Heat Lamps (+30%/level) |
+| `assembler_speed` | mul | `Assembler.place_time` 0.6 s a layer (on top of `arm_speed`) | `Assembler.place_time` getter | Assembler Gears (+25%/level) |
+| `valve_slack` | add | 0: a valve lets through only what the tickets want | `OrderValve.slack()` | Valve Look-ahead (+1/level) |
+| `ticket_lookahead` | add | `TicketAssembler.LOOK_AHEAD` 3 tickets gathered for | `TicketAssembler.look_ahead()` | Wider Ticket Board (+1/level) |
+| `dining_belt_speed` | mul | the dining belt's 1.1 s a cell (on top of `belt_speed`) | `DiningBelt._extra_speed()` via `Conveyor.travel_time` | Dining Belt Gearbox (+20%/level) |
 
-Not routed through stats yet: the Morning Paper's day effects
+Not routed through stats: the Morning Paper's day effects
 (`DayManager.rep_mult()`, `tips_mult()`, `equip_mult()`) stay in `DayManager`
 and are applied next to the stats (tips are `… × tips_mult() × mul(&"tips")`).
-Train market stalls (`TrainLine`) still charge the plain supply price.
 
 ## Adding a stat
 

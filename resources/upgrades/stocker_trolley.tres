@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_lnhaj"]
+
+[resource]
+script = ExtResource("1_lnhaj")
+id = &"stocker_trolley"
+display_name = "Stocker's Trolley"
+category = "staff"
+icon = "staff:stocker"
+max_level = 2
+prices = PackedFloat32Array(80, 200)
+price = 80.0
+effects = {
+&"skill_stocker": {
+"mul": 0.15
+}
+}
+unlock_day = 2
+description = "A proper trolley for the crates. Your stockers shelve deliveries faster."

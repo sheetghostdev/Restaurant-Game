@@ -6,10 +6,11 @@
 script = ExtResource("1_h33qe")
 id = &"bp_tractor_pad"
 display_name = "Tractor Pad"
-price = 160.0
+price = 280.0
 requires = Array[StringName]([&"bp_grabber"])
-unlock_stars = 2.5
-unlock_day = 4
+unlock_stars = 3.0
+unlock_day = 9
 only_theme = "space"
 unlocks = Array[StringName]([&"tractor_pad"])
+branch = "place"
 description = "A magnetic plate that gathers up loose things nearby and puts them back on the line: made for gravity hiccups."

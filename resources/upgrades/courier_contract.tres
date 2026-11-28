@@ -16,4 +16,5 @@ effects = {
 "mul": [0.7, 0.4]
 }
 }
+unlock_day = 2
 description = "A deal with a local courier: rush orders cost less on top of the usual price."

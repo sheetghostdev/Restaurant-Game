@@ -9,6 +9,6 @@ display_name = "Long Arm"
 price = 180.0
 requires = Array[StringName]([&"bp_grabber"])
 unlock_stars = 2.5
-unlock_day = 4
+unlock_day = 5
 unlocks = Array[StringName]([&"long_arm"])
 description = "An arm that reaches two cells each way, over a counter or a belt."

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_1xqdx"]
+
+[resource]
+script = ExtResource("1_1xqdx")
+id = &"bigger_orders"
+display_name = "Bigger Orders"
+category = "supply"
+icon = "model:crate"
+max_level = 2
+prices = PackedFloat32Array(100, 260)
+effects = {
+&"order_limit": {
+"add": 3
+}
+}
+unlock_day = 4
+description = "A bigger truck on a standing contract. You can order three more crates of each food every day."

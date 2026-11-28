@@ -6,10 +6,12 @@ extends Entity
 
 var staff_def: StaffDef
 var role: StringName = &"dishwasher"
+## Each job's own skill stat (upgrades like Waiter's Notebook). # hook: U1
+const SKILL_STATS := {&"server": &"skill_server", &"busser": &"skill_busser", &"stocker": &"skill_stocker", &"dishwasher": &"skill_dishwasher"}
 var work_speed := 0.6:
-	get: return work_speed * Stats.mul_of(world, &"staff_speed")   # hook: F4
+	get: return work_speed * Stats.mul_of(world, &"staff_speed") * Stats.mul_of(world, SKILL_STATS.get(role, &"skill_none"))   # hook: F4, U1
 var speed := 2.2:
-	get: return speed * Stats.mul_of(world, &"staff_speed")   # hook: F4
+	get: return speed * Stats.mul_of(world, &"staff_speed") * Stats.mul_of(world, &"staff_walk")   # hook: F4, U1
 var hand: ItemSlot
 var rig: CharacterRig
 var facing := Vector3(0, 0, 1)

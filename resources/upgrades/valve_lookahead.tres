@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_lritk"]
+
+[resource]
+script = ExtResource("1_lritk")
+id = &"valve_lookahead"
+display_name = "Valve Look-ahead"
+category = "machines"
+icon = "fixture:order_valve"
+max_level = 3
+prices = PackedFloat32Array(260, 600, 1200)
+price = 260.0
+effects = {
+&"valve_slack": {
+"add": 1
+}
+}
+requires_blueprint = &"bp_order_valve"
+description = "Order valves send one more portion down the line ahead of the tickets, so the next order never waits for the food."

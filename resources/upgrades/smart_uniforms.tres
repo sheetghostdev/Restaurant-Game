@@ -9,7 +9,7 @@ display_name = "Smart Uniforms"
 category = "service"
 icon = "fixture:register"
 max_level = 3
-prices = PackedFloat32Array(100, 240, 500)
+prices = PackedFloat32Array(100, 260, 560)
 effects = {
 &"tips": {
 "mul": 0.1

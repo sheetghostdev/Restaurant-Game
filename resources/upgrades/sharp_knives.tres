@@ -8,7 +8,7 @@ id = &"sharp_knives"
 display_name = "Sharp Knives"
 icon = "fixture:cutting_board"
 max_level = 3
-prices = PackedFloat32Array(60, 140, 280)
+prices = PackedFloat32Array(60, 150, 330)
 price = 60.0
 effects = {
 &"chop_speed": {

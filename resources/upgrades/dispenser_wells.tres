@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_pppp2"]
+
+[resource]
+script = ExtResource("1_pppp2")
+id = &"dispenser_wells"
+display_name = "Deep Dispenser Wells"
+category = "machines"
+icon = "fixture:plate_dispenser"
+max_level = 3
+prices = PackedFloat32Array(120, 260, 520)
+price = 120.0
+effects = {
+&"dispenser_capacity": {
+"add": 6
+}
+}
+requires_blueprint = &"bp_dish_dispenser"
+description = "Plate and cup dispensers hold six more dishes, so a long line runs without a refill."

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_aieun"]
+
+[resource]
+script = ExtResource("1_aieun")
+id = &"door_snacks"
+display_name = "Door Snacks"
+category = "service"
+icon = "fixture:open_sign"
+max_level = 3
+prices = PackedFloat32Array(60, 150, 320)
+price = 60.0
+effects = {
+&"queue_patience": {
+"mul": 0.2
+}
+}
+unlock_day = 2
+description = "Breadsticks for the queue. Guests who are waiting for a table wait longer before they leave."

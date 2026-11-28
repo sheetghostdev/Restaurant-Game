@@ -12,7 +12,8 @@ extends Machine
 ## plate rack standing behind it when it runs low.
 
 @export_enum("plate", "mug") var kind := "plate"
-@export var capacity := 12
+@export var capacity := 12:
+	get: return capacity + int(stat_add(&"dispenser_capacity"))   # hook: U1
 ## Seconds between dishes.
 @export var interval := 1.2:
 	get: return interval / stat_mul(&"arm_speed")

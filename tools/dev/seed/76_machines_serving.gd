@@ -31,16 +31,16 @@ static func run(s) -> void:
 	# --- Plans
 	s._blueprint("bp_status_board", "Table Board", 30.0, ["status_board"],
 		"A board for the kitchen wall with a tile per table, so you can see who needs what without leaving the stove.",
-		{"unlock_day": 2})
-	s._blueprint("bp_dish_drop", "Dish Drop", 120.0, ["dish_drop"],
+		{"unlock_day": 2, "branch": "serving"})
+	s._blueprint("bp_dish_drop", "Dish Drop", 130.0, ["dish_drop"],
 		"A drop-off tub for dirty dishes that feeds a belt to the dishwasher. The Busser and the Waiter use it too.",
-		{"requires": ["bp_conveyor"], "unlock_day": 3, "unlock_stars": 2.0})
-	s._blueprint("bp_heated_pass", "Heated Pass", 160.0, ["heated_pass"],
+		{"requires": ["bp_conveyor"], "unlock_day": 3, "unlock_stars": 1.5, "branch": "serving"})
+	s._blueprint("bp_heated_pass", "Heated Pass", 180.0, ["heated_pass"],
 		"A pass with heat lamps where finished dishes wait. The Waiter carries them from it to the tables that ordered them.",
-		{"requires": ["bp_conveyor"], "unlock_day": 3, "unlock_stars": 2.5})
-	s._blueprint("bp_order_pad", "Order Pads", 180.0, ["order_pad"],
+		{"requires": ["bp_conveyor"], "unlock_day": 4, "unlock_stars": 2.0, "branch": "serving"})
+	s._blueprint("bp_order_pad", "Order Pads", 220.0, ["order_pad"],
 		"Fit a pad to a table (%s each, before opening) and its guests order by themselves. Slower, and tips are a little smaller." % GameConst.money(SeatingTable.PAD_PRICE),
-		{"requires": ["bp_status_board"], "unlock_day": 4, "unlock_stars": 3.0})
-	s._blueprint("bp_dining_belt", "Dining Belt", 300.0, ["dining_belt"],
+		{"requires": ["bp_status_board"], "unlock_day": 5, "unlock_stars": 2.5, "branch": "serving"})
+	s._blueprint("bp_dining_belt", "Dining Belt", 500.0, ["dining_belt"],
 		"Run a belt past the tables: guests take the dish they ordered off it themselves, the longest-waiting first.",
-		{"requires": ["bp_heated_pass", "bp_splitter"], "unlock_day": 5, "unlock_stars": 3.5})
+		{"requires": ["bp_heated_pass", "bp_splitter"], "unlock_day": 10, "unlock_stars": 3.5, "branch": "serving"})

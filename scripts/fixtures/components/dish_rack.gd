@@ -4,7 +4,8 @@ extends FixtureComponent
 ## resource: when the rack is empty, someone needs to wash up.
 
 @export_enum("plate", "mug") var kind := "plate"
-@export var capacity := 14
+@export var capacity := 14:
+	get: return capacity + int(stat_add(&"rack_capacity"))   # hook: U1
 @export var stack_offset := Vector3(0, 0.82, 0)
 
 var count := 0

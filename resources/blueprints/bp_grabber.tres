@@ -8,7 +8,6 @@ id = &"bp_grabber"
 display_name = "Grabber Arm"
 price = 90.0
 requires = Array[StringName]([&"bp_conveyor"])
-unlock_stars = 1.5
 unlock_day = 2
 unlocks = Array[StringName]([&"grabber"])
 description = "An arm that lifts one thing from behind it and puts it down in front. Put one in front of a crate and it hands out single ingredients."

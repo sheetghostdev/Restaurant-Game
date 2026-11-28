@@ -17,6 +17,11 @@ func _supply() -> SupplyDef:
 	return Content.supply(supply_id)
 
 
+## What the stall charges after Market Pass discounts. # hook: U1
+func cost() -> float:
+	return roundf(price * stat_mul(&"market_price") * 100.0) / 100.0
+
+
 func query(actor: Node, verb: int) -> Dictionary:
 	if verb != GameConst.Verb.GRAB or actor.held() != null:
 		return {}
@@ -26,16 +31,16 @@ func query(actor: Node, verb: int) -> Dictionary:
 	if stock <= 0:
 		return {"label": "Sold out", "blocked": true}
 	var w := world()
-	if w and not w.economy.can_afford(price):
-		return {"label": "Can't afford %s" % GameConst.money(price), "blocked": true}
-	return {"label": "Buy %s · %s" % [s.display_name, GameConst.money(price)]}
+	if w and not w.economy.can_afford(cost()):
+		return {"label": "Can't afford %s" % GameConst.money(cost()), "blocked": true}
+	return {"label": "Buy %s · %s" % [s.display_name, GameConst.money(cost())]}
 
 
 func perform(actor: Node, verb: int, _delta: float) -> bool:
 	if query(actor, verb).is_empty() or query(actor, verb).get("blocked", false):
 		return false
 	var s := _supply()
-	if not world().economy.spend(price, "Market: %s" % s.display_name):
+	if not world().economy.spend(cost(), "Market: %s" % s.display_name):
 		return false
 	var crate := world().spawn_crate(supply_id, -1, {"none": true})
 	actor.hold(crate)
@@ -49,13 +54,13 @@ func status_text() -> String:
 	var s := _supply()
 	if s == null:
 		return ""
-	return "%s · %s · %d left%s" % [s.display_name, GameConst.money(price), stock, " · DEAL!" if tag == "deal" else ""]
+	return "%s · %s · %d left%s" % [s.display_name, GameConst.money(cost()), stock, " · DEAL!" if tag == "deal" else ""]
 
 
 func _process(_delta: float) -> void:
 	if fixture == null or not fixture.is_inside_tree():
 		return
-	var key := "%s|%d|%s|%s" % [supply_id, stock, price, tag]
+	var key := "%s|%d|%s|%s" % [supply_id, stock, cost(), tag]
 	if key == _shown:
 		return
 	_shown = key
@@ -91,7 +96,7 @@ func _refresh() -> void:
 		_sign.position = Vector3(0, 2.45, 0.1)
 		fixture.add_child(_sign)
 	var deal := tag == "deal"
-	_sign.text = "%s%s\n%s" % ["DEAL! " if deal else "", s.display_name, ("SOLD OUT" if stock <= 0 else GameConst.money(price))]
+	_sign.text = "%s%s\n%s" % ["DEAL! " if deal else "", s.display_name, ("SOLD OUT" if stock <= 0 else GameConst.money(cost()))]
 	_sign.modulate = Pal.UI_BAD if deal else Pal.UI_INK
 
 

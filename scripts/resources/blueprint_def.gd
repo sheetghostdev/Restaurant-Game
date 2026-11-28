@@ -13,6 +13,9 @@ extends Resource
 @export var only_theme := ""                      ## Only offered at places with this theme ("space").
 @export var unlocks: Array[StringName] = []       ## Fixture ids these plans let you buy.
 @export var icon := ""                            ## Workshop icon key; the first unlocked fixture if empty.
+## Which branch of the Workshop it sits on: moving, feeding, deciding,
+## making, serving. Plans for a part only one place has are "place".
+@export_enum("moving", "feeding", "deciding", "making", "serving", "place") var branch := "moving"
 @export_multiline var description := ""
 
 

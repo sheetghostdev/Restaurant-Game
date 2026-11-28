@@ -131,14 +131,14 @@ func t_sources() -> void:
 func t_levels_and_prices() -> void:
 	print("[levels and prices]")
 	var hb := Content.upgrade(&"hot_burners")
-	check(hb != null and hb.max_level == 3 and hb.price_for(1) == 120.0 and hb.price_for(2) == 260.0 and hb.price_for(3) == 480.0, "Hotter Burners: three levels at $120, $260, $480")
-	w.economy.money = 1000.0
+	check(hb != null and hb.max_level == 3 and hb.price_for(1) == 120.0 and hb.price_for(2) == 340.0 and hb.price_for(3) == 1100.0, "Hotter Burners: three levels at $120, $340, $1,100")
+	w.economy.money = 5000.0
 	var m0 := w.economy.money
 	check(w.build.upgrade_price(hb) == 120.0 and buy(&"hot_burners") and w.build.upgrade_level(&"hot_burners") == 1, "bought level 1")
 	check(near(w.economy.money, m0 - 120.0), "it cost $120")
 	check(near(w.stats.mul(&"cook_speed"), 1.12), "food cooks 12%% faster (×%.2f)" % w.stats.mul(&"cook_speed"))
-	check(w.build.upgrade_price(hb) == 260.0 and buy(&"hot_burners") and buy(&"hot_burners"), "levels 2 and 3")
-	check(near(w.economy.money, m0 - 860.0) and near(w.stats.mul(&"cook_speed"), 1.36), "paid $860 in all; ×%.2f" % w.stats.mul(&"cook_speed"))
+	check(w.build.upgrade_price(hb) == 340.0 and buy(&"hot_burners") and buy(&"hot_burners"), "levels 2 and 3")
+	check(near(w.economy.money, m0 - 1560.0) and near(w.stats.mul(&"cook_speed"), 1.36), "paid $1,560 in all; ×%.2f" % w.stats.mul(&"cook_speed"))
 	check(not w.build.buy_upgrade(&"hot_burners") and w.build.upgrade_level(&"hot_burners") == 3 and w.build.upgrade_lock_reason(hb) == "Fully upgraded", "no level 4")
 	check(hb.describe_level(2) == "Food cooks 24% faster", "level words: %s" % hb.describe_level(2))
 	# Unlimited grants: the existing plate and cup upgrades.
@@ -242,9 +242,12 @@ func t_blueprints() -> void:
 	check(w.build.buy_fixture(&"conveyor"), "and can be ordered")
 	check(not w.build.buy_blueprint(&"bp_conveyor"), "plans are bought once")
 	var gp := Content.blueprint(&"bp_grabber")
-	check(w.build.blueprint_lock_reason(gp) == "Needs 1.5★", "arm plans need 1.5★")
+	check(w.build.blueprint_lock_reason(gp) == "", "arm plans are for sale from day 2 with no rating needed")
+	var bs := Content.blueprint(&"bp_buffer_shelf")
+	w.day.day = 3
+	check(w.build.blueprint_lock_reason(bs) == "Needs 1.5★", "buffer shelf plans need 1.5★")
 	w.economy.reputation = 1.6
-	check(w.build.blueprint_lock_reason(gp) == "" and not w.build.buy_fixture(&"grabber"), "then they're for sale, and the arm still isn't")
+	check(w.build.blueprint_lock_reason(bs) == "" and not w.build.buy_fixture(&"buffer_shelf") and not w.build.buy_fixture(&"grabber"), "then they're for sale, and the parts still aren't")
 	var ac := Content.blueprint(&"bp_auto_chopper")
 	w.day.day = 3
 	w.economy.reputation = 2.5
@@ -252,11 +255,11 @@ func t_blueprints() -> void:
 	hud_cat._select("workshop")
 	await frames(2)
 	var txt := catalog_text()
-	check(txt.contains("Step 1") and txt.contains("Step 3") and txt.contains("Next up: the "), "the Workshop draws the steps and says what's next")
+	check(txt.contains("Moving") and txt.contains("Making") and txt.contains("Next up: the "), "the Workshop draws the branches and says what's next")
 	check(w.build.buy_blueprint(&"bp_grabber") and w.build.buy_blueprint(&"bp_auto_chopper"), "bought the arm and chopper plans")
 	# The rest of the machine tree (package A1's parts).
 	rich()
-	w.day.day = 10   # hook: A2 (Machines II plans go up to day 8 and 4.5★, five steps deep)
+	w.day.day = 20   # hook: A2, U1 (the plans go up to day 14 and 4★, six steps deep)
 	for pass_n in 6:   # plans that need other plans come in a later pass
 		for b in Content.blueprints.values():
 			if not w.build.has_blueprint((b as BlueprintDef).id):
@@ -266,9 +269,10 @@ func t_blueprints() -> void:
 	check(catalog_text().contains("own every plan"), "the Workshop says when everything is owned")
 	check(w.build.buy_fixture(&"grabber") and w.build.buy_fixture(&"auto_chopper"), "arms and choppers can be ordered")
 	hud_cat._select("upgrades")
+	hud_cat.set_upgrade_filter("all")
 	await frames(2)
 	txt = catalog_text()
-	check(txt.contains("Kitchen") and txt.contains("Machines") and txt.contains("level 3 of 3") and txt.contains("Fully upgraded"), "the Upgrades tab groups families and shows levels")
+	check(txt.contains("Kitchen") and txt.contains("Machines") and txt.contains("3/3") and txt.contains("Fully upgraded"), "the Upgrades tab groups families and shows levels")
 	check(txt.contains("Next level: tips are 20% bigger"), "and what the next level does")
 	hud_cat.close()
 

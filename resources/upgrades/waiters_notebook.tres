@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_ooc4w"]
+
+[resource]
+script = ExtResource("1_ooc4w")
+id = &"waiters_notebook"
+display_name = "Waiter's Notebook"
+category = "staff"
+icon = "staff:waiter"
+max_level = 3
+prices = PackedFloat32Array(90, 220, 460)
+price = 90.0
+effects = {
+&"skill_server": {
+"mul": 0.15
+}
+}
+unlock_day = 3
+description = "A neat notebook and a quick pencil. Your waiters take orders and serve tables faster."

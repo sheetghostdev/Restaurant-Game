@@ -73,14 +73,15 @@ func server_tick(delta: float) -> void:
 	if crop == &"" or stock >= MAX_READY or not fixture.is_working():
 		return
 	var d := Content.item(crop)
-	progress += delta / maxf(d.grow_seconds, 1.0)
+	var step := delta * stat_mul(&"grow_speed") / maxf(d.grow_seconds, 1.0)   # hook: U1 (Grow Lights)
+	progress += step
 	if progress >= 1.0:
 		progress = 0.0
 		stock += 1
 		fixture.mark_dirty()
 		if world():
 			world().fx.sparkle(fixture.global_position + Vector3(0, 0.9, 0), Color("b8f28a"))
-	elif int(progress * 10.0) != int((progress - delta / maxf(d.grow_seconds, 1.0)) * 10.0):
+	elif int(progress * 10.0) != int((progress - step) * 10.0):
 		fixture.mark_dirty()   # clients see the plants grow in steps
 
 

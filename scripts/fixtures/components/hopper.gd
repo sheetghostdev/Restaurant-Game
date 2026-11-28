@@ -13,7 +13,8 @@ extends Machine
 @export var empties_slot := 2
 @export var gauge_path: NodePath
 ## Empty crates the side stack holds before it has to be cleared.
-@export var max_empties := 4
+@export var max_empties := 4:
+	get: return max_empties + int(stat_add(&"hopper_empties"))   # hook: U1
 
 var t := 0.0
 var _gauge: Node3D
