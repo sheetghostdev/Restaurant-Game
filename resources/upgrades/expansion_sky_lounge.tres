@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="ExpansionDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/expansion_def.gd" id="1_gst02"]
+
+[resource]
+script = ExtResource("1_gst02")
+id = &"sky_lounge"
+display_name = "Sky Lounge"
+room_type = &"lounge"
+rect = Rect2i(-2, -4, 8, 4)
+price = 900.0
+doors = Array[Vector4i]([Vector4i(0, -1, 0, 0), Vector4i(4, -1, 4, 0)])
+unlock_day = 6
+unlock_stars = 2.0
+starter_fixtures = Array[Dictionary]([{
+"cell": Vector2i(0, -3),
+"def": "table",
+"rot": 0
+}, {
+"cell": Vector2i(3, -3),
+"def": "table",
+"rot": 0
+}])
+description = "A second lounge module on the north side, under the stars."

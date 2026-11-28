@@ -142,7 +142,7 @@ func load_save(data: Dictionary) -> bool:
 	RecipeManager.menu = format.menu.duplicate()
 	DishPlating.set_format(format)
 	_layout = _read_json(location.layout_path)
-	grid.load_layout(data.get("layout", _layout))
+	grid.load_layout(PlaceMigration.layout_for(data.get("layout", _layout), _layout, location))  # hook: L1 (older floor plans move into the new one)
 	builder.setup(grid, _layout)
 	builder.sign_text = format.sign_text
 	builder.rebuild()
@@ -167,6 +167,7 @@ func load_save(data: Dictionary) -> bool:
 	day.load_data(_section(sections, "Day"))
 	build.setup_plots()
 	_ensure_layout_fixtures()
+	PlaceMigration.rehome(self)  # hook: L1
 	_after_start()
 	return true
 
@@ -265,6 +266,12 @@ func _start_theme() -> void:
 			so.world = self
 			theme_node = so
 			add_child(so)
+		"street":  # hook: L1 (Main Street's traffic, pedestrians and hazards)
+			var sl := StreetLife.new()  # hook: L1
+			sl.name = "Street"  # hook: L1
+			sl.world = self  # hook: L1
+			theme_node = sl  # hook: L1
+			add_child(sl)  # hook: L1
 
 
 ## Client: build the static restaurant from the host's data; entities arrive

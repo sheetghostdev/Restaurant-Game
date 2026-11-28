@@ -116,6 +116,8 @@ func get_component(type_name: String) -> FixtureComponent:
 func is_working() -> bool:
 	if def and def.powered and world and world.disasters and world.disasters.power_out:
 		return false
+	if world and world.disasters and world.disasters.halts(self):  # hook: L1 (a place's hazard: power dip, solar flare)
+		return false  # hook: L1
 	for c in components:
 		if c.blocks_function():
 			return false

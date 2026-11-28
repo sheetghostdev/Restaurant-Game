@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="ExpansionDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/expansion_def.gd" id="1_bo4gw"]
+
+[resource]
+script = ExtResource("1_bo4gw")
+id = &"dining_car_3"
+display_name = "Third Dining Car"
+room_type = &"dining_car"
+rect = Rect2i(-23, 0, 8, 6)
+price = 1100.0
+doors = Array[Vector4i]([Vector4i(-16, 2, -15, 2), Vector4i(-16, 3, -15, 3)])
+requires = &"dining_car_2"
+unlock_day = 8
+unlock_stars = 2.5
+layout_patch = {
+"grow": [["platform", [-23, 6, 8, 3]]],
+"openings": [[-20, 5, -20, 6, "train_door"], [-19, 5, -19, 6, "train_door"]],
+"street": {
+"spawn_a": [-23, 2],
+"spawn_b": [-23, 3]
+}
+}
+starter_fixtures = Array[Dictionary]([{
+"cell": Vector2i(-21, 0),
+"def": "table",
+"rot": 0
+}, {
+"cell": Vector2i(-21, 5),
+"def": "table",
+"rot": 0
+}, {
+"cell": Vector2i(-18, 0),
+"def": "table",
+"rot": 0
+}, {
+"cell": Vector2i(-18, 5),
+"def": "table",
+"rot": 0
+}])
+description = "One more dining car. The longest walk on the line, and the most seats."

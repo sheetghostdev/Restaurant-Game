@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_haejk"]
+
+[resource]
+script = ExtResource("1_haejk")
+id = &"mag_floor"
+display_name = "Magnetic Floor Plates"
+category = "building"
+icon = "model:crate"
+max_level = 2
+prices = PackedFloat32Array(150, 320)
+price = 150.0
+effects = {
+&"gravity_drift": {
+"mul": [0.35, 0.0]
+}
+}
+unlock_day = 2
+only_theme = "space"
+description = "Magnets under the deck. Loose things drift less in a gravity hiccup, then stay put."

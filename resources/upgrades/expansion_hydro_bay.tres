@@ -7,23 +7,24 @@ script = ExtResource("1_246av")
 id = &"hydro_bay"
 display_name = "Hydroponics Bay II"
 room_type = &"hydroponics"
-rect = Rect2i(16, -4, 5, 4)
+rect = Rect2i(18, -9, 6, 4)
 price = 500.0
-doors = Array[Vector4i]([Vector4i(18, -1, 18, 0)])
+doors = Array[Vector4i]([Vector4i(20, -6, 20, -5)])
+unlock_day = 4
 starter_fixtures = Array[Dictionary]([{
-"cell": Vector2i(16, -4),
+"cell": Vector2i(18, -9),
 "def": "hydro_planter",
 "rot": 0
 }, {
-"cell": Vector2i(17, -4),
+"cell": Vector2i(19, -9),
 "def": "hydro_planter",
 "rot": 0
 }, {
-"cell": Vector2i(19, -4),
+"cell": Vector2i(22, -9),
 "def": "hydro_planter",
 "rot": 0
 }, {
-"cell": Vector2i(20, -4),
+"cell": Vector2i(23, -9),
 "def": "hydro_planter",
 "rot": 0
 }])

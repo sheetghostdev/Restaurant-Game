@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_fu5kj"]
+
+[resource]
+script = ExtResource("1_fu5kj")
+id = &"backup_generator"
+display_name = "Backup Generator"
+category = "building"
+icon = "fixture:grill"
+max_level = 2
+prices = PackedFloat32Array(180, 380)
+price = 180.0
+effects = {
+&"power_dip": {
+"mul": [0.4, 0.0]
+}
+}
+unlock_day = 3
+only_theme = "street"
+description = "A generator in the yard. Power dips stop the machines for less time, and not at all once it's upgraded."

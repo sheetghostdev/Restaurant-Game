@@ -44,6 +44,12 @@ the same numbers. Stats are never saved.
 | `guests` | mul | groups from `CustomerManager.expected_groups` (see PROGRESSION.md) | `CustomerManager.expected_groups` | crew size (source `crew`, ×0.70 solo … ×1.85 for six), easing (source `comeback`, ×0.8 / ×0.65) |
 | `rep_loss` | mul | stars lost per walkout (0.12 × weight) and for unhappy guests | `DayManager.record_group` | easing (source `comeback`, ×0.8 / ×0.65) |
 | `player_speed` | mul | player move speed | `player_character.gd`: walk speed and dash speed (so dash distance); the network movement limits scale with it | nothing yet |
+| `truck_delay` | mul | a traffic jam holds deliveries up 40 s (Main Street) | `PlaceHazards` | Back-alley Route (×0.25) |
+| `power_dip` | mul | a power dip stops powered machines for 12 s (Main Street) | `PlaceHazards.halts` | Backup Generator (×0.4, then none) |
+| `tunnel_dark` | mul | a tunnel darkens the train and slows chopping and washing by 45% | `PlaceHazards` | Battery Lamps (×0.3) |
+| `track_rough` | mul | rough track topples dish stacks of 3+ | `PlaceHazards._rattle` | Sprung Bogies (×0.4, then none) |
+| `gravity_drift` | mul | a gravity hiccup drifts loose floor items up to 2.2 m | `PlaceHazards._start_drift` | Magnetic Floor Plates (×0.35, then none) |
+| `flare_pause` | mul | a solar flare stops planters and the printer for 16 s | `PlaceHazards.halts` | Flare Shielding (×0.4, then none) |
 
 Not routed through stats yet: the Morning Paper's day effects
 (`DayManager.rep_mult()`, `tips_mult()`, `equip_mult()`) stay in `DayManager`

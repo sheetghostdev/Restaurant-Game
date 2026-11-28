@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="EventDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/event_def.gd" id="1_luktg"]
+
+[resource]
+script = ExtResource("1_luktg")
+id = &"tunnel"
+display_name = "Tunnel"
+chance_per_day = 0.6
+params = {
+"place": "train"
+}
+description = "Lights out for a few seconds: hand work is slower in the dark."

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ExpansionDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/expansion_def.gd" id="1_6y02f"]
+
+[resource]
+script = ExtResource("1_6y02f")
+id = &"galley_module_e"
+display_name = "Galley Wing"
+room_type = &"space_galley"
+rect = Rect2i(16, 8, 6, 4)
+price = 1500.0
+requires = &"galley_module_s"
+unlock_day = 10
+unlock_stars = 3.0
+description = "A wing docked onto the south module, reaching under the cargo bay."

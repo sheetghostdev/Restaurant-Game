@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ExpansionDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/expansion_def.gd" id="1_p5hn7"]
+
+[resource]
+script = ExtResource("1_p5hn7")
+id = &"galley_car"
+display_name = "Second Galley Car"
+room_type = &"galley"
+rect = Rect2i(24, 0, 6, 6)
+price = 900.0
+requires = &"galley_through"
+unlock_day = 6
+unlock_stars = 2.0
+layout_patch = {
+"grow": [["platform", [24, 6, 6, 3]]],
+"openings": [[26, 5, 26, 6, "train_door"], [27, 5, 27, 6, "train_door"]]
+}
+description = "Couple another galley car behind the engine, open all the way through: six more metres of line."

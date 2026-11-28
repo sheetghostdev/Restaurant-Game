@@ -177,6 +177,12 @@ const WORDS := {
 	&"player_speed": ["you move %s faster", "you move %s slower"],
 	&"guests": ["%s more guests", "%s fewer guests"],   # hook: P1
 	&"rep_loss": ["walkouts cost %s more", "walkouts cost %s less"],   # hook: P1
+	&"truck_delay": ["traffic holds deliveries up %s longer", "traffic holds deliveries up %s less"],  # hook: L1
+	&"power_dip": ["power dips last %s longer", "power dips last %s less"],  # hook: L1
+	&"tunnel_dark": ["tunnels are %s darker", "tunnels are %s less dark"],  # hook: L1
+	&"track_rough": ["rough track rattles %s more", "rough track rattles %s less"],  # hook: L1
+	&"gravity_drift": ["things drift %s further", "things drift %s less"],  # hook: L1
+	&"flare_pause": ["solar flares stop things %s longer", "solar flares stop things %s less"],  # hook: L1
 }
 
 

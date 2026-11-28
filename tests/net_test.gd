@@ -93,10 +93,13 @@ func _client() -> void:
 			break
 	if me and shelf:
 		me.input_override = true
-		me.global_position = GameConst.cell_center(shelf.front_cell())
-		me.rotation.y = atan2(-shelf.front_vec().x, -shelf.front_vec().z)
-		me.facing = -shelf.front_vec()
-		await get_tree().create_timer(0.6).timeout
+		# The host only lets a player move so fast: the storeroom is a few
+		# metres from where we start, so step there and give it time. # hook: L1
+		for k in 4:  # hook: L1
+			me.global_position = GameConst.cell_center(shelf.front_cell())
+			me.rotation.y = atan2(-shelf.front_vec().x, -shelf.front_vec().z)
+			me.facing = -shelf.front_vec()
+			await get_tree().create_timer(0.6).timeout
 		me.set_input(Vector2.ZERO, true, false, false, false)
 		await get_tree().create_timer(0.3).timeout
 		me.set_input(Vector2.ZERO, false, false, false, false)
@@ -108,7 +111,7 @@ func _client() -> void:
 			print("CLIENT: grabbed %s through the server" % me.held().display_name())
 	var moved := false
 	for c in w.all_of_kind(&"customer"):
-		if (c as Node3D).global_position.distance_to(GameConst.cell_center(Vector2i(-5, 9))) > 1.5 and (c as Node3D).global_position.distance_to(GameConst.cell_center(Vector2i(29, 9))) > 1.5:
+		if (c as Node3D).global_position.distance_to(GameConst.cell_center(w.grid.street_point("spawn_a"))) > 1.5 and (c as Node3D).global_position.distance_to(GameConst.cell_center(w.grid.street_point("spawn_b"))) > 1.5:
 			moved = true
 	if not moved: fails += 1; print("CLIENT FAIL: customers didn't move")
 	if w.deliveries.order.get(&"supply_beef", 0) != 2 or not w.deliveries.is_auto(&"supply_beef"): fails += 1; print("CLIENT FAIL: supply order not replicated")

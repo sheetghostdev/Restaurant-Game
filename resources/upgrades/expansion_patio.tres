@@ -10,6 +10,7 @@ room_type = &"patio"
 rect = Rect2i(-5, 2, 5, 7)
 price = 300.0
 doors = Array[Vector4i]([Vector4i(-1, 4, 0, 4)])
+unlock_day = 2
 starter_fixtures = Array[Dictionary]([{
 "cell": Vector2i(-3, 4),
 "def": "table",

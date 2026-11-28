@@ -15,5 +15,9 @@ extends Resource
 ## that lie wholly inside `rect` are knocked through and become part of it.
 @export var grows_room: StringName
 @export var unlock_day := 1
+@export var unlock_stars := 0.0                   ## Reputation needed first. # hook: L1
+## Changes to the rest of the building when it is built (see
+## RestaurantGrid.apply_patch): a coupled train car stretches the platform. # hook: L1
+@export var layout_patch := {}
 @export var starter_fixtures: Array[Dictionary] = []  ## [{def, cell:Vector2i, rot}]
 @export_multiline var description := ""

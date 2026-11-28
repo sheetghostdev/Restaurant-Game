@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_mqvdy"]
+
+[resource]
+script = ExtResource("1_mqvdy")
+id = &"flare_shield"
+display_name = "Flare Shielding"
+category = "building"
+icon = "fixture:food_printer"
+max_level = 2
+prices = PackedFloat32Array(170, 360)
+price = 170.0
+effects = {
+&"flare_pause": {
+"mul": [0.4, 0.0]
+}
+}
+unlock_day = 3
+only_theme = "space"
+description = "Shutters for the planters and the printer. A solar flare stops them for less time, then not at all."

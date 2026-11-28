@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="ExpansionDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/expansion_def.gd" id="1_bj83t"]
+
+[resource]
+script = ExtResource("1_bj83t")
+id = &"observation_deck"
+display_name = "Observation Deck"
+room_type = &"lounge"
+rect = Rect2i(-2, 8, 8, 4)
+price = 550.0
+doors = Array[Vector4i]([Vector4i(0, 7, 0, 8), Vector4i(3, 7, 3, 8)])
+unlock_day = 3
+starter_fixtures = Array[Dictionary]([{
+"cell": Vector2i(1, 10),
+"def": "table",
+"rot": 0
+}, {
+"cell": Vector2i(4, 10),
+"def": "table",
+"rot": 0
+}])
+description = "A lounge module with a view of the planet. More seats, further from the galley."

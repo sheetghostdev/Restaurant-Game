@@ -117,7 +117,7 @@ func t_train() -> void:
 	await wait(0.5)
 	check(tl.state == TrainLine.State.DEPARTING, "train departs when service starts")
 	check(w.grid.locked.has("train_door"), "doors locked")
-	check(w.grid.wall_between(Vector2i(18, 5), Vector2i(18, 6)), "the platform door is a wall now")
+	check(w.grid.wall_between(Vector2i(21, 5), Vector2i(21, 6)), "the platform door is a wall now")
 	check(stalls().is_empty(), "stalls packed up")
 	check(not is_instance_valid(crate) or crate.is_queued_for_deletion(), "the crate on the platform was left behind")
 	check(w.grid.is_inside(GameConst.world_to_cell(p.global_position)), "the player was hauled back aboard")

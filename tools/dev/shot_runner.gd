@@ -59,12 +59,19 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		# --expand=a,b builds expansions first (money provided).
 		if a.begins_with("--expand=") and _world():
-			_world().economy.earn(5000.0, "shot")
-			_world().day.day = 5
+			_world().economy.earn(9000.0, "shot")  # hook: L1
+			_world().day.day = 30  # hook: L1 (the last steps of growth unlock late)
+			_world().economy.reputation = 5.0  # hook: L1
 			for id in a.substr(9).split(","):
 				_world().build.buy_expansion(StringName(id))
 			await get_tree().create_timer(0.5).timeout
 	await _run_scenario()
+	for a in OS.get_cmdline_user_args():
+		# --hazard=id[:seconds] starts one of the place's hazards, then waits. # hook: L1
+		if a.begins_with("--hazard=") and _world():  # hook: L1
+			var hz := a.substr(9).split(":")  # hook: L1
+			_world().disasters.hazards.start(StringName(hz[0]))  # hook: L1
+			await get_tree().create_timer(float(hz[1]) if hz.size() > 1 else 8.0).timeout  # hook: L1
 	for a in OS.get_cmdline_user_args():
 		# --at=x,z moves the first player (and so the camera focus) there.
 		if a.begins_with("--at=") and _world():
