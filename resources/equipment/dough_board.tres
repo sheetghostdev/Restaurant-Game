@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/appliances/dough_board.tscn" id="1_be6re"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_mkmbx"]
+
+[resource]
+script = ExtResource("2_mkmbx")
+id = &"dough_board"
+display_name = "Dough Board"
+scene = ExtResource("1_be6re")
+price = 70.0
+model = &"dough_board"
+collision_height = 0.95
+description = "Put a filled round of calzone dough on it and hold USE to fold and seal it."

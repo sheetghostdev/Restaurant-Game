@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_vqsag"]
+
+[resource]
+script = ExtResource("1_vqsag")
+id = &"tortilla_chips"
+display_name = "Tortilla Chips"
+model = &"chips_pile"
+color = Color(0.9098039, 0.7529412, 0.3764706, 1)
+tags = PackedStringArray("plateable")
+unit_cost = 0.5
+plate_style = &"nachos"
+plate_rank = 20
+plating = {
+"nachos": {
+"height": 0.05,
+"model": "nacho_chips",
+"order": 0
+}
+}
+description = "The base of the nachos: pile them on a plate, then the cheese."

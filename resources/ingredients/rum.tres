@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_7ttmx"]
+
+[resource]
+script = ExtResource("1_7ttmx")
+id = &"rum"
+display_name = "Rum"
+model = &"rum_bottle"
+color = Color(0.84705883, 0.72156864, 0.41568628, 1)
+tags = PackedStringArray("spirit")
+unit_cost = 1.4
+description = "A measure of rum for the cocktail shaker."

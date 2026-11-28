@@ -12,9 +12,19 @@ patience = 0.75
 dishes_max = 2
 drink_chance = 0.5
 recipe_weights = {
+"ale": 1.5,
 "burger": 2.0,
+"calzone": 1.4,
+"club_sandwich": 1.8,
+"corn_dog": 1.5,
 "fries": 1.6,
-"salad": 0.25
+"garlic_bread": 1.2,
+"milkshake": 1.2,
+"nachos": 1.4,
+"onion_rings": 1.4,
+"pizza_slice": 1.8,
+"salad": 0.25,
+"tomato_soup": 1.2
 }
 tip = 0.8
 mess = 0.3

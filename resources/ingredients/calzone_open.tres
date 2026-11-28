@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_2bnf0"]
+
+[resource]
+script = ExtResource("1_2bnf0")
+id = &"calzone_open"
+display_name = "Filled Dough"
+model = &"calzone_open"
+color = Color(0.9647059, 0.9372549, 0.84705883, 1)
+tags = PackedStringArray("board_fold", "prepared")
+unit_cost = 1.5
+made_work = 1.6
+becomes = &"calzone"
+description = "Put it on the dough board and hold USE to fold and seal it."

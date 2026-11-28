@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_2r0jm"]
+
+[resource]
+script = ExtResource("1_2r0jm")
+id = &"gelato_tub"
+display_name = "Gelato Tub"
+model = &"gelato_tub_fill"
+color = Color(0.72156864, 0.84705883, 0.627451, 1)
+tags = PackedStringArray("tub", "batch")
+unit_cost = 3.5
+portions = 8
+portion_item = &"gelato"
+base_model = &"ice_cream_tub"
+portion_style = "level"
+portion_work = 0.9
+perishable = true
+spoil_seconds = 90.0
+description = "Eight scoops of pistachio gelato. Load it into the ice cream freezer: out of the cold it goes soft."

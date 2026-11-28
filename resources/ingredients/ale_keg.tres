@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_2xfxx"]
+
+[resource]
+script = ExtResource("1_2xfxx")
+id = &"ale_keg"
+display_name = "Ale Keg"
+model = &"ale_keg"
+color = Color(0.5411765, 0.3529412, 0.22745098, 1)
+tags = PackedStringArray("refill")
+unit_cost = 15.0
+description = "Load into the ale tap (16 steins per keg)."

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_vc4rn"]
+
+[resource]
+script = ExtResource("1_vc4rn")
+id = &"orange"
+display_name = "Orange"
+model = &"orange"
+color = Color(0.9490196, 0.5411765, 0.10980392, 1)
+tags = PackedStringArray("fruit")
+unit_cost = 0.4
+grow_seconds = 32.0
+description = "For a sunset."

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/recipe_def.gd" id="1_l82qs"]
+
+[resource]
+script = ExtResource("1_l82qs")
+id = &"fried_ice_cream"
+display_name = "Fried Ice Cream"
+short_name = "Fried Ice Cream"
+required = Array[StringName]([&"fried_scoop"])
+optional = Array[StringName]([&"fudge"])
+price = 9.0
+extra_price = 1.5
+eat_time = 8.0
+unlock_day = 6
+icon_color = Color(0.8784314, 0.6901961, 0.3764706, 1)
+prep_steps = PackedStringArray("Scoop vanilla at the ice cream freezer", "Coat the scoop on the batter station", "Flash-fry it: a few seconds only", "Plate it before it melts")
+description = "Crisp outside, cold inside. The fryer window is only a few seconds."
+course = "dessert"
+learn_price = 120.0
+learn_stars = 1.5
+needs = Array[StringName]([&"batter_station", &"ice_cream_freezer"])

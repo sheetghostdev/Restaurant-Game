@@ -1,0 +1,41 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/fixtures/fixture.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/art/procedural_model.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/interaction/item_slot.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/fixtures/components/shaker.gd" id="5"]
+
+[node name="CocktailShaker" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Model" type="MeshInstance3D" parent="."]
+script = ExtResource("2")
+model_key = &"cocktail_shaker"
+
+[node name="Raw" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 0.83, -0.1)
+visible = false
+script = ExtResource("2")
+model_key = &"shaker_raw"
+
+[node name="Tin" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 1.0, -0.1)
+script = ExtResource("2")
+model_key = &"shaker_tin"
+
+[node name="Out" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, 0.81, 0.34)
+script = ExtResource("3")
+accept = PackedStringArray("__station_out")
+
+[node name="Glass" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 0.83, -0.1)
+script = ExtResource("3")
+accept = PackedStringArray("__station_out")
+display_scale = 0.645
+
+[node name="Shaker" type="Node" parent="."]
+script = ExtResource("5")
+kind = &"shaker"
+tin_path = NodePath("../Tin")
+fill_path = NodePath("../Raw")

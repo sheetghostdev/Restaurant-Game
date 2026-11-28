@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/appliances/batter_station.tscn" id="1_bsiq7"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_s288q"]
+
+[resource]
+script = ExtResource("2_s288q")
+id = &"batter_station"
+display_name = "Batter Station"
+scene = ExtResource("1_bsiq7")
+price = 90.0
+model = &"batter_station"
+collision_height = 1.0
+description = "Put sliced onion, a sausage or a scoop of ice cream on it and hold USE to coat it in batter, ready for the fryer."

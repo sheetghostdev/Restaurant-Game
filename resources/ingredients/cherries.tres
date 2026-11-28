@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_kkh2f"]
+
+[resource]
+script = ExtResource("1_kkh2f")
+id = &"cherries"
+display_name = "Cherries"
+model = &"cherries"
+color = Color(0.7019608, 0.08627451, 0.16470589, 1)
+tags = PackedStringArray("fruit")
+unit_cost = 0.3
+description = "For a sunset."

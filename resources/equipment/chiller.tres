@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/appliances/chiller.tscn" id="1_shnn6"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_13hn4"]
+
+[resource]
+script = ExtResource("2_13hn4")
+id = &"chiller"
+display_name = "Chill Cabinet"
+scene = ExtResource("1_shnn6")
+price = 140.0
+model = &"chiller"
+can_break = true
+powered = true
+collision_height = 1.1
+description = "Set an assembled tiramisu in to chill until it's Set. Leave it and it goes icy."

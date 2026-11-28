@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_wf1as"]
+
+[resource]
+script = ExtResource("1_wf1as")
+id = &"supply_rum"
+display_name = "Rum"
+item_id = &"rum"
+price = 14.0
+container = "carton"
+default_order = 0
+description = "10 measures of rum."

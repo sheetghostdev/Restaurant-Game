@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/recipe_def.gd" id="1_1evg6"]
+
+[resource]
+script = ExtResource("1_1evg6")
+id = &"corn_dog"
+display_name = "Corn Dog"
+required = Array[StringName]([&"corn_dog"])
+optional = Array[StringName]([&"dip"])
+price = 11.0
+menu_weight = 1.1
+eat_time = 9.0
+unlock_day = 4
+icon_color = Color(0.9098039, 0.72156864, 0.34509805, 1)
+prep_steps = PackedStringArray("Hold USE on the batter station to coat a sausage", "Fry until golden", "Plate it (optional dip)")
+description = "A sausage in batter, fried on a stick."
+learn_price = 90.0
+needs = Array[StringName]([&"batter_station"])

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/recipe_def.gd" id="1_bruoy"]
+
+[resource]
+script = ExtResource("1_bruoy")
+id = &"mint_fizz"
+display_name = "Mint Fizz"
+short_name = "Fizz"
+container = "mug"
+required = Array[StringName]([&"mint_fizz"])
+price = 9.0
+eat_time = 7.0
+unlock_day = 3
+icon_color = Color(0.6039216, 0.84705883, 0.6039216, 1)
+prep_steps = PackedStringArray("Put rum, a lime and mint in the cocktail shaker", "Hold USE to shake it", "Strain it into a clean glass while the ice is cold")
+description = "A shaker pours two. Strain it before the ice melts."
+course = "drink"
+learn_price = 90.0
+needs = Array[StringName]([&"cocktail_shaker"])

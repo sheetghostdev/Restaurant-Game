@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_ccqup"]
+
+[resource]
+script = ExtResource("1_ccqup")
+id = &"supply_ciabatta"
+display_name = "Ciabatta"
+item_id = &"ciabatta"
+quantity = 12
+price = 4.0
+container = "carton"
+default_order = 0
+description = "12 big slices of ciabatta."

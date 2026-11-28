@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_6y154"]
+
+[resource]
+script = ExtResource("1_6y154")
+id = &"supply_jalapenos"
+display_name = "Jalapenos"
+item_id = &"jalapeno"
+quantity = 8
+price = 4.0
+default_order = 0
+description = "8 jalapenos."

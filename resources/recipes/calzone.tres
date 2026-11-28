@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/recipe_def.gd" id="1_nc7wg"]
+
+[resource]
+script = ExtResource("1_nc7wg")
+id = &"calzone"
+display_name = "Calzone"
+required = Array[StringName]([&"calzone"])
+price = 16.0
+eat_time = 12.0
+unlock_day = 10
+icon_color = Color(0.9098039, 0.7529412, 0.4392157, 1)
+prep_steps = PackedStringArray("Put cheese and pepperoni on a round of calzone dough", "Hold USE on the dough board to fold and seal it", "Bake it until golden", "Plate it")
+description = "A folded pizza. Fold it, bake it, and don't let it burn."
+learn_price = 160.0
+learn_stars = 2.5
+needs = Array[StringName]([&"dough_board", &"oven"])

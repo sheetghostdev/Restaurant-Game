@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/appliances/pasta_pot.tscn" id="1_yqpsc"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_hr2mo"]
+
+[resource]
+script = ExtResource("2_hr2mo")
+id = &"pasta_pot"
+display_name = "Pasta Pot"
+scene = ExtResource("1_yqpsc")
+price = 110.0
+model = &"pasta_pot"
+can_break = true
+powered = true
+collision_height = 1.1
+description = "Boils two nests of spaghetti. Hold USE to lift the basket when it's Al Dente: too early is firm, too late is mush."

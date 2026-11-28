@@ -278,10 +278,12 @@ func _build_equipment() -> void:
 	_build_deals()
 	var hidden_parts := {}   ## category -> parts waiting on plans
 	for fd in defs:
-		if fd.purchasable and (fd.only_theme == "" or fd.only_theme == theme) and not w.build.fixture_unlocked(fd):
+		if fd.purchasable and (fd.only_theme == "" or fd.only_theme == theme) and not w.build.fixture_unlocked(fd) and appliance_offered(fd, w.format):   # hook: C2
 			hidden_parts[fd.category] = int(hidden_parts.get(fd.category, 0)) + 1
 	for fd in defs:
 		if not fd.purchasable or (fd.only_theme != "" and fd.only_theme != theme):
+			continue
+		if not appliance_offered(fd, w.format):   # hook: C2 (only what this kind of restaurant can use)
 			continue
 		if not w.build.fixture_unlocked(fd):
 			continue   # plans not bought yet: see the Workshop
@@ -304,6 +306,27 @@ func _build_equipment() -> void:
 		_content.add_child(_workshop_hint(int(hidden_parts[cat])))
 
 
+## Menu appliances (the ones some dish needs: soup pots, pasta pots, ale
+## taps ...) are only offered to a restaurant type whose starter menu or
+## cookbook uses them, or that starts out with one. Everyday kit that no dish
+## names (counters, fryers, sinks) is offered to everyone. # hook: C2
+static func appliance_offered(fd: FixtureDef, format: RestaurantFormatDef) -> bool:
+	if fd == null or format == null:
+		return true
+	var named := false
+	for r in Content.recipes.values():
+		if (r as RecipeDef).needs.has(fd.id):
+			named = true
+			break
+	if not named or format.stations.has(fd.id):
+		return true
+	for id in format.menu + format.cookbook:
+		var rd := Content.recipe(id)
+		if rd and rd.needs.has(fd.id):
+			return true
+	return false
+
+
 func _workshop_hint(n: int) -> Control:
 	var l := UITheme.label("%d more %s once you buy the plans in the Workshop." % [n, "part" if n == 1 else "parts"], 16, "regular", Pal.UI_INK_SOFT)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -324,7 +347,7 @@ func _build_deals() -> void:
 	v.add_child(row)
 	for id in w.build.deals:
 		var fd := Content.fixture(id)
-		if fd == null:
+		if fd == null or not appliance_offered(fd, w.format):   # hook: C2
 			continue
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL

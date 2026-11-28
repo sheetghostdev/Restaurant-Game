@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/appliances/cocktail_shaker.tscn" id="1_lerbg"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_0tj45"]
+
+[resource]
+script = ExtResource("2_0tj45")
+id = &"cocktail_shaker"
+display_name = "Cocktail Shaker"
+scene = ExtResource("1_lerbg")
+price = 80.0
+model = &"cocktail_shaker"
+collision_height = 1.1
+description = "Load it, then hold USE to shake. Strain two glasses while the ice is still cold: it goes watery, then flat."

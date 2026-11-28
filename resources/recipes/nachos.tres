@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/recipe_def.gd" id="1_4g082"]
+
+[resource]
+script = ExtResource("1_4g082")
+id = &"nachos"
+display_name = "Nachos"
+required = Array[StringName]([&"tortilla_chips", &"nacho_cheese"])
+optional = Array[StringName]([&"jalapeno_sliced"])
+menu_weight = 1.1
+unlock_day = 3
+icon_color = Color(0.9490196, 0.7882353, 0.29803923, 1)
+prep_steps = PackedStringArray("Pile chips on a plate and add the cheese", "(Optional) sliced jalapeno", "Put the plate under the broiler until the cheese melts")
+description = "Layered, then melted under the broiler. Don't let it scorch."
+course = "starter"
+learn_price = 80.0
+needs = Array[StringName]([&"broiler"])

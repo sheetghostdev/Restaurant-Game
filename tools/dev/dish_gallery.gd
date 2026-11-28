@@ -4,7 +4,7 @@ extends Node3D
 ## one reads (docs/dev/MENUS.md).
 ## Run: tools/dev/gd.sh run-rendered ... or
 ##   godot --path . res://tools/dev/dish_gallery.tscn -- --shot=out.png
-##     [--recipes=burger,pizza] [--items=patty,apple_pie:cooked:cut] [--keys=model_a,model_b]
+##     [--recipes=burger,pizza] [--orders=wings+dip] [--items=patty,apple_pie:cooked:cut] [--keys=model_a,model_b]
 ##     [--cols=4] [--format=diner (every dish of its starter menu and cookbook)]
 ## Items take ":cooked" (just right) or ":raw", ":cut" (pies and cakes) and
 ## ":burnt" (last stage).
@@ -26,6 +26,11 @@ func _ready() -> void:
 		elif a.begins_with("--recipes="):
 			for id in a.substr(10).split(",", false):
 				entries.push_back(_recipe(id))
+		elif a.begins_with("--orders="):   # hook: C2 (dishes with their extras: nachos+jalapeno_sliced)
+			for code in a.substr(9).split(",", false):
+				var o := RecipeManager.parse_code(code)
+				var rd := Content.recipe(o["recipe"])
+				entries.push_back([code, DishPlating.make_order_model(rd, o["extras"]) if rd else null])
 		elif a.begins_with("--items="):
 			for spec in a.substr(8).split(",", false):
 				entries.push_back(_item(spec))

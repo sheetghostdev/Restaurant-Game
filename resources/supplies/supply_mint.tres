@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_pelp3"]
+
+[resource]
+script = ExtResource("1_pelp3")
+id = &"supply_mint"
+display_name = "Mint"
+item_id = &"mint"
+quantity = 8
+price = 4.0
+container = "crate_cold"
+needs_cold = true
+default_order = 0
+description = "8 sprigs of mint. Keep cold."

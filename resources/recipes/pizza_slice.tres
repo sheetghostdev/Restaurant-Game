@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/recipe_def.gd" id="1_atq6b"]
+
+[resource]
+script = ExtResource("1_atq6b")
+id = &"pizza_slice"
+display_name = "Pizza by the Slice"
+short_name = "Slice"
+required = Array[StringName]([&"pizza_slice"])
+price = 6.0
+menu_weight = 1.2
+eat_time = 7.0
+unlock_day = 5
+icon_color = Color(0.9098039, 0.6901961, 0.3764706, 1)
+prep_steps = PackedStringArray("Put sauce, cheese and pepperoni on a pizza tray", "Bake the whole pizza until golden", "Cut it into six on a dessert stand", "Serve a slice")
+description = "One pizza makes six slices: quick to serve, once it is baked and cut."
+learn_price = 110.0
+needs = Array[StringName]([&"oven", &"dessert_stand"])

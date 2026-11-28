@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/cook_profile.gd" id="1_uwtg5"]
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="2_24k55"]
+
+[sub_resource type="Resource" id="Resource_uwtg5"]
+script = ExtResource("1_uwtg5")
+heat = &"broil"
+rate = 0.1111111111111111
+stage_names = PackedStringArray("Cold", "Soft", "Melted", "Browned", "Burnt")
+stage_ends = PackedFloat32Array(0.4, 0.75, 1.15, 1.5, 99)
+stage_quality = PackedFloat32Array(0.1, 0.5, 1, 0.6, 0)
+stage_colors = PackedColorArray(1, 1, 1, 1, 1, 0.9411765, 0.7529412, 1, 1, 0.78431374, 0.28235295, 1, 0.8509804, 0.50980395, 0.16470589, 1, 0.22745098, 0.14117648, 0.09411765, 1)
+smoke_from = 1.3
+fire_at = 2.0
+
+[resource]
+script = ExtResource("2_24k55")
+id = &"nacho_cheese"
+display_name = "Nacho Cheese"
+model = &"cheese_shreds"
+color = Color(0.9490196, 0.7882353, 0.29803923, 1)
+tags = PackedStringArray("plateable", "dairy")
+unit_cost = 0.7
+cook_profile = SubResource("Resource_uwtg5")
+plating = {
+"nachos": {
+"height": 0.012,
+"model": "nacho_cheese_layer",
+"order": 1
+}
+}
+perishable = true
+spoil_seconds = 540.0
+description = "Goes on the chips, then under the broiler until melted. Keep it cold."

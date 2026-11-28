@@ -34,7 +34,7 @@ pantry = Array[Dictionary]([{
 "supply": "supply_pepperoni",
 "units": 6
 }])
-supplies = Array[StringName]([&"supply_dough", &"supply_sauce", &"supply_cheese", &"supply_pepperoni", &"supply_mushrooms", &"supply_lettuce", &"supply_tomatoes", &"supply_syrup"])
+supplies = Array[StringName]([&"supply_dough", &"supply_sauce", &"supply_cheese", &"supply_pepperoni", &"supply_mushrooms", &"supply_lettuce", &"supply_tomatoes", &"supply_syrup", &"supply_ciabatta", &"supply_garlic_butter", &"supply_roma", &"supply_basil", &"supply_spaghetti", &"supply_calzone_dough", &"supply_pizza_trays", &"supply_gelato", &"supply_ladyfingers", &"supply_mascarpone", &"supply_cocoa_dust", &"supply_lemons", &"supply_sugar"])
 opening = {
 "supply_cheese": 1,
 "supply_dough": 1,
@@ -50,4 +50,16 @@ accent = Color(0.8862745, 0.3764706, 0.2901961, 1)
 tagline = "Build it, bake it, serve it hot."
 default_name = "Slice of Life"
 sign_text = "PIZZA"
+cookbook = Array[StringName]([&"garlic_bread", &"lemonade", &"bruschetta", &"gelato", &"pizza_slice", &"spaghetti", &"tiramisu", &"calzone"])
+dessert_chance = {
+"*": 0.3,
+"critic": 0.55,
+"date": 0.7,
+"family": 0.6,
+"regular_folks": 0.35,
+"sports_fans": 0.2,
+"student": 0.4,
+"tourists": 0.5,
+"work_crew": 0.15
+}
 description = "Assemble pizzas on the plate (dough, sauce, cheese, toppings) and bake the whole plate. Big family tables in the evening."

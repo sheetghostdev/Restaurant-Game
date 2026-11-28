@@ -72,7 +72,7 @@ static func build(key: StringName, b: MeshBuilder) -> bool:
 		&"cream_cheese": _cream_cheese(b)
 		&"cream_cheese_smear": _smear(b)
 		&"biscuits": _biscuits(b)
-		_: return false
+		_: return ModelsMenu2.build_food(key, b)   # hook: C2 (pizza parlor and bar)
 	return true
 
 

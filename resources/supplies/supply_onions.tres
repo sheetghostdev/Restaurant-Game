@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_o0vqh"]
+
+[resource]
+script = ExtResource("1_o0vqh")
+id = &"supply_onions"
+display_name = "Onions"
+item_id = &"onion"
+price = 5.0
+container = "sack"
+default_order = 0
+description = "A sack of 10 onions."

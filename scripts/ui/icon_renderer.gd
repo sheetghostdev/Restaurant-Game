@@ -8,6 +8,16 @@ static var instance: IconRenderer
 
 const SIZE := 128
 
+## Close-up framing of appliances in recipe-book steps ("station:<id>"):
+## [height the camera looks at, frame size]. The default is 0.8 m and 1.0 m
+## (0.95 for the tall drink machines); small or tall appliances need their own
+## so the toaster isn't a speck at the top of a big cabinet. # hook: C2
+const STATION_FRAME := {
+	&"toaster": [1.0, 0.72], &"waffle_iron": [0.98, 0.78],
+	&"dough_board": [0.9, 0.85], &"batter_station": [0.92, 0.85], &"cocktail_shaker": [1.0, 0.85],
+	&"pasta_pot": [1.0, 0.9], &"chiller": [1.0, 1.0], &"broiler": [1.15, 1.2], &"ale_tap": [1.1, 1.1],
+}
+
 var _cache := {}
 var _queue: Array = []
 var _viewport: SubViewport
@@ -121,7 +131,8 @@ func _build(key: String) -> Dictionary:
 			var sf := Content.fixture(id)
 			if sf:
 				n = Models.instance(sf.model if sf.model != &"" else sf.id)
-				return {"node": n, "size": 1.0, "target": Vector3(0, 0.95 if id in [&"coffee_machine", &"soda_fountain", &"beer_tap"] else 0.8, 0)}
+				var fr: Array = STATION_FRAME.get(id, [0.95 if id in [&"coffee_machine", &"soda_fountain", &"beer_tap"] else 0.8, 1.0])   # hook: C2
+				return {"node": n, "size": fr[1], "target": Vector3(0, fr[0], 0)}
 		"model":
 			n = Models.instance(id)
 			frame_size = 0.44 if id == &"plate" else (0.28 if id in [&"mug", &"glass"] else 1.0)

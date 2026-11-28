@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_ku66b"]
+
+[resource]
+script = ExtResource("1_ku66b")
+id = &"onion_sliced"
+display_name = "Onion Rings (raw)"
+model = &"onion_sliced"
+color = Color(0.9411765, 0.8666667, 0.72156864, 1)
+tags = PackedStringArray("board_coat", "prepared", "veg")
+unit_cost = 0.3
+made_work = 1.4
+becomes = &"onion_rings"
+description = "Put them on the batter station and hold USE to coat them."

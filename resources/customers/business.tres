@@ -11,8 +11,16 @@ group_max = 3
 patience = 0.95
 drink_chance = 0.9
 recipe_weights = {
+"bagel": 1.6,
+"brownie": 1.2,
+"club_sandwich": 1.6,
 "fries": 0.5,
-"salad": 1.6
+"mint_fizz": 1.5,
+"parfait": 1.4,
+"salad": 1.6,
+"smoothie": 1.3,
+"sunset": 1.3,
+"tomato_soup": 1.4
 }
 spend = 1.3
 tip = 1.4

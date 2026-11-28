@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_x65es"]
+
+[resource]
+script = ExtResource("1_x65es")
+id = &"supply_nacho_cheese"
+display_name = "Nacho Cheese"
+item_id = &"nacho_cheese"
+price = 7.0
+container = "crate_cold"
+needs_cold = true
+default_order = 0
+description = "10 scoops of grated cheese. Keep cold."

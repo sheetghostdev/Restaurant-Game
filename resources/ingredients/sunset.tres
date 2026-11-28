@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/cook_profile.gd" id="1_5qeq3"]
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="2_ire07"]
+
+[sub_resource type="Resource" id="Resource_0ue3k"]
+script = ExtResource("1_5qeq3")
+heat = &"shake"
+rate = 0.07692307692307693
+stage_names = PackedStringArray("Ice-cold", "Watery", "Flat")
+stage_ends = PackedFloat32Array(1, 1.45, 99)
+stage_quality = PackedFloat32Array(1, 0.5, 0)
+stage_colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1, 0.84705883, 0.8235294, 0.76862746, 1)
+perfect_stage = 0
+smoke_from = 99.0
+fire_at = 0.0
+
+[resource]
+script = ExtResource("2_ire07")
+id = &"sunset"
+display_name = "Sunset"
+model = &"sunset_glass"
+color = Color(0.9411765, 0.5411765, 0.22745098, 1)
+tags = PackedStringArray("plateable")
+unit_cost = 0.75
+cook_profile = SubResource("Resource_0ue3k")
+mug_rank = 30
+vessel = &"sunset_glass"

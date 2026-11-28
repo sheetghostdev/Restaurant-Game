@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_cxl4y"]
+
+[resource]
+script = ExtResource("1_cxl4y")
+id = &"vanilla_scoop"
+display_name = "Vanilla Scoop"
+model = &"vanilla_scoop"
+color = Color(0.9529412, 0.8627451, 0.627451, 1)
+tags = PackedStringArray("board_coat", "plateable", "frozen")
+unit_cost = 0.5
+made_from = &"vanilla_tub"
+made_work = 1.0
+becomes = &"fried_scoop"
+melt_seconds = 45.0
+plate_style = &"cake"
+plate_rank = 12
+plating = {
+"cake": {
+"order": 1,
+"pos": Vector3(0.1, 0, 0.06),
+"scale": 0.75
+}
+}
+perishable = true
+spoil_seconds = 45.0
+description = "Coat it on the batter station for fried ice cream, or serve it with a brownie. It melts fast."

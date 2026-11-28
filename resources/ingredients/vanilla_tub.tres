@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_fcg1m"]
+
+[resource]
+script = ExtResource("1_fcg1m")
+id = &"vanilla_tub"
+display_name = "Vanilla Tub"
+model = &"vanilla_tub_fill"
+color = Color(0.9529412, 0.8627451, 0.627451, 1)
+tags = PackedStringArray("tub", "batch")
+unit_cost = 4.0
+portions = 8
+portion_item = &"vanilla_scoop"
+base_model = &"ice_cream_tub"
+portion_style = "level"
+portion_work = 0.7
+perishable = true
+spoil_seconds = 90.0
+description = "Eight scoops of vanilla. Load it into the ice cream freezer: out of the cold it goes soft."

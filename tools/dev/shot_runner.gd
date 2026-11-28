@@ -8,6 +8,8 @@ extends Node
 ##      [--win=1280x800] [--ui=1.4]   window size and interface scale
 ##      [--settings=N] open settings tab N (0 Display .. 5 Comfort), in the title menu or the pause menu
 
+const TestUtil := preload("res://tests/test_util.gd")   # hook: C2 (free floor for the menu2 scenario)
+
 var shot_path := "user://shot.png"
 var delay := 3.0
 var scenario := ""
@@ -96,8 +98,21 @@ func _ready() -> void:
 			if panel:
 				panel._show_tab(int(a.substr(11)))
 				panel.focus_first()
+	if "--learn-all" in OS.get_cmdline_user_args() and _world():   # hook: C2 (every cookbook dish on the menu)
+		var lw := _world()
+		lw.format.menu_cap = 16
+		lw.day.day = 30
+		lw.economy.reputation = 5.0
+		lw.economy.earn(9000.0, "shot")
+		for id in lw.format.cookbook:
+			lw.orders.learn(id)
+			lw.orders.set_on_menu(id, true)
 	if "--recipes" in OS.get_cmdline_user_args() and _world():
 		_world().hud.recipe_book.open()
+		for a in OS.get_cmdline_user_args():   # hook: C2 (--page=N shows that page)
+			if a.begins_with("--page="):
+				_world().hud.recipe_book.page = int(a.substr(7))
+				_world().hud.recipe_book._rebuild()
 	if "--closeup" in OS.get_cmdline_user_args() and _world():
 		_world().camera.zoom_bias = -0.55
 		_world().camera.player_focus = 0.9
@@ -167,6 +182,10 @@ func _run_scenario() -> void:
 			await get_tree().create_timer(14.0).timeout
 		"kitchen":
 			_stage_kitchen(w)
+		"menu2":
+			# The Pizza Parlor's or the Bar's new appliances at work (package C2).
+			_stage_menu2(w)
+			await get_tree().create_timer(2.0).timeout
 		"machines":
 			# A small factory in the kitchen (package A1's parts).
 			_stage_machines(w)
@@ -800,6 +819,38 @@ func _stage_serving(w: GameWorld) -> void:
 	w.players()[0].global_position = mid
 	w.camera.zoom_bias = -0.3
 	await get_tree().create_timer(0.5).timeout
+
+
+## Package C2: the new appliances in a row by the plate rack, each loaded
+## with something mid-job, so the picture shows slots, parts and models.
+func _stage_menu2(w: GameWorld) -> void:
+	var bar := w.format.id == &"bar"
+	var ids: Array = [&"batter_station", &"cocktail_shaker", &"broiler", &"ale_tap"] if bar else [&"pasta_pot", &"dough_board", &"chiller", &"cocktail_shaker"]
+	var block := TestUtil.free_block(w.grid, &"kitchen", Vector2i(ids.size(), 2), 1)
+	if block.size == Vector2i.ZERO:
+		block = TestUtil.free_block(w.grid, &"kitchen", Vector2i(ids.size(), 2))
+	var fx := {}
+	for k in ids.size():
+		fx[ids[k]] = w.spawn_fixture(ids[k], block.position + Vector2i(k, 0), 0)
+	w.players()[0].global_position = GameConst.cell_center(block.position + Vector2i(ids.size() / 2, 1))
+	var tira := [{"id": "ladyfingers"}, {"id": "mascarpone", "ck": 1.1}, {"id": "cocoa_dust"}]
+	var nachos := [{"id": "tortilla_chips"}, {"id": "nacho_cheese", "ck": 0.95}, {"id": "jalapeno_sliced"}]
+	if bar:
+		var st: Fixture = fx[&"batter_station"]
+		w.spawn_item(&"onion_sliced", {"ch": 0.6}, {"slot": [st.net_id, 1]})
+		var sh: Fixture = fx[&"cocktail_shaker"]
+		w.spawn_item(&"sunset_shaker", {"ck": 0.3}, {"slot": [sh.net_id, 1]})
+		w.spawn_item(&"dishware", {"p": 1, "m": 0, "c": nachos}, {"slot": [(fx[&"broiler"] as Fixture).net_id, 0]})
+		var tap: Fixture = fx[&"ale_tap"]
+		(tap.get_component("CoffeeBrewer") as CoffeeBrewer).beans = 12
+		w.spawn_item(&"dishware", {"p": 0, "m": 1, "c": [{"id": "ale", "ck": 0.9}]}, {"slot": [tap.net_id, 0]})
+	else:
+		var pot: Fixture = fx[&"pasta_pot"]
+		w.spawn_item(&"spaghetti", {"ck": 0.5}, {"slot": [pot.net_id, 1]})
+		w.spawn_item(&"spaghetti", {"ck": 0.95}, {"slot": [pot.net_id, 2]})
+		w.spawn_item(&"calzone_open", {"ch": 0.8}, {"slot": [(fx[&"dough_board"] as Fixture).net_id, 1]})
+		w.spawn_item(&"dishware", {"p": 1, "m": 0, "c": tira}, {"slot": [(fx[&"chiller"] as Fixture).net_id, 0]})
+		w.spawn_item(&"lemonade_jug", {"ck": 0.3}, {"slot": [(fx[&"cocktail_shaker"] as Fixture).net_id, 1]})
 
 
 func _report_bad_transforms(n: Node) -> void:

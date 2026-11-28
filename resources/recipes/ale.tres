@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/recipe_def.gd" id="1_86ll1"]
+
+[resource]
+script = ExtResource("1_86ll1")
+id = &"ale"
+display_name = "Dark Ale"
+container = "mug"
+required = Array[StringName]([&"ale"])
+price = 8.0
+menu_weight = 1.1
+eat_time = 8.0
+icon_color = Color(0.3529412, 0.18039216, 0.101960786, 1)
+prep_steps = PackedStringArray("Put a clean glass under the ale tap", "Take it when it\'s full (not foaming over)")
+description = "Poured from its own tap in a proper stein."
+course = "drink"
+learn_price = 60.0
+needs = Array[StringName]([&"ale_tap"])

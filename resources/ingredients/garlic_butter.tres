@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_g3wfx"]
+
+[resource]
+script = ExtResource("1_g3wfx")
+id = &"garlic_butter"
+display_name = "Garlic Butter"
+model = &"garlic_butter"
+color = Color(0.9529412, 0.8784314, 0.5411765, 1)
+tags = PackedStringArray("plateable", "dairy")
+unit_cost = 0.3
+plating = {
+"ciabatta": {
+"height": 0.004,
+"model": "garlic_spread",
+"order": 1
+}
+}
+perishable = true
+spoil_seconds = 540.0
+description = "Spread on hot ciabatta. Keep it in the fridge."

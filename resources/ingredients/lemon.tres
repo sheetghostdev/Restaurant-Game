@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_pwpif"]
+
+[resource]
+script = ExtResource("1_pwpif")
+id = &"lemon"
+display_name = "Lemon"
+model = &"lemon"
+color = Color(0.9490196, 0.84705883, 0.22745098, 1)
+tags = PackedStringArray("fruit")
+unit_cost = 0.3
+grow_seconds = 28.0
+description = "Two lemons and sugar go in the cocktail shaker for lemonade."

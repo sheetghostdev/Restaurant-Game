@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/recipe_def.gd" id="1_84mvc"]
+
+[resource]
+script = ExtResource("1_84mvc")
+id = &"spaghetti"
+display_name = "Spaghetti"
+required = Array[StringName]([&"spaghetti", &"sauce"])
+optional = Array[StringName]([&"cheese"])
+price = 14.0
+menu_weight = 1.1
+eat_time = 11.0
+unlock_day = 6
+icon_color = Color(0.8784314, 0.3764706, 0.22745098, 1)
+prep_steps = PackedStringArray("Drop a spaghetti nest in the pasta pot", "Hold USE to lift the basket when it\'s Al Dente", "Plate it, add sauce (and cheese if they ask)")
+description = "Drain it at Al Dente. A minute too long and it's mush."
+learn_price = 120.0
+learn_stars = 1.5
+needs = Array[StringName]([&"pasta_pot"])
