@@ -413,6 +413,9 @@ func t_hud() -> void:
 	check(o.is_empty(), "nothing overlaps at 1280x720 with 4 players, Today open %s" % [o])
 	var p := problems(w.hud)
 	check(p.is_empty(), "the HUD fits 1280x720 %s" % [p])
+	var col_r: float = w.hud._top_right.get_global_rect().end.x
+	check(absf(w.hud._forecast.get_global_rect().end.x - col_r) < 2.0 and absf(w.hud._toasts.get_global_rect().end.x - col_r) < 2.0, "the Today panel and the toasts line up under the money card, at the right edge")
+	check(w.hud._forecast.get_global_rect().position.x > get_viewport().get_visible_rect().size.x * 0.7, "and stay out of the middle of the screen")
 	check(w.hud._chips.get_child_count() == 4, "four player cards")
 	for i in 2:
 		w.add_local_player(Inputs.PAD_BASE + 4 + i)
@@ -521,7 +524,7 @@ func t_modals() -> void:
 		await press("ui_cancel")
 		check(pm.visible and not pm._settings.visible, "Back closes the settings first")
 		await frames(2)
-		check(focus() != null and pm.is_ancestor_of(focus()), "and focus is back on the pause menu")
+		check(focus() == pm._settings_btn, "and focus is back on the Settings button")
 		await press("ui_cancel")
 		check(not pm.visible, "then Back resumes")
 		w.hud.recipe_book.open()

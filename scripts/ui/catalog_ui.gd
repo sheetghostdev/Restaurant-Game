@@ -141,6 +141,7 @@ func _select(id: String) -> void:
 	_hook_world()
 	for b in _tabs.get_children():
 		(b as Button).button_pressed = b.name == id
+		UITheme.tab_style(b as Button, b.name == id)
 	for c in _content.get_children():
 		_content.remove_child(c)
 		c.queue_free()

@@ -284,9 +284,10 @@ func _build_chips() -> void:
 func _build_forecast() -> void:
 	_forecast = UITheme.panel(Color("fbf4e6"))
 	_forecast.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_forecast.position = Vector2(-SIDE - RIGHT_W, 120)
+	_forecast.offset_left = -SIDE - RIGHT_W
+	_forecast.offset_right = -SIDE
+	_forecast.offset_top = 120
 	_forecast.custom_minimum_size = Vector2(RIGHT_W, 0)
-	_forecast.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_forecast.mouse_filter = Control.MOUSE_FILTER_STOP
 	_forecast.gui_input.connect(func(e: InputEvent):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -554,13 +555,12 @@ func _refresh_forecast() -> void:
 		# The strip: groups, rushes, goals as ticks, the rent in one line.
 		var top := _today_head("Today", "Details", p1)
 		_today_strip.add_child(top)
-		var line := "~%d groups" % groups
+		_today_strip.add_child(UITheme.label("Expected ~%d groups" % groups, UITheme.CAPTION, "bold", Pal.UI_INK))
 		if rush != "":
-			line += " · rush " + rush
-		var ll := UITheme.label(line, UITheme.CAPTION, "bold", Pal.UI_INK)
-		ll.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		ll.custom_minimum_size = Vector2(w, 0)
-		_today_strip.add_child(ll)
+			var ll := UITheme.label("Rush: " + rush, UITheme.CAPTION, "bold", Pal.UI_BAD.darkened(0.1))
+			ll.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			ll.custom_minimum_size = Vector2(w, 0)
+			_today_strip.add_child(ll)
 		if not gl.is_empty():
 			var ticks := HBoxContainer.new()
 			ticks.add_theme_constant_override("separation", 4)
@@ -820,6 +820,7 @@ func _on_toast(text: String, kind: StringName, color: Color) -> void:
 	h.add_child(g)
 	var l := UITheme.label(text, UITheme.SMALL, "bold")
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.custom_minimum_size = Vector2(RIGHT_W - 60.0, 0)
 	h.add_child(l)
 	_toasts.add_child(p)

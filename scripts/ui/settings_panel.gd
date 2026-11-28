@@ -152,6 +152,7 @@ func _show_tab(i: int) -> void:
 	_current = i
 	for j in _tab_buttons.size():
 		_tab_buttons[j].set_pressed_no_signal(j == i)
+		UITheme.tab_style(_tab_buttons[j], j == i)
 	if _pages[i] == null:
 		var c = _builders[i].call()
 		if not c is Control:

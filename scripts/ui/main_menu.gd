@@ -167,11 +167,11 @@ func _build_ui() -> void:
 	var v := VBoxContainer.new()
 	_left = v
 	v.position = Vector2(56, 34)
-	v.custom_minimum_size = Vector2(540, 0)
+	v.custom_minimum_size = Vector2(600, 0)
 	v.add_theme_constant_override("separation", UITheme.GAP_S)
 	root.add_child(v)
 	_logo = GameLogo.new()
-	_logo.custom_minimum_size = Vector2(540, 270)
+	_logo.custom_minimum_size = Vector2(600, 290)
 	v.add_child(_logo)
 	var sub := UITheme.over_scene(UITheme.label("Build it. Stock it. Somehow keep it running.", 22, "bold", UITheme.CARD), 8)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -226,12 +226,11 @@ func _build_ui() -> void:
 	_settings.set_meta(&"card", settings_card)
 	# Version, bottom right; button hints, bottom left.
 	var foot := UITheme.over_scene(UITheme.label("v%s%s" % [ProjectSettings.get_setting("application/config/version"), " · Godot %s · F1 in game for debug tools" % Engine.get_version_info()["string"] if Net.dev_tools_enabled() else ""], UITheme.CAPTION, "bold", Color(UITheme.CARD, 0.9)), 5)  # hook: F2
-	foot.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	root.add_child(foot)
+	foot.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 18)
 	foot.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	foot.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	foot.position = Vector2(-20, -32)
-	root.add_child(foot)
 	_hints = UINav.hint_bar([["accept", "Select"], ["back", "Back"]], true)
 	_hints.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_hints.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -509,7 +508,7 @@ func _slot_row(info: Dictionary) -> HBoxContainer:
 	var play: Callable
 	match status:
 		Saves.ST_NONE:
-			text = "Slot %d — empty" % n
+			text = "Slot %d · empty" % n
 			play = func():
 				Saves.active_slot = slot
 				_new_game()
@@ -517,7 +516,7 @@ func _slot_row(info: Dictionary) -> HBoxContainer:
 			var when := "Day %d" % int(info["day"])
 			if String(info["phase"]) != "morning":
 				when += ", %s" % PHASE_LABELS.get(String(info["phase"]), "")
-			text = "Slot %d — %s · %s · %s" % [n, String(info["name"]), when, GameConst.money(float(info["money"]))]
+			text = "Slot %d · %s · %s · %s" % [n, String(info["name"]), when, GameConst.money(float(info["money"]))]
 			play = func():
 				Saves.active_slot = slot
 				main.start_offline(true)

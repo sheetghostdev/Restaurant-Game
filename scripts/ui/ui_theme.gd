@@ -280,6 +280,18 @@ static func primary(b: Button) -> Button:
 	return b
 
 
+## A tab in a row of tabs: the open one is filled teal (like a primary
+## button) so it reads at a glance; the others are plain buttons.
+static func tab_style(b: Button, active: bool) -> void:
+	for k in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		b.remove_theme_stylebox_override(k)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		b.remove_theme_color_override(c)
+	b.remove_theme_constant_override("outline_size")
+	if active:
+		primary(b)
+
+
 ## A destructive action (delete, let go): the same button with a tomato rim.
 static func danger(b: Button) -> Button:
 	var bx := button_boxes(CARD, BAD)

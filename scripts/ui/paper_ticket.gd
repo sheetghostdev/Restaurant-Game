@@ -7,6 +7,7 @@ extends PanelContainer
 
 const ICON := 46.0         ## dish picture
 const CHIP := 19.0         ## extra ingredient, beside the picture
+const NAME_SIZE := 15      ## the dish's name under its picture (never cut)
 const TILE_GAP := 8.0
 const TEETH := 6.0          ## torn bottom edge
 const PAPER := Color("fbf7ea")
@@ -26,7 +27,9 @@ static func estimate_width(dishes: Dictionary) -> float:
 	var n := 0
 	for code in dishes:
 		var r := Content.recipe(RecipeManager.parse_code(String(code))["recipe"])
-		w += ICON + (CHIP + 2.0 if r and not r.optional.is_empty() else 0.0)
+		var pic := ICON + (CHIP + 2.0 if r and not r.optional.is_empty() else 0.0)
+		var name_w := UITheme.font("bold").get_string_size(r.ticket_name() if r else String(code), HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE).x + 2.0
+		w += maxf(pic, name_w)
 		n += 1
 	w += TILE_GAP * maxi(n - 1, 0)
 	return maxf(w, 84.0)
@@ -95,9 +98,10 @@ func _dish_tile(code: String, count: int) -> Control:
 			chips.add_child(_chip(id, wanted.has(id)))
 		top.add_child(chips)
 	tile.add_child(top)
-	var nl := UITheme.label(r.ticket_name() if r else code, 15, "bold", Pal.UI_INK_SOFT)
-	nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var nl := UITheme.label(r.ticket_name() if r else code, NAME_SIZE, "bold", Pal.UI_INK_SOFT)
 	nl.custom_minimum_size = Vector2(ICON, 0)
+	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	top.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	tile.add_child(nl)
 	return tile
 

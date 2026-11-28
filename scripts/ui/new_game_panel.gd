@@ -80,7 +80,7 @@ func _ready() -> void:
 		var ld := l as LocationDef
 		if not ld.playable:
 			continue
-		var c := _card(ld.accent, ld.display_name, ld.tagline, _supply_line(ld), Vector2(352, 236), [], ld.description)
+		var c := _card(ld.accent, ld.display_name, ld.tagline, _supply_line(ld), Vector2(352, 266), [], ld.description)
 		var id: StringName = ld.id
 		c.pressed.connect(func(): _pick_location(id))
 		locs.add_child(c)
@@ -158,7 +158,7 @@ func _ready() -> void:
 	row.add_child(_kitchen_open)   # hook: T1
 	var host := UITheme.button("Host Online", func(): _go(true), 20)
 	row.add_child(host)
-	var go := UITheme.button("Open for Business!", func(): _go(false), 24)
+	var go := UITheme.primary(UITheme.button("Open for Business!", func(): _go(false), 24))   # style (V3): the main action
 	go.name = "Go"
 	_go_btn = go   # hook: T1
 	row.add_child(go)

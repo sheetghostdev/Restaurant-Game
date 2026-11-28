@@ -126,14 +126,15 @@ func _draw() -> void:
 		for j in 3:
 			var y := tc.y - 14 * k + j * 13 * k
 			draw_line(Vector2(tc.x - 70 * k + j * 8 * k, y + 6 * k), Vector2(tc.x - 36 * k, y), Color(ink, a), 4.0 * k, true)
-		# Steam curling up from the ribbon's right end.
-		var sc := o + Vector2(452, 34) * k
-		var pts := PackedVector2Array()
-		for j in 18:
-			var t := j / 17.0
-			pts.push_back(sc + Vector2(sin(t * TAU * 1.2) * 9 * k, -t * 46 * k))
-		draw_polyline(pts, Color(ink, a), 7.0 * k, true)
-		draw_polyline(pts, Color(UITheme.CARD, a), 3.5 * k, true)
+		# Three short wisps of steam rising off the ribbon.
+		for wsp in 3:
+			var sc := o + Vector2(300 + wsp * 26, 14) * k
+			var pts := PackedVector2Array()
+			for j in 10:
+				var t := j / 9.0
+				pts.push_back(sc + Vector2(sin(t * PI * 1.6 + wsp) * 4.5 * k, -t * (22.0 + wsp % 2 * 8.0) * k))
+			draw_polyline(pts, Color(ink, a * 0.85), 6.0 * k, true)
+			draw_polyline(pts, Color(UITheme.CARD, a), 2.5 * k, true)
 		# A couple of crumbs knocked off the C.
 		var cc := o + Vector2(48, 168) * k
 		for j in 3:

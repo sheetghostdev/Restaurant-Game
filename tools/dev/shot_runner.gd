@@ -7,6 +7,8 @@ extends Node
 ##      [--set=key=value]   (repeatable) override one setting after the preset, e.g. --set=msaa=2 --set=fxaa=false
 ##      [--win=1280x800] [--ui=1.4]   window size and interface scale
 ##      [--settings=N] open settings tab N (0 Display .. 5 Comfort), in the title menu or the pause menu
+##      [--scenario=prep|prep_folded|pause] [--results-end]   # hook: V3 (the Today panel open or folded,
+##      the pause menu, the results with the story told; --win=WxH now sizes the window too)
 
 const TestUtil := preload("res://tests/test_util.gd")   # hook: C2 (free floor for the menu2 scenario)
 

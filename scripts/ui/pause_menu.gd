@@ -16,6 +16,7 @@ var _people_card: PanelContainer
 var _locals: VBoxContainer
 var _sub: Label
 var _hints: Control
+var _settings_btn: Button
 
 
 func _ready() -> void:
@@ -54,7 +55,8 @@ func _ready() -> void:
 		close()
 		if hud:
 			hud.recipe_book.open()))
-	_list.add_child(UITheme.button("Settings & controls", _toggle_settings))
+	_settings_btn = UITheme.button("Settings & controls", _toggle_settings)
+	_list.add_child(_settings_btn)
 	GuideTipsLog.add_pause_buttons(self, _list)   # hook: T1 (tips log, "I know this", kitchen tools)
 	_list.add_child(UITheme.danger(UITheme.button("Quit to title", func():
 		close()
@@ -178,4 +180,4 @@ func _toggle_settings() -> void:
 	if _settings.visible:
 		_settings.focus_first.call_deferred()
 	else:
-		(_list.get_child(0) as Button).grab_focus.call_deferred()
+		_settings_btn.grab_focus.call_deferred()   # back where it was opened
