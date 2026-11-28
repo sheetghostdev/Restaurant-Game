@@ -395,7 +395,7 @@ static func _menu2_items(s) -> void:
 		["Cold", "Soft", "Melted", "Browned", "Burnt"],
 		[0.4, 0.75, 1.15, 1.5, 99.0],
 		[0.1, 0.5, 1.0, 0.6, 0.0],
-		[white, Color("fff6d8"), Color("ffe08a"), Color("d9923a"), Color("3a2418")],
+		[white, Color("fff0c0"), Color("ffc848"), Color("d9822a"), Color("3a2418")],
 		2, 1.3, 2.0)
 	var battered: CookProfile = s._cook(&"fryer", 1.0 / 8.0,
 		["Raw batter", "Pale", "Golden", "Dark", "Burnt"],

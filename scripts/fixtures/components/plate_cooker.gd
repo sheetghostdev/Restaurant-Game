@@ -16,6 +16,29 @@ func auto_refuse(it: Item) -> String:
 	return ""
 
 
+## A plate that has something to do here goes in the slot (as a player's
+## GRAB would put it).
+func auto_insert(it: Item) -> bool:
+	if auto_refuse(it) != "" or not fixture.is_working():
+		return false
+	return Automation.slot_insert(fixture.slot(slot_index), it)
+
+
+## Only a plate whose content has reached its perfect stage leaves.
+func auto_extract() -> Item:
+	var s := fixture.slot(slot_index)
+	if s == null or s.item == null or auto_keeps(s.item):
+		return null
+	return s.take()
+
+
+func auto_peek() -> String:
+	var s := fixture.slot(slot_index)
+	if s == null or s.item == null or auto_keeps(s.item):
+		return ""
+	return Automation.kind_key(s.item)
+
+
 func _process(delta: float) -> void:
 	if heat != &"chill":
 		super._process(delta)

@@ -267,7 +267,7 @@ static func _spaghetti_nest(b: MeshBuilder) -> void:
 
 
 static func _pasta_sauce(b: MeshBuilder) -> void:
-	b.sphere(Vector3(0, 0.012, 0), Vector3(0.062, 0.022, 0.062), Color("d6382c"), 1, Color("ea5a44"), 0.1, 4)
+	b.sphere(Vector3(0, 0.012, 0), Vector3(0.062, 0.024, 0.062), Color("d6382c"), 2, Color("ea5a44"), 0.06, 4)
 	for k in 4:
 		var a := k * 1.6 + 0.5
 		b.sphere(Vector3(cos(a) * 0.05, 0.004, sin(a) * 0.05), Vector3(0.02, 0.01, 0.015), Color("d6382c"))
@@ -644,7 +644,7 @@ static func _chips(b: MeshBuilder, n: int, spread: float) -> void:
 		var rr := rng.randf() * spread
 		b.push_at(Vector3(cos(a) * rr, 0.012 + (k % 3) * 0.016, sin(a) * rr), rng.randf() * TAU, Vector3.ONE, rng.randf_range(-0.35, 0.35), rng.randf_range(-0.3, 0.3))
 		var tri := PackedVector2Array([Vector2(-0.04, -0.03), Vector2(0.045, 0.0), Vector2(-0.04, 0.032)])
-		b.extrude(tri, 0.0, 0.007, Color("e8b84c").lightened(rng.randf() * 0.12), Color("f2cc6a"))
+		b.extrude(tri, 0.0, 0.007, Color("d8a03c").lightened(rng.randf() * 0.12), Color("e8b84c"))
 		b.pop()
 
 
@@ -674,10 +674,11 @@ static func _jalapeno(b: MeshBuilder) -> void:
 
 
 static func _jalapeno_rings(b: MeshBuilder, n: int, spread: float) -> void:
+	var rng := _rng(12)
 	for k in n:
-		var a := TAU * k / maxf(n, 1) + 0.4
-		var rr := spread * (0.5 if n > 3 else 0.8) * (0.6 + 0.4 * (k % 2))
-		b.push_at(Vector3(cos(a) * rr, (k % 2) * 0.006, sin(a) * rr), a)
+		var a := rng.randf() * TAU
+		var rr := sqrt(rng.randf()) * spread * (1.0 if n > 3 else 0.6)
+		b.push_at(Vector3(cos(a) * rr, 0.012 + (k % 3) * 0.008, sin(a) * rr), a, Vector3.ONE, rng.randf_range(-0.3, 0.3), rng.randf_range(-0.3, 0.3))
 		ModelsProps._tube(b, 0.0, 0.026, 0.01, 0.008, Color("3f9a3a") if k % 2 == 0 else Color("5cb84a"), 8)
 		b.pop()
 

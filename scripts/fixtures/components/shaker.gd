@@ -83,6 +83,34 @@ func perform(actor: Node, verb: int, delta: float) -> bool:
 	return true
 
 
+# --- Machines: ingredients in, strained glasses out ---------------------------
+
+func auto_refuse(it: Item) -> String:
+	if it is FoodItem:
+		if batch() != null:
+			return "still has a drink in it"
+		if (it as FoodItem).spoiled:
+			return "won't take spoiled food"
+		return "" if fits(kind, it.def_id, added) else "doesn't take that"
+	if it is DishItem:
+		if out_slot().item != null or not accepts_dish(it as DishItem):
+			return "has no drink ready to strain"
+		return ""
+	return "only takes cocktail ingredients and clean glasses"
+
+
+## A strained glass is the only thing that leaves.
+func auto_peek() -> String:
+	var s := out_slot()
+	if s and s.item is DishItem and is_finished(s.item as DishItem):
+		return Automation.kind_key(s.item)
+	return ""
+
+
+func auto_keeps(_it: Item) -> bool:
+	return false
+
+
 func _shake(amount: float, r: ItemDef) -> void:
 	_active = 0.25
 	work += amount

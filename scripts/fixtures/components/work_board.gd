@@ -147,6 +147,11 @@ func auto_peek() -> String:
 	return Automation.kind_key(p) if p and not is_raw(p) else ""
 
 
+## Half-worked food stays on the board.
+func auto_keeps(it: Item) -> bool:
+	return it == piece() and is_raw(it)
+
+
 func server_tick(delta: float) -> void:
 	_active = maxf(_active - delta, 0.0)
 	var p := piece()

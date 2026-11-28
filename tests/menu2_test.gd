@@ -1031,6 +1031,11 @@ func t_machines_parlor() -> void:
 	check(Automation.try_extract(pot) == null and Automation.peek_key(pot) == "", "nothing comes out raw")
 	await until(func(): return not pc.drained.is_empty(), 25.0)
 	check(not pc.drained.is_empty(), "a machine-fed pot lifted its own basket")
+	var saved := pot.get_state()
+	var was := pc.drained.duplicate()
+	pc.drained.clear()
+	pot.set_state(saved)
+	check(pc.drained == was and pc.machine_fed, "a lifted basket survives a save and load")
 	var nest := Automation.try_extract(pot) as FoodItem
 	check(nest != null and nest.def_id == &"spaghetti" and nest.stage() >= 2, "Al Dente spaghetti comes out (%s)" % (nest.display_name() if nest else "nothing"))
 	# A basket the player lifted too early is firm: machines leave it.
