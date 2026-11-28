@@ -11,6 +11,9 @@
 #       one rendered run (xvfb + lavapipe): adds draw calls and primitives.
 #   tools/dev/perf/perf.sh net [runs] [runner args...]
 #       a host and a client process (4 players); both report.
+#   tools/dev/perf/perf.sh loading [--no-loading] [--quality=P] [--shot=card.png]
+#       rendered: the loading card's length and longest frame, then the
+#       first-appearance hitches in play (fire, a new dish, new guests).
 #   tools/dev/perf/perf.sh days [N]
 #       N whole days with the soak bots: nodes, orphans, objects, memory per day.
 #   tools/dev/perf/perf.sh all [runs]
@@ -117,6 +120,13 @@ case "$cmd" in
 			[ -s "$cj" ] && files+=("$cj")
 		done
 		[ "${#files[@]}" -gt 0 ] && summary "${files[@]}" ;;
+	loading)
+		"$GDSH" import
+		icd=/opt/lavapipe/lvp_icd.json
+		[ -f "$icd" ] && export VK_ICD_FILENAMES="$icd"
+		export XDG_DATA_HOME="$ROOT/.godot/xdg/data" XDG_CONFIG_HOME="$ROOT/.godot/xdg/config" XDG_CACHE_HOME="$ROOT/.godot/xdg/cache"
+		GD="${GODOT:-${MISE_TOOLS:-$HOME/.cache/mise-tools}/Godot_v4.7.2-stable_linux.x86_64}"
+		timeout "${TMO:-900}" xvfb-run -a -s "-screen 0 1600x900x24" "$GD" --path . --resolution 1600x900 res://tools/dev/perf/loading_probe.tscn -- "$@" 2>&1 | grep -E "^LOAD|^saved|SCRIPT ERROR" ;;
 	days)
 		n="${1:-10}"
 		"$GDSH" import

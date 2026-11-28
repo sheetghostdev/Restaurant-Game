@@ -116,6 +116,12 @@ func _ready() -> void:
 	if scenario == "days":
 		await _run_days()
 		return
+	if scenario == "hitches":
+		await _run_hitches()
+		return
+	if scenario == "churn":
+		await _run_churn()
+		return
 	PerfProbe.on = probe
 	await _wait_real(warm)
 	_begin_measure()
@@ -152,6 +158,8 @@ func _build() -> bool:
 		"station": return await _build_rush("orbital", "bar", [&"beer", &"wings"])
 		"net": return await _build_net()
 		"days": return await _build_days()
+		"hitches": return true
+		"churn": return await _build_days()
 	return false
 
 
@@ -393,6 +401,7 @@ func _begin_measure() -> void:
 
 ## Called by _FrameEnd at the end of every frame.
 func on_frame(busy_us: int, proc_us: int, phys_us: int, phys_scripts_us: int, steps: int) -> void:
+	_frame_busy = busy_us / 1000.0
 	var sl := slow_ms if slow_client_ms <= 0.0 or not is_client else slow_client_ms
 	if sl > 0.0:
 		OS.delay_usec(int(sl * 1000.0))
@@ -526,6 +535,150 @@ func _guests() -> int:
 
 
 # -----------------------------------------------------------------------------
+# Hitches: what the frames cost when something big happens
+# -----------------------------------------------------------------------------
+
+var _frame_busy := 0.0     ## ms of the last frame (kept even when not measuring)
+var _hitch := {}
+
+
+## The worst frame (busy ms) among the next `frames` frames.
+func _worst_next(frames := 6) -> float:
+	var worst := 0.0
+	for i in frames:
+		await get_tree().process_frame
+		worst = maxf(worst, _frame_busy)
+	return worst
+
+
+func _note(what: String, call_ms: float, frame_ms: float) -> void:
+	_hitch[what] = {"call_ms": snappedf(call_ms, 0.01), "worst_frame_ms": snappedf(frame_ms, 0.01)}
+	print("PERF HITCH %-34s call %8.2f ms   worst frame %8.2f ms" % [what, call_ms, frame_ms])
+
+
+func _run_hitches() -> void:
+	var models := {}
+	# First appearance of every model (built on first use, then cached).
+	var keys := {}
+	for d in Content.items.values():
+		for k in [d.model, d.base_model]:
+			if k != &"":
+				keys[k] = true
+	for d in Content.fixtures.values():
+		if d.model != &"":
+			keys[d.model] = true
+	var total := 0.0
+	for k in keys:
+		var t0 := Time.get_ticks_usec()
+		Models.mesh(k)
+		var ms := (Time.get_ticks_usec() - t0) / 1000.0
+		models[String(k)] = ms
+		total += ms
+	var top := models.keys()
+	top.sort_custom(func(a, b): return models[a] > models[b])
+	print("PERF HITCH models: %d keys, %.0f ms to build them all; slowest: %s" % [keys.size(), total, ", ".join(top.slice(0, 8).map(func(k): return "%s %.1f" % [k, models[k]]))])
+	_hitch["models_total_ms"] = total
+	_hitch["models_slowest"] = top.slice(0, 10).map(func(k): return [k, models[k]])
+	# A world to make things happen in: grown Main Street with its line.
+	await _build_rush("main_street", "diner", [&"burger"])
+	w.day.held = false
+	await _wait_real(3.0)
+	var t := 0.0
+	# New guests: each is a new look (a mesh assembled for them).
+	var t0 := Time.get_ticks_usec()
+	var g := w.customers.spawn_group(Content.archetype(&"family"), true)
+	_note("a new group of guests", (Time.get_ticks_usec() - t0) / 1000.0, await _worst_next())
+	# Panels.
+	var p: PlayerCharacter = w.players()[0]
+	t0 = Time.get_ticks_usec()
+	Events.catalog_requested.emit(p, "")
+	_note("the catalog opens (first time)", (Time.get_ticks_usec() - t0) / 1000.0, await _worst_next())
+	if w.hud and w.hud.catalog:
+		w.hud.catalog.close()
+	await _wait_real(0.5)
+	t0 = Time.get_ticks_usec()
+	Events.catalog_requested.emit(p, "")
+	_note("the catalog opens (again)", (Time.get_ticks_usec() - t0) / 1000.0, await _worst_next())
+	if w.hud and w.hud.catalog:
+		w.hud.catalog.close()
+	if w.hud and w.hud.recipe_book:
+		t0 = Time.get_ticks_usec()
+		w.hud.recipe_book.open()
+		_note("the recipe book opens", (Time.get_ticks_usec() - t0) / 1000.0, await _worst_next())
+		w.hud.recipe_book.close()
+	await _wait_real(0.5)
+	# A late joiner's snapshot (host side): every entity's record, encoded.
+	t0 = Time.get_ticks_usec()
+	var recs := []
+	for id in w.entities:
+		var e = w.entities[id]
+		if is_instance_valid(e):
+			recs.push_back(w.replicator.record(e))
+	var bytes := var_to_bytes(recs).size()
+	_note("late joiner snapshot (%d entities, %d KB)" % [recs.size(), bytes / 1024], (Time.get_ticks_usec() - t0) / 1000.0, 0.0)
+	# The end of service, the results, the evening, the next morning.
+	w.customers.clear_all()
+	w.day.elapsed = w.format.service_seconds
+	_note("service ends (closing)", 0.0, await _worst_next(10))
+	await TU.until(get_tree(), func(): return w.day.can_finish_day() or w.day.phase != GameConst.Phase.CLOSING, 60.0, "the last guests to go")
+	if w.day.phase == GameConst.Phase.CLOSING:
+		t0 = Time.get_ticks_usec()
+		w.day.finish_day()
+		_note("the day's results (autosave)", (Time.get_ticks_usec() - t0) / 1000.0, await _worst_next(10))
+	if w.day.phase == GameConst.Phase.RESULTS:
+		t0 = Time.get_ticks_usec()
+		w.day.continue_from_results()
+		_note("the evening (autosave)", (Time.get_ticks_usec() - t0) / 1000.0, await _worst_next(10))
+	if w.day.phase == GameConst.Phase.EVENING:
+		t0 = Time.get_ticks_usec()
+		w.day.start_next_day()
+		_note("day rollover: the next morning", (Time.get_ticks_usec() - t0) / 1000.0, await _worst_next(10))
+	# An explicit save at the safe point, in its parts.
+	if Saves.can_save_now(w):
+		t0 = Time.get_ticks_usec()
+		var data := w.make_save()
+		var t1 := Time.get_ticks_usec()
+		var text := JSON.stringify(data, "\t")
+		var t2 := Time.get_ticks_usec()
+		Saves.write_data(data)
+		var t3 := Time.get_ticks_usec()
+		print("PERF HITCH save: make_save %.1f ms, to text %.1f ms, write+verify %.1f ms (%d KB)" % [(t1 - t0) / 1000.0, (t2 - t1) / 1000.0, (t3 - t1) / 1000.0, text.length() / 1024])
+		_hitch["save_parts_ms"] = [(t1 - t0) / 1000.0, (t2 - t1) / 1000.0, (t3 - t1) / 1000.0]
+		_hitch["save_kb"] = text.length() / 1024
+	# Opening service again: the doors, the first guests.
+	t0 = Time.get_ticks_usec()
+	w.day.open_restaurant()
+	_note("service starts", (Time.get_ticks_usec() - t0) / 1000.0, await _worst_next(10))
+	if json_path != "":
+		var f := FileAccess.open(json_path, FileAccess.WRITE)
+		if f:
+			f.store_string(JSON.stringify({"scenario": "hitches", "hitches": _hitch}, "  "))
+	_quit(0)
+
+
+## Guests come and go (and dishes are made and thrown away) over and over,
+## nothing else: memory and objects should not climb (--days=N rounds).
+func _run_churn() -> void:
+	w.debug_command("start_service", [])
+	w.day.held = true
+	for round in days:
+		for k in 8:
+			w.customers.spawn_group(Content.archetype([&"family", &"tourists", &"work_crew", &"regular_folks"][k % 4]), true)
+		for k in 20:
+			var d := w.spawn_item(&"dishware", {"p": 1, "c": [{"id": "bun", "ck": 0.0}, {"id": "patty", "ck": 0.5}]}, {"none": true})
+			d.place_on_floor(Vector3(10 + k * 0.3, 0, 6))
+		await TU.sim(get_tree(), 3.0)
+		for e in w.entities.values():
+			if is_instance_valid(e) and e is DishItem:
+				w.despawn(e)
+		w.customers.clear_all()
+		for i in 20:
+			await get_tree().process_frame
+		print("PERF CHURN %d nodes=%d orphans=%d objects=%d resources=%d mem=%.2fMB" % [round, Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT), Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0])
+	_quit(0)
+
+
+# -----------------------------------------------------------------------------
 # Long sessions: whole days with the soak bots
 # -----------------------------------------------------------------------------
 
@@ -546,9 +699,15 @@ func _run_days() -> void:
 			"memory_mb": Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
 			"entities": w.entities.size(),
 			"money": w.economy.money,
+			"save_kb": var_to_bytes(w.make_save()).size() / 1024.0,
 		}
+		var parts := {}
+		for n in w.get_node("Systems").get_children():
+			if n.has_method("save_data"):
+				parts[String(n.name)] = var_to_bytes(n.save_data()).size() / 1024.0
+		s["systems_kb"] = parts
 		samples.push_back(s)
-		print("PERF DAY %d nodes=%d orphans=%d objects=%d resources=%d mem=%.1fMB entities=%d" % [s["day"], s["nodes"], s["orphans"], s["objects"], s["resources"], s["memory_mb"], s["entities"]])
+		print("PERF DAY %d nodes=%d orphans=%d objects=%d resources=%d mem=%.1fMB entities=%d save=%.0fKB %s" % [s["day"], s["nodes"], s["orphans"], s["objects"], s["resources"], s["memory_mb"], s["entities"], s["save_kb"], JSON.stringify(parts)])
 	if json_path != "":
 		var f := FileAccess.open(json_path, FileAccess.WRITE)
 		if f:
@@ -561,6 +720,10 @@ func _play_day() -> void:
 	await TU.sim(get_tree(), 3.0)
 	if w.day.phase == GameConst.Phase.MORNING:
 		w.day.open_restaurant()
+	if "--no-guests" in OS.get_cmdline_user_args():
+		w.customers.schedule.clear()
+		w.customers.clear_all()
+		w.day.elapsed = w.format.service_seconds
 	var p: PlayerCharacter = w.players()[0]
 	p.input_override = true
 	var guard := 0
