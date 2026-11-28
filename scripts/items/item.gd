@@ -68,6 +68,11 @@ func rebuild_visual() -> void:
 	_build_model()
 	visual.scale = Vector3.ONE * visual_scale()
 	refresh_visual()
+	if WorldLook.tier() == 0:
+		# Low graphics: small things cast no shadow (a shadow pass per
+		# dish, crate and patty adds up on integrated graphics: Q1).
+		for mi in _mesh_instances(visual):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _build_model() -> void:

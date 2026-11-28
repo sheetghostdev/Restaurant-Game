@@ -204,6 +204,8 @@ func _build_town() -> void:
 	var wm := MeshInstance3D.new()
 	wm.name = "Houses"
 	wm.mesh = walls.commit(Models.mat_main())
+	if tier == 0:
+		wm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # Low: no shadow pass for the town (Q1)
 	add_child(wm)
 	_window_mat = StandardMaterial3D.new()
 	_window_mat.albedo_color = Color("3b4a5a")
@@ -418,6 +420,8 @@ func _scatter(items: Array) -> void:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "Scenery_%s" % key
 		mmi.multimesh = mm
+		if WorldLook.tier() == 0:
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # Low: scenery casts no shadow (Q1)
 		add_child(mmi)
 		if key == &"lamp_post" and WorldLook.tier() >= 2:
 			# Their lamps light up with the street's own (StreetLife flickers
