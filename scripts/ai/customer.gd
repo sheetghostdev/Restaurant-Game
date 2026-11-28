@@ -48,13 +48,20 @@ func _ready() -> void:
 	rig = CharacterRig.new()
 	add_child(rig)
 	if not appearance.is_empty():
-		rig.build(appearance)
+		rig.build(dressed())
 
 
 func setup_look(app: Dictionary) -> void:
 	appearance = app
 	if rig:
-		rig.build(app)
+		rig.build(dressed())
+
+
+## What this guest wears: the basic look the manager rolled, dressed for
+## their type (the same on every screen).
+func dressed() -> Dictionary:
+	var type_id: StringName = archetype.id if archetype else (&"inspector" if def_id == &"inspector" else &"regular_folks")
+	return CharacterLooks.dress_guest(type_id, appearance)
 
 
 func held() -> Item:
@@ -166,16 +173,55 @@ func _process(delta: float) -> void:
 	var moving := is_walking() if Net.is_authority() else global_position.distance_to(_target_pos) > 0.03
 	rig.speed = (speed / 4.5) * 1.6 if moving else 0.0
 	rig.mood = mood
-	rig.appearance["seated"] = seated
-	if moving:
-		rig.anim = CharacterRig.Anim.WALK
-	else:
-		rig.anim = anim
-	position.y = 0.06 if seated else 0.0
+	rig.seated = seated
+	rig.anim = _visual_anim(moving)
+	rig.delight = bubble == "happy" or anim == CharacterRig.Anim.CHEER
+	position.y = 0.0
 	_update_bubble()
 	_update_wanted(delta)
 	if mood < 0.25 and fmod(Time.get_ticks_msec() * 0.001, 1.0) < delta * 2.0 and world:
 		world.fx.steam(global_position + Vector3(0, 1.45, 0), 0.5, Color("ff8a6a"), true)
+
+
+## What the body shows. The host only says "sitting", "reading", "waiting";
+## each screen turns that into chatting, checking a phone, crossed arms and
+## a tapping foot when it takes too long, a storming walk out, and so on.
+func _visual_anim(moving: bool) -> int:
+	var A := CharacterRig.Anim
+	if moving:
+		return A.UPSET if bubble == "angry" else A.WALK
+	var t := Time.get_ticks_msec() * 0.001 + float(net_id % 97) * 1.37
+	var carry: StringName = rig.look.get("carry", &"")
+	var solo := archetype != null and archetype.group_max <= 1
+	rig.look_yaw = 0.0
+	match anim:
+		A.THINK:
+			return A.READ if seated else A.THINK
+		A.SIT:
+			if bubble == "pay":
+				return A.PAY
+			if bubble == "happy":
+				return A.SIT
+			if mood < 0.45:
+				return A.IMPATIENT
+			if bubble.begins_with("r:") or bubble == "order":
+				if carry == &"phone" and fmod(t, 12.0) < 8.0:
+					return A.PHONE
+				if carry == &"pad" and fmod(t, 10.0) < 6.0:
+					return A.THINK
+				if not solo and fmod(t, 9.0) < 5.5:
+					rig.look_yaw = sin(t * 0.5) * 0.55
+					return A.TALK
+			return A.SIT
+		A.IDLE:
+			if mood < 0.5 and bubble != "happy":
+				return A.IMPATIENT
+			if carry == &"phone" and fmod(t, 14.0) < 9.0:
+				return A.PHONE
+			if not solo and fmod(t, 11.0) < 4.0:
+				rig.look_yaw = sin(t * 0.7) * 0.6
+				return A.TALK
+	return anim
 
 
 ## When a local player carries a finished dish this guest is waiting for,
@@ -198,7 +244,8 @@ func _update_wanted(delta: float) -> void:
 				for mi in Item._mesh_instances(_want_ring):
 					mi.material_override = Models.mat_unshaded(col)
 	if _bubble_node:
-		var pulse := 1.0 + (0.18 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)) if _want > 0 else 0.0)
+		var calm: bool = Settings.reduce_flashing()
+		var pulse := 1.0 + (0.18 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)) if _want > 0 and not calm else (0.12 if _want > 0 else 0.0))
 		_bubble_node.scale = Vector3.ONE * pulse
 
 
@@ -221,9 +268,12 @@ func _held_match() -> int:
 
 
 func _update_bubble() -> void:
+	var y := (rig.head_top() if rig else 1.5) + 0.62
 	if bubble == _bubble_key:
 		if _bubble_node:
-			_bubble_node.position.y = 1.75 + sin(Time.get_ticks_msec() * 0.004 + net_id) * 0.04
+			_bubble_node.position.y = y + sin(Time.get_ticks_msec() * 0.004 + net_id) * 0.04
+			if _bubble_node is ThoughtBubble and ThoughtBubble.has_dial(bubble):
+				(_bubble_node as ThoughtBubble).set_patience(mood)
 		return
 	_bubble_key = bubble
 	if _bubble_node:
@@ -232,7 +282,9 @@ func _update_bubble() -> void:
 	if bubble == "":
 		return
 	_bubble_node = ThoughtBubble.make(bubble)
-	_bubble_node.position = Vector3(0, 1.75, 0)
+	_bubble_node.position = Vector3(0, y, 0)
+	if ThoughtBubble.has_dial(bubble):
+		(_bubble_node as ThoughtBubble).set_patience(mood)
 	add_child(_bubble_node)
 
 

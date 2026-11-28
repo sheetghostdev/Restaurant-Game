@@ -110,10 +110,11 @@ func _ready() -> void:
 	hand.owner_entity = self
 	hand.index = 0
 	_build_look()
+	CharacterMoves.watch(self)   # hook: V1
 
 
 func _build_look() -> void:
-	rig.build(appearance_for(player_index))
+	rig.build(CharacterLooks.player(player_index, CharacterMoves.cosmetics_of(self)))   # hook: V1
 	var col := actor_color()
 	ring.mesh = Models.mesh(&"ring")
 	ring.material_override = Models.mat_unshaded(Color(col.r, col.g, col.b, 0.85), true)
@@ -122,29 +123,9 @@ func _build_look() -> void:
 	tag.font = load("res://art/fonts/Rubik-Bold.ttf")
 
 
+## The classic look for a player slot (cosmetics are added in _build_look).
 static func appearance_for(index: int) -> Dictionary:
-	var col := Pal.player_color(index)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7919 * (index + 3)
-	var hats := [&"chef", &"cap", &"bandana", &"beanie", &"chef", &"cap"]
-	var styles := [&"short", &"bun", &"spiky", &"long", &"pony", &"curly"]
-	var app := {
-		"skin": Pal.SKIN_TONES[(index * 2 + 1) % Pal.SKIN_TONES.size()],
-		"hair": Pal.HAIR_COLORS[(index * 3) % 5],
-		"hair_style": styles[index % styles.size()],
-		"shirt": Color("f4f1ea"),
-		"pants": Color("3d4147"),
-		"shoes": col.darkened(0.15),
-		"apron": col,
-		"hat": hats[index % hats.size()],
-		"hat_color": col,
-		"glasses": index == 3,
-		"mustache": index == 4,
-		"accessory": &"bowtie" if index == 5 else &"",
-	}
-	if app["hat"] == &"chef":
-		app["hat_color"] = col
-	return app
+	return CharacterLooks.player(index)   # hook: V1
 
 
 # -----------------------------------------------------------------------------
@@ -503,6 +484,8 @@ func _update_anim(delta: float) -> void:
 	rig.speed = clampf(hv.length() / WALK_SPEED, 0.0, 1.4)
 	rig.carrying = held() != null or carried_fixture != null
 	rig.heavy = carried_fixture != null or (held() != null and held().is_heavy())
+	rig.held_kind = CharacterMoves.held_kind(held(), carried_fixture)   # hook: V1
+	rig.dashing = _dash_t > 0.0 or _remote_fast > DASH_COOLDOWN - 0.15   # hook: V1
 	if _action_timer > 0.0:
 		_action_timer -= delta
 		rig.anim = action_anim
@@ -542,6 +525,7 @@ func get_state() -> Dictionary:
 	# The input device only matters on the machine that owns the player.
 	if peer_id == Net.my_id():
 		d["dev"] = device
+	d["cos"] = CharacterMoves.cosmetics_of(self)   # hook: V1
 	return d
 
 
@@ -549,6 +533,7 @@ func set_state(d: Dictionary) -> void:
 	player_index = d.get("i", player_index)
 	peer_id = d.get("peer", peer_id)
 	player_name = d.get("n", player_name)
+	CharacterMoves.read_state(self, d)   # hook: V1
 	if peer_id == Net.my_id():
 		if d.has("dev"):
 			device = d["dev"]

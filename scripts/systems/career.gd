@@ -100,7 +100,7 @@ const MILESTONES := [
 	{"id": "day_7", "kind": "day", "at": 7, "title": "First Week", "text": "Seven days open and still standing.", "reward": 150.0, "cosmetic": "apron_green"},
 	{"id": "day_14", "kind": "day", "at": 14, "title": "Two Weeks Strong", "text": "The neighbours can't remember the place before you.", "reward": 300.0, "cosmetic": "hat_paper"},
 	{"id": "day_30", "kind": "day", "at": 30, "title": "A Month of Service", "text": "A fixture of the street.", "reward": 500.0, "cosmetic": "badge_calendar"},
-	{"id": "served_100", "kind": "served", "at": 100, "title": "100 Guests", "text": "A hundred people fed.", "reward": 100.0, "cosmetic": ""},
+	{"id": "served_100", "kind": "served", "at": 100, "title": "100 Guests", "text": "A hundred people fed.", "reward": 100.0, "cosmetic": "hat_propeller"},   # hook: V1
 	{"id": "served_500", "kind": "served", "at": 500, "title": "500 Guests", "text": "Half a thousand happy-ish customers.", "reward": 250.0, "cosmetic": "apron_denim"},
 	{"id": "served_1000", "kind": "served", "at": 1000, "title": "1,000 Guests", "text": "A thousand meals out of this kitchen.", "reward": 400.0, "cosmetic": "hat_tall"},
 	{"id": "legendary", "kind": "ending", "at": 0, "title": "Legendary!", "text": "The Grand Review is in: this restaurant is legendary.", "reward": 1500.0, "cosmetic": "hat_crown", "medal": "gold"},

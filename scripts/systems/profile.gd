@@ -46,6 +46,8 @@ const COSMETICS := {
 	&"hat_tall": {"kind": "hat", "name": "Tall Toque", "how": "Serve 1,000 guests in one restaurant", "color": "ffffff"},
 	&"hat_captain": {"kind": "hat", "name": "Captain's Cap", "how": "Complete the Franchise Tour", "color": "3d4f7a"},
 	&"hat_crown": {"kind": "hat", "name": "Golden Crown", "how": "Make a restaurant legendary", "color": "f2b630"},
+	&"hat_beanie": {"kind": "hat", "name": "Woolly Beanie", "how": "Always available", "color": "b5492e"},   # hook: V1
+	&"hat_propeller": {"kind": "hat", "name": "Propeller Cap", "how": "Serve 100 guests in one restaurant", "color": "f2c230"},   # hook: V1
 	&"apron_white": {"kind": "apron", "name": "White Apron", "how": "Always available", "color": "f4f1ea"},
 	&"apron_red": {"kind": "apron", "name": "Tomato Apron", "how": "Reach 2 stars", "color": "d24a3c"},
 	&"apron_blue": {"kind": "apron", "name": "Sky Apron", "how": "Reach 3 stars", "color": "3d7fd1"},
@@ -55,6 +57,7 @@ const COSMETICS := {
 	&"apron_silver": {"kind": "apron", "name": "Silver Apron", "how": "Win any silver medal", "color": "b8bec6"},
 	&"apron_black": {"kind": "apron", "name": "Midnight Apron", "how": "Win a gold medal", "color": "22201f"},
 	&"apron_gold": {"kind": "apron", "name": "Gold Apron", "how": "Win gold medals in three places", "color": "f2b630"},
+	&"apron_gingham": {"kind": "apron", "name": "Gingham Apron", "how": "Always available", "color": "d24a3c"},   # hook: V1
 	&"badge_none": {"kind": "badge", "name": "No badge", "how": "Always available"},
 	&"badge_bronze": {"kind": "badge", "name": "Bronze Pin", "how": "Win any bronze medal", "color": "c07a3e"},
 	&"badge_silver": {"kind": "badge", "name": "Silver Pin", "how": "Win any silver medal", "color": "b8bec6"},
@@ -63,7 +66,7 @@ const COSMETICS := {
 	&"badge_calendar": {"kind": "badge", "name": "Calendar Pin", "how": "Keep a restaurant open for 30 days", "color": "6b5d52"},
 	&"badge_heart": {"kind": "badge", "name": "Heart Pin", "how": "Bounce back after a rough day", "color": "e79ac7"},
 }
-const DEFAULTS := [&"hat_none", &"apron_white", &"badge_none"]
+const DEFAULTS := [&"hat_none", &"apron_white", &"badge_none", &"hat_beanie", &"apron_gingham"]   # hook: V1 (last two)
 
 var path := PATH
 var data := {}

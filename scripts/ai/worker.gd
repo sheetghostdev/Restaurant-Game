@@ -41,17 +41,10 @@ func _ready() -> void:
 	_build_look()
 
 
+## A uniform that says the job (see CharacterLooks.staff).
 func _build_look() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = net_id * 31 + 7
-	var app := CharacterRig.random_appearance(rng)
 	var uniform := staff_def.uniform if staff_def else Color("8a9aa8")
-	app["shirt"] = Color("e8e4dc")
-	app["apron"] = uniform
-	app["hat"] = &"cap"
-	app["hat_color"] = uniform
-	app["pants"] = Color("4a4f57")
-	rig.build(app)
+	rig.build(CharacterLooks.staff(staff_def.role if staff_def else role, uniform, net_id * 31 + 7))
 
 
 func setup(def: StaffDef) -> void:
@@ -240,6 +233,7 @@ func _process(delta: float) -> void:
 	rig.speed = 0.5 if moving else 0.0
 	rig.carrying = held() != null
 	rig.heavy = held() != null and held().is_heavy()
+	rig.held_kind = CharacterMoves.held_kind(held())
 	if _anim_t > 0.0:
 		_anim_t -= delta
 		rig.anim = _anim
