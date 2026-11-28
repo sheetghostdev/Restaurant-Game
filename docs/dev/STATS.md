@@ -39,8 +39,8 @@ the same numbers. Stats are never saved.
 | `bin_capacity` | add | `TrashBin.capacity` 12 (large bin 26) | `TrashBin.capacity` getter | Bigger Bin Bags (+4/level) |
 | `staff_speed` | mul | `StaffDef.work_speed` and `walk_speed` | `Worker.work_speed` / `Worker.speed` getters | Staff Training (+10%/level) |
 | `staff_wage` | mul | `StaffDef.daily_wage` | `StaffManager.pay_wages`, catalog | Staff Canteen (−10%/level) |
-| `belt_speed` | mul | `Conveyor.travel_time` 1.1 s; bridge 1.1 s; splitter, sorter and buffer shelf 0.8 s | their `travel_time` getters (see `docs/dev/MACHINES.md`) | Belt Gearbox (+25%/level) |
-| `arm_speed` | mul | `Grabber.interval` 1.4 s (grabber, long and smart arms); `Hopper.interval` 1.4 s | their `interval` getters | Servo Motors (+20%/level) |
+| `belt_speed` | mul | `Conveyor.travel_time` 1.1 s; bridge 1.1 s; splitter, sorter and buffer shelf 0.8 s; order valve 0.8 s, overhead rail 1.1 s (A2) | their `travel_time` getters (see `docs/dev/MACHINES.md`) | Belt Gearbox (+25%/level) |
+| `arm_speed` | mul | `Grabber.interval` 1.4 s (grabber, long and smart arms; clockwork arm 2.1 s); `Hopper.interval` 1.4 s (and the ice-box larder); A2: `DishDispenser.interval` 1.2 s, `ScoopArm.interval` 2.6 s, `Assembler.place_time` 0.6 s a layer | their `interval` / `place_time` getters | Servo Motors (+20%/level) |
 | `guests` | mul | groups from `CustomerManager.expected_groups` (see PROGRESSION.md) | `CustomerManager.expected_groups` | crew size (source `crew`, ×0.70 solo … ×1.85 for six), easing (source `comeback`, ×0.8 / ×0.65) |
 | `rep_loss` | mul | stars lost per walkout (0.12 × weight) and for unhappy guests | `DayManager.record_group` | easing (source `comeback`, ×0.8 / ×0.65) |
 | `player_speed` | mul | player move speed | `player_character.gd`: walk speed and dash speed (so dash distance); the network movement limits scale with it | nothing yet |

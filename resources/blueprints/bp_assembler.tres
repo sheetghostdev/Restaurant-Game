@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BlueprintDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/blueprint_def.gd" id="1_gjcmn"]
+
+[resource]
+script = ExtResource("1_gjcmn")
+id = &"bp_assembler"
+display_name = "Assembler"
+price = 300.0
+requires = Array[StringName]([&"bp_grabber", &"bp_dish_dispenser"])
+unlock_stars = 3.0
+unlock_day = 5
+unlocks = Array[StringName]([&"assembler"])
+description = "The machine that puts a dish together. Show it a finished dish and it builds that dish from what your belts and arms bring."

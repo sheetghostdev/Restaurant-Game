@@ -1,0 +1,74 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/fixtures/fixture.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/art/procedural_model.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/interaction/item_slot.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/fixtures/components/breakable.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/fixtures/components/assembler.gd" id="5"]
+
+[node name="Assembler" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Model" type="MeshInstance3D" parent="."]
+script = ExtResource("2")
+model_key = &"assembler"
+
+[node name="Press" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0.06)
+script = ExtResource("2")
+model_key = &"assembler_press"
+
+[node name="Out" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0.4)
+script = ExtResource("3")
+accept = PackedStringArray("__station_out")
+display_scale = 0.9
+
+[node name="Work" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.705, 0.06)
+script = ExtResource("3")
+accept = PackedStringArray("__station_out")
+display_scale = 0.95
+
+[node name="Tray0" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.33, 0.71, -0.3)
+script = ExtResource("3")
+accept = PackedStringArray("__station_out")
+display_scale = 0.6
+
+[node name="Tray1" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 0.71, -0.33)
+script = ExtResource("3")
+accept = PackedStringArray("__station_out")
+display_scale = 0.6
+
+[node name="Tray2" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.33, 0.71, -0.3)
+script = ExtResource("3")
+accept = PackedStringArray("__station_out")
+display_scale = 0.6
+
+[node name="Tray3" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.36, 0.71, 0.06)
+script = ExtResource("3")
+accept = PackedStringArray("__station_out")
+display_scale = 0.6
+
+[node name="Tray4" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.36, 0.71, 0.06)
+script = ExtResource("3")
+accept = PackedStringArray("__station_out")
+display_scale = 0.6
+
+[node name="Tray5" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.36, 0.71, 0.3)
+script = ExtResource("3")
+accept = PackedStringArray("__station_out")
+display_scale = 0.6
+
+[node name="Breakable" type="Node" parent="."]
+script = ExtResource("4")
+
+[node name="Assembler" type="Node" parent="."]
+script = ExtResource("5")
+lamp_pos = Vector3(0.42, 1.3, -0.42)

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BlueprintDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/blueprint_def.gd" id="1_8ltsu"]
+
+[resource]
+script = ExtResource("1_8ltsu")
+id = &"bp_overhead_rail"
+display_name = "Overhead Rail"
+price = 140.0
+requires = Array[StringName]([&"bp_conveyor"])
+unlock_stars = 2.0
+unlock_day = 3
+only_theme = "train"
+unlocks = Array[StringName]([&"overhead_rail"])
+description = "A belt hung from the carriage roof, so a line can cross the galley's only aisle and people still walk through."

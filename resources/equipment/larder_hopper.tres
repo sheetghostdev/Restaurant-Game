@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/automation/larder_hopper.tscn" id="1_5dpne"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_8abkv"]
+
+[resource]
+script = ExtResource("2_8abkv")
+id = &"larder_hopper"
+display_name = "Ice-Box Larder"
+scene = ExtResource("1_5dpne")
+category = "automation"
+price = 240.0
+only_theme = "train"
+model = &"part_larder_hopper"
+can_break = true
+powered = true
+collision_height = 1.9
+description = "A chilled hopper that holds three crates of the same food and feeds a line one at a time: stock up at the stops."

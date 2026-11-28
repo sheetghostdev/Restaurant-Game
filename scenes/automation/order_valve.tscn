@@ -1,0 +1,27 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/fixtures/fixture.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/art/procedural_model.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/interaction/item_slot.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/fixtures/components/order_valve.gd" id="4"]
+
+[node name="OrderValve" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Model" type="MeshInstance3D" parent="."]
+script = ExtResource("2")
+model_key = &"order_valve"
+
+[node name="Gate" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.42, 0.9, 0)
+script = ExtResource("2")
+model_key = &"order_valve_gate"
+
+[node name="Slot" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.72, 0)
+script = ExtResource("3")
+
+[node name="OrderValve" type="Node" parent="."]
+script = ExtResource("4")
+gate_path = NodePath("../Gate")
+lamp_pos = Vector3(0.42, 0.76, -0.45)

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/automation/tractor_pad.tscn" id="1_x6mlh"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_kvpbl"]
+
+[resource]
+script = ExtResource("2_kvpbl")
+id = &"tractor_pad"
+display_name = "Tractor Pad"
+scene = ExtResource("1_x6mlh")
+category = "automation"
+price = 170.0
+only_theme = "space"
+model = &"part_tractor_pad"
+powered = true
+blocks_movement = false
+description = "A magnetic floor plate that pulls loose things nearby onto itself and hands them on: it gathers up what drifts in a gravity hiccup."

@@ -173,6 +173,11 @@ func _run_scenario() -> void:
 			Engine.time_scale = 3.0
 			await get_tree().create_timer(9.0).timeout
 			Engine.time_scale = 1.0
+		"factory", "parts":   # hook: A2 (a burger line ending in an assembler; every new part)
+			_stage_factory(w) if scenario == "factory" else _stage_parts(w)   # hook: A2
+			Engine.time_scale = 3.0   # hook: A2
+			await get_tree().create_timer(14.0).timeout   # hook: A2
+			Engine.time_scale = 1.0   # hook: A2
 		"train_stop":
 			# Service, fast-forwarded to the first station with the market open.
 			Engine.time_scale = 4.0
@@ -486,6 +491,78 @@ func _stage_machines(w: GameWorld) -> void:
 		pl.global_position = Vector3(9.55, 0, 6.5)
 		pl.rotation.y = PI * 0.5
 		pl.facing = Vector3(1, 0, 0)
+
+
+## Package A2: a real burger line in the middle of the kitchen (from the live
+## plan): buns and plates down one belt, patties off a grill by an arm,
+## tomatoes through an auto-chopper, all into an assembler set to a burger
+## with tomato, which puts each one on the counter in front.
+func _stage_factory(w: GameWorld) -> void:   # hook: A2
+	w.economy.earn(5000.0, "shot")
+	for b in Content.blueprints.values():
+		w.build.blueprints.push_back((b as BlueprintDef).id)
+	var k := w.grid.rooms[w.grid.room_by_id(&"kitchen")]["rect"] as Rect2i
+	for x in range(k.position.x, k.end.x):
+		for z in range(k.position.y, k.end.y):
+			var f := w.grid.fixture_at(Vector2i(x, z))
+			if f:
+				w.despawn(f)
+	var o := k.position + Vector2i(1, 1)
+	var at := func(dx: int, dz: int) -> Vector2i: return o + Vector2i(dx, dz)
+	var S := 0
+	var E := 1
+	var N := 2
+	var W := 3
+	var a := w.spawn_fixture(&"assembler", at.call(3, 3), S)
+	w.spawn_fixture(&"counter", at.call(3, 4), 0)
+	var hb := w.spawn_fixture(&"hopper", at.call(3, 0), S)
+	w.spawn_fixture(&"conveyor", at.call(3, 1), S)
+	w.spawn_fixture(&"conveyor", at.call(3, 2), S)
+	var disp := w.spawn_fixture(&"plate_dispenser", at.call(2, 1), E)
+	(disp.get_component("DishDispenser") as DishDispenser).count = 8
+	var hp := w.spawn_fixture(&"cold_hopper", at.call(1, 2), S)
+	w.spawn_fixture(&"grill", at.call(1, 3), N)
+	w.spawn_fixture(&"grabber", at.call(2, 3), E)
+	var ht := w.spawn_fixture(&"hopper", at.call(5, 2), S)
+	w.spawn_fixture(&"auto_chopper", at.call(5, 3), W)
+	w.spawn_fixture(&"conveyor", at.call(4, 3), W)
+	w.spawn_crate(&"supply_buns", 8, {"slot": [hb.net_id, 0]})
+	w.spawn_crate(&"supply_beef", 8, {"slot": [hp.net_id, 0]})
+	w.spawn_crate(&"supply_tomatoes", 8, {"slot": [ht.net_id, 0]})
+	(a.get_component("Assembler") as Assembler).set_job(MakingRules.code_of(&"burger", [&"tomato_sliced"]))
+	# A ticket assembler and an order valve beside it, for the look.
+	w.spawn_fixture(&"ticket_assembler", at.call(0, 5), S)
+	w.spawn_fixture(&"order_valve", at.call(1, 5), W)
+	w.spawn_fixture(&"cup_dispenser", at.call(5, 5), W)
+	w.players()[0].global_position = GameConst.cell_center(at.call(1, 6))
+
+
+## Package A2: every Machines II part in a few rows in the kitchen, with a
+## little in each so they look used.
+func _stage_parts(w: GameWorld) -> void:   # hook: A2
+	var k := w.grid.rooms[w.grid.room_by_id(&"kitchen")]["rect"] as Rect2i
+	for x in range(k.position.x, k.end.x):
+		for z in range(k.position.y, k.end.y):
+			var f := w.grid.fixture_at(Vector2i(x, z))
+			if f:
+				w.despawn(f)
+	var o := k.position + Vector2i(1, 1)
+	var ids := [&"plate_dispenser", &"cup_dispenser", &"assembler", &"ticket_assembler", &"order_valve",
+		&"auto_stirrer", &"scoop_arm", &"clockwork_arm", &"cellar_chute", &"pneumatic_tube",
+		&"overhead_rail", &"larder_hopper", &"tractor_pad"]
+	for i in ids.size():
+		var f2 := w.spawn_fixture(ids[i], o + Vector2i((i % 4) * 2, (i / 4) * 2), 0)
+		var dd := f2.get_component("DishDispenser") as DishDispenser
+		if dd:
+			dd.count = 6
+		if ids[i] == &"larder_hopper":
+			for n in 2:
+				Automation.try_insert(f2, w.spawn_crate(&"supply_beef", 6, {"none": true}))
+		if ids[i] == &"overhead_rail":
+			w.spawn_item(&"bun", {}, {"slot": [f2.net_id, 0]})
+		if ids[i] == &"assembler":
+			(f2.get_component("Assembler") as Assembler).set_job(MakingRules.code_of(&"burger", [&"lettuce_chopped"]))
+	w.players()[0].global_position = GameConst.cell_center(o + Vector2i(3, 3))
 
 
 func _report_bad_transforms(n: Node) -> void:

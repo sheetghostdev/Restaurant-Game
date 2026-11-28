@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/automation/assembler.tscn" id="1_shgft"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_hlks2"]
+
+[resource]
+script = ExtResource("2_hlks2")
+id = &"assembler"
+display_name = "Assembler"
+scene = ExtResource("1_shgft")
+category = "automation"
+price = 380.0
+model = &"part_assembler"
+can_break = true
+powered = true
+collision_height = 1.0
+description = "Builds one dish, again and again. USE while holding a finished dish to set it; feed it a plate and the right food from belts and arms."

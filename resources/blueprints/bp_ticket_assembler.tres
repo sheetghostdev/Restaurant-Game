@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BlueprintDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/blueprint_def.gd" id="1_4mfoc"]
+
+[resource]
+script = ExtResource("1_4mfoc")
+id = &"bp_ticket_assembler"
+display_name = "Ticket Assembler"
+price = 600.0
+requires = Array[StringName]([&"bp_assembler", &"bp_order_valve"])
+unlock_stars = 4.5
+unlock_day = 8
+unlocks = Array[StringName]([&"ticket_assembler"])
+description = "An assembler that reads the order tickets and builds exactly what each guest asked for, extras and all."

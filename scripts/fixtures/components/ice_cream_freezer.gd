@@ -4,7 +4,8 @@ extends MenuStation
 ## empty hands) to scoop. Out of the freezer, ice cream melts: a scoop on a
 ## plate slumps and is ruined in under a minute, and a tub left out goes
 ## soft. GRAB a fresh tub to load it. Machines can load tubs and bring
-## dishes; the freezer scoops for them, slowly.
+## dishes; the freezer scoops for them, slowly. A scoop arm (ScoopArm) in
+## front of it takes loose scoops for an assembler or a blender.
 
 var _scoop := 0.0     ## machine scooping progress
 
@@ -80,6 +81,41 @@ func server_tick(delta: float) -> void:
 		t.give_portion(dish)
 		release_finished()
 		fixture.mark_dirty()
+
+
+## Automation (# hook: A2): a scoop arm takes one loose scoop (cooked like
+## the tub, cold until it leaves). Null when there's no good tub.
+func auto_scoop() -> FoodItem:
+	var t := ready_batch()
+	if t == null or t.spoiled or not fixture.is_working():
+		return null
+	var one := world().spawn_item(t.def.portion_item, {"ck": t.cook}, {"none": true}) as FoodItem
+	if one == null:
+		return null
+	t.left = t.portions_left() - 1
+	Audio.play_at(&"crate_take", fixture.global_position, -4.0)
+	if t.left <= 0:
+		world().despawn(t)
+	else:
+		t.rebuild_visual()
+		t.mark_dirty()
+	fixture.mark_dirty()
+	return one
+
+
+## A scoop nothing wanted goes back into the tub (if the tub is still in).
+func auto_unscoop(it: Item) -> bool:
+	var t := tub()
+	if t == null or t.spoiled or not (it is FoodItem) or it.def_id != t.def.portion_item or it.spoiled:
+		return false
+	if t.portions_left() >= t.def.portions:
+		return false
+	t.left = t.portions_left() + 1
+	world().despawn(it)
+	t.rebuild_visual()
+	t.mark_dirty()
+	fixture.mark_dirty()
+	return true
 
 
 ## A dish a machine brought is done once it holds a scoop.

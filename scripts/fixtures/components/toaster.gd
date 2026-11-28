@@ -126,6 +126,11 @@ func _pop() -> void:
 
 
 func auto_insert(it: Item) -> bool:
+	# Toast that has popped up waits to be taken first: a machine dropping in
+	# more bread would push it back down to burn. # hook: A2
+	for t in _loaded():
+		if t.stage() >= t.def.cook_profile.perfect_stage:
+			return false
 	if it is FoodItem and (it as FoodItem).can_cook_on(&"toast") and not down and fixture.is_working():
 		var s := _free_slot(it)
 		if s == null:
@@ -136,6 +141,17 @@ func auto_insert(it: Item) -> bool:
 		_press()
 		return true
 	return false
+
+
+## What auto_extract would hand an arm: popped golden toast. (The toast
+## sits in its own slots, not the out spot, so arms must be told.) # hook: A2
+func auto_peek() -> String:
+	if down:
+		return ""
+	for t in _loaded():
+		if t.stage() >= t.def.cook_profile.perfect_stage:
+			return Automation.kind_key(t)
+	return ""
 
 
 ## Only toast that has popped up golden (or beyond) comes out.

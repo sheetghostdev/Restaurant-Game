@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/automation/order_valve.tscn" id="1_xvotj"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_417lh"]
+
+[resource]
+script = ExtResource("2_417lh")
+id = &"order_valve"
+display_name = "Order Valve"
+scene = ExtResource("1_xvotj")
+category = "automation"
+price = 220.0
+model = &"part_order_valve"
+powered = true
+collision_height = 0.72
+description = "A gate in a line: lets food through only while the open tickets need it and the line ahead isn't holding enough."

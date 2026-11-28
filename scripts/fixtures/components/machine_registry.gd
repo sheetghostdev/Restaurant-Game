@@ -118,6 +118,8 @@ const GHOST := {
 	&"sorter": "sorter", &"grabber": "arm1", &"smart_arm": "arm1",
 	&"long_arm": "arm2", &"hopper": "out", &"cold_hopper": "out",
 	&"buffer_shelf": "belt", &"auto_chopper": "out",
+	# hook: A2 (Machines II parts)
+	&"assembler": "belt", &"ticket_assembler": "belt", &"order_valve": "belt", &"plate_dispenser": "out", &"cup_dispenser": "out", &"auto_stirrer": "out", &"scoop_arm": "arm1", &"clockwork_arm": "arm1", &"cellar_chute": "belt", &"pneumatic_tube": "belt", &"overhead_rail": "belt", &"larder_hopper": "out", &"tractor_pad": "out",
 }
 
 
