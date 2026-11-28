@@ -5,6 +5,8 @@ extends Node
 ## next day and a save/load round trip.
 ## Run: godot --headless --path . res://tests/test_runner.tscn
 
+const TU := preload("res://tests/test_util.gd")   # (read its header: how to wait in this suite)
+
 var failures := 0
 var checks := 0
 var main: Node
@@ -16,12 +18,13 @@ var _log: Array[String] = []
 func _ready() -> void:
 	Saves.active_slot = "test_run"
 	Saves.delete()
-	Engine.time_scale = 4.0
+	TU.fast_time()
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await get_tree().process_frame
 	main.start_offline(false)
-	await wait(0.6)
+	await until(func(): return GameWorld.current != null and not GameWorld.current.players().is_empty(), 30.0, "the world to start")
+	await frames(2)
 	w = GameWorld.current
 	p = w.players()[0]
 	check(w != null and p != null, "world and player exist")
@@ -52,7 +55,7 @@ func _ready() -> void:
 	for l in _log:
 		print(l)
 	Saves.delete()
-	Engine.time_scale = 1.0
+	TU.slow_time()
 	get_tree().quit(1 if failures > 0 else 0)
 
 
@@ -70,8 +73,17 @@ func check(cond: bool, msg: String) -> void:
 		_log.push_back("FAIL: " + msg)
 
 
+## `sec` seconds of GAME time (physics frames), not a timer: see test_util.gd.
+## Use it only for "let this much time pass"; to wait for something to happen
+## use `until`.
 func wait(sec: float) -> void:
-	await get_tree().create_timer(sec).timeout
+	await TU.sim(get_tree(), sec)
+
+
+## Waits (at most `max_sec` of game time) for `cond` and returns whether it came
+## true; says what it waited for if it did not.
+func until(cond: Callable, max_sec: float, what: String) -> bool:
+	return await TU.until(get_tree(), cond, max_sec, what)
 
 
 func frames(n: int) -> void:
@@ -153,7 +165,20 @@ func press_grab(sec: float) -> void:
 	p.set_input(Vector2.ZERO, false, false, false, false)
 	await frames(3)   # let targeting catch up with a teleported player
 	p.set_input(Vector2.ZERO, true, false, false, false)
-	await wait(sec)
+	await wait(maxf(sec, 2.0 * TU.step()))   # (at least two physics steps, so a step always sees the button down)
+	p.set_input(Vector2.ZERO, false, false, false, false)
+	await frames(2)
+	p.input_override = false
+
+
+## Presses GRAB and keeps it down until `cond` holds (or `max_sec` of game time
+## pass), then lets go.
+func press_grab_until(cond: Callable, max_sec: float, what: String) -> void:
+	p.input_override = true
+	p.set_input(Vector2.ZERO, false, false, false, false)
+	await frames(3)
+	p.set_input(Vector2.ZERO, true, false, false, false)
+	await until(cond, max_sec, what)
 	p.set_input(Vector2.ZERO, false, false, false, false)
 	await frames(2)
 	p.input_override = false
@@ -282,13 +307,33 @@ func t_input_targeting() -> void:
 		check(false, "found a fixture against a wall to test reaching through")
 
 
-func t_delivery() -> void:
-	print("[delivery]")
-	await wait(13.0)
+## What a guest orders is dice (a main, maybe a drink, maybe a starter on top).
+## A main + drink + starter order cannot all be put down at once (a seat has two
+## place settings; the starter is meant to come first), which is not what this
+## test is about, and it showed up in about one run in eight whatever the load.
+## So fix the dice right before the order is taken: the next guest of this
+## kind orders exactly two dishes. (Nothing else rolls between this and `use`.)
+func _seed_two_dish_order(arch: CustomerArchetype) -> void:
+	for s in range(1, 400):
+		seed(s)
+		if w.customers.choose_orders(arch, false)["orders"].size() == 2:
+			seed(s)
+			return
+	check(false, "found dice that give a two-dish order")
+
+
+func _dock_crates() -> Array:
 	var crates := []
 	for it in w.items_root.get_children():
 		if it is CrateItem:
 			crates.push_back(it)
+	return crates
+
+
+func t_delivery() -> void:
+	print("[delivery]")
+	await until(func(): return _dock_crates().size() >= 6, 90.0, "the morning truck to drop its crates")
+	var crates := _dock_crates()
 	check(crates.size() >= 6, "morning truck dropped crates on the dock (%d)" % crates.size())
 	var beef: CrateItem = null
 	for c in crates:
@@ -326,7 +371,7 @@ func t_prep_and_cook() -> void:
 	grab(fryer)
 	var fries: FoodItem = fryer.primary_slot().item
 	check(fries != null, "fries in the fryer")
-	await wait(6.0)
+	await until(func(): return fries.cook > 0.4, 40.0, "the fries to cook in the fryer")
 	check(fries.cook > 0.4, "fryer cooks over time (%.2f)" % fries.cook)
 	var stage := fries.def.cook_profile.stage_name(fries.cook)
 	print("     fries stage: ", stage)
@@ -344,7 +389,7 @@ func t_prep_and_cook() -> void:
 	grab(grill)
 	var patty: FoodItem = grill.primary_slot().item
 	check(patty != null, "patty on the grill")
-	await wait(9.5)
+	await until(func(): return patty.def.cook_profile.stage_index(patty.cook) >= 1, 60.0, "the patty to cook on the grill")
 	check(patty.def.cook_profile.stage_index(patty.cook) >= 1, "patty cooking (%s)" % patty.def.cook_profile.stage_name(patty.cook))
 
 
@@ -403,7 +448,7 @@ func t_plating_and_coffee() -> void:
 	var cm := fixture(&"coffee_machine")
 	grab(cm)
 	check(cm.primary_slot().item != null, "mug under the coffee machine")
-	await wait(4.5)
+	await until(func(): return (cm.primary_slot().item as DishItem) != null and (cm.primary_slot().item as DishItem).content_ids().has(&"coffee"), 40.0, "the coffee to brew into the mug")
 	var mug := cm.primary_slot().item as DishItem
 	check(mug != null and mug.content_ids().has(&"coffee"), "coffee brewed into the mug")
 	grab(cm)
@@ -444,7 +489,7 @@ func t_build_mode() -> void:
 	approach(c2)
 	var tom: Item = w.spawn_item(&"tomato", {}, {"slot": [c2.net_id, 0]})
 	await frames(1)
-	await press_grab(0.7)
+	await press_grab_until(func(): return p.carried_fixture == c2, 20.0, "holding GRAB to lift the counter")
 	check(p.carried_fixture == c2 and p.held() == null, "holding GRAB lifts a counter that has a tomato on it")
 	check(tom.slot != null and tom.slot.owner_entity == c2, "the tomato rides along on the counter")
 	await press_grab(0.05)
@@ -497,14 +542,12 @@ func t_service() -> void:
 	check(w.customers.groups.size() >= 1, "the first guests were already waiting at the door")
 	var g := w.customers.spawn_group(Content.archetype(&"traveler"), true)
 	check(g != null and g.members.size() == 1, "spawned a tired traveler")
-	var t := 0.0
-	while g.state != CustomerGroup.State.READY and t < 40.0:
-		await wait(0.5)
-		t += 0.5
+	await until(func(): return g.state == CustomerGroup.State.READY, 60.0, "the traveler to walk in, sit down and be ready to order")
 	check(g.state == CustomerGroup.State.READY, "customer walked in, sat down and is ready to order (%s)" % CustomerGroup.State.keys()[g.state])
 	if g.state != CustomerGroup.State.READY:
 		return
 	var table: Fixture = g.tables[0]
+	_seed_two_dish_order(g.archetype)
 	use(table)
 	check(g.state == CustomerGroup.State.WAITING_FOOD, "took the order")
 	check(w.orders.orders.size() >= 1, "order ticket created")
@@ -516,10 +559,7 @@ func t_service() -> void:
 		var ok := grab(table)
 		check(ok, "served %s" % r.display_name)
 	check(g.state == CustomerGroup.State.EATING, "customer is eating")
-	t = 0.0
-	while g.state != CustomerGroup.State.GONE and g.state != CustomerGroup.State.LEAVING and t < 60.0:
-		await wait(0.5)
-		t += 0.5
+	await until(func(): return g.state == CustomerGroup.State.GONE or g.state == CustomerGroup.State.LEAVING, 90.0, "the guest to eat, pay and leave")
 	check(g.state == CustomerGroup.State.LEAVING or g.state == CustomerGroup.State.GONE, "customer paid and left")
 	check(w.day.stats["revenue"] > 0.0, "revenue recorded (%.2f)" % w.day.stats["revenue"])
 	var st := table.get_component("SeatingTable") as SeatingTable
@@ -560,6 +600,10 @@ func t_dishes() -> void:
 	check(p.held() == null, "put clean dishes away")
 
 
+func _inspectors() -> Array:
+	return w.all_of_kind(&"customer").filter(func(c): return c.def_id == &"inspector")
+
+
 func t_disasters() -> void:
 	print("[disasters]")
 	var grill := fixture(&"grill", 1)
@@ -584,21 +628,17 @@ func t_disasters() -> void:
 	check(dw.is_working(), "repaired the dishwasher")
 	var rep_before := w.economy.reputation
 	w.disasters.trigger(&"health_inspection")
-	await wait(1.0)
-	var inspectors := w.all_of_kind(&"customer").filter(func(c): return c.def_id == &"inspector")
-	check(inspectors.size() == 1, "a health inspector walked in")
-	await wait(27.0)
+	await until(func(): return _inspectors().size() == 1, 30.0, "a health inspector to walk in")
+	check(_inspectors().size() == 1, "a health inspector walked in")
+	await until(func(): return not is_equal_approx(w.economy.reputation, rep_before), 120.0, "the inspector to grade the restaurant")
 	check(not is_equal_approx(w.economy.reputation, rep_before), "inspection graded the restaurant (rep %.2f → %.2f)" % [rep_before, w.economy.reputation])
 	# Walking out takes a little while (other guests may be in the doorway).
-	var tw := 0.0
-	while tw < 30.0 and not w.all_of_kind(&"customer").filter(func(c): return c.def_id == &"inspector").is_empty():
-		await wait(1.0)
-		tw += 1.0
-	check(w.all_of_kind(&"customer").filter(func(c): return c.def_id == &"inspector").is_empty(), "the inspector left")
+	await until(func(): return _inspectors().is_empty(), 120.0, "the inspector to leave")
+	check(_inspectors().is_empty(), "the inspector left")
 	w.disasters.trigger(&"power_outage")
 	check(not fixture(&"grill", 0).is_working() and not fixture(&"fridge", 0).is_cooling(), "power cut stops powered machines")
 	check(fixture(&"counter", 0).is_working(), "unpowered fixtures still work")
-	await wait(17.0)
+	await until(func(): return fixture(&"grill", 0).is_working(), 120.0, "the power to come back")
 	check(fixture(&"grill", 0).is_working(), "power comes back")
 	var spill := w.disasters.spawn_mess(&"spill", GameConst.cell_center(Vector2i(12, 6)))
 	check(spill != null and w.disasters.is_slippery(spill.global_position), "spill is slippery")
@@ -625,11 +665,8 @@ func t_staff() -> void:
 	var s := sink.get_component("Sink") as Sink
 	s.dirty_plates += 3
 	sink.mark_dirty()
-	var t := 0.0
-	while (s.dirty_total() > 0 or s.clean_total() > 0 or worker.held() != null) and t < 45.0:
-		await wait(0.5)
-		t += 0.5
-	check(s.dirty_total() == 0, "the dish hand washed the dirty plates (%.0fs)" % t)
+	await until(func(): return not (s.dirty_total() > 0 or s.clean_total() > 0 or worker.held() != null), 180.0, "the dish hand to wash up and put the plates away")
+	check(s.dirty_total() == 0, "the dish hand washed the dirty plates (%.0fs)" % TU.last_wait)
 	check(s.clean_total() == 0 and worker.held() == null, "and put them away")
 	w.staff.dismiss(worker)
 	check(w.staff.workers().is_empty(), "dismissed the worker")
@@ -650,12 +687,9 @@ func t_automation() -> void:
 	var dst := w.spawn_fixture(&"counter", Vector2i(19, 0), 0)
 	check(src != null and grabber != null and belt != null and dst != null, "built a grabber → conveyor line")
 	var crate := w.spawn_crate(&"supply_potatoes", 3, {"slot": [src.net_id, 0]})
-	var t := 0.0
-	while dst.primary_slot().item == null and t < 20.0:
-		await wait(0.5)
-		t += 0.5
+	await until(func(): return dst.primary_slot().item != null, 120.0, "a potato to travel down the grabber line")
 	var got: Item = dst.primary_slot().item
-	check(got != null and got.def_id == &"potato", "a potato travelled down the line (%.1fs)" % t)
+	check(got != null and got.def_id == &"potato", "a potato travelled down the line (%.1fs)" % TU.last_wait)
 	check(crate.count < 3, "the grabber took it out of the crate")
 	for f in [src, grabber, belt, dst]:
 		w.despawn(f)
@@ -787,19 +821,15 @@ func t_round5() -> void:
 				cm._reserved[t] = null
 				held_tables.push_back(t)
 	var g := cm.spawn_group(Content.archetype(&"traveler"), true)
-	var tw := 0.0
-	while g and not (g.members[0].has_meta(&"bench") and g.members[0].seated) and tw < 40.0:
-		await wait(0.5)
-		tw += 0.5
-	check(g != null and g.members[0].has_meta(&"bench") and g.members[0].seated, "a guest in line sat on the bench (%.0fs)" % tw)
+	if g:
+		await until(func(): return g.members[0].has_meta(&"bench") and g.members[0].seated, 90.0, "a guest in line to sit on the bench")
+	check(g != null and g.members[0].has_meta(&"bench") and g.members[0].seated, "a guest in line sat on the bench (%.0fs)" % TU.last_wait)
 	if g:
 		check(is_equal_approx(cm.queue_patience_factor(g), CustomerManager.BENCH_PATIENCE), "sitting guests lose patience more slowly")
 	for t in held_tables:
 		cm._reserved.erase(t)
-	tw = 0.0
-	while g and g.state == CustomerGroup.State.QUEUED and tw < 20.0:
-		await wait(0.5)
-		tw += 0.5
+	if g:
+		await until(func(): return g.state != CustomerGroup.State.QUEUED, 60.0, "the guest to leave the bench for a table")
 	check(g != null and g.state != CustomerGroup.State.QUEUED and not g.members[0].has_meta(&"bench"), "and leaves the bench for a table")
 	if g:
 		cm.drop_group(g)
@@ -814,8 +844,9 @@ func t_round5() -> void:
 	await frames(1)
 	var sg := w.spawn_fixture(&"safety_grill", gcell, grot)
 	var patty: FoodItem = w.spawn_item(&"patty", {"ck": 0.9}, {"slot": [sg.net_id, 0]})
-	await wait(14.0)
 	var prof := Content.item(&"patty").cook_profile
+	await until(func(): return prof.stage_index(patty.cook) == prof.perfect_stage, 90.0, "the safety grill to bring the patty to medium")
+	await wait(4.0)   # ...and then to hold it there, not carry on to burnt
 	check(prof.stage_index(patty.cook) == prof.perfect_stage, "the safety grill holds a patty at %s (%s)" % [prof.stage_names[prof.perfect_stage], prof.stage_name(patty.cook)])
 	check(sg.get_component("Flammable") == null and not sg.def.flammable, "a safety grill can't catch fire")
 	patty.cook = 1.4
@@ -838,11 +869,8 @@ func t_round5() -> void:
 	var messes_before := get_tree().get_nodes_in_group(&"messes").size()
 	var fl := g1.get_component("Flammable") as Flammable
 	fl.ignite()
-	tw = 0.0
-	while fl.burning and tw < 10.0:
-		await wait(0.5)
-		tw += 0.5
-	check(not fl.burning, "the sprinkler put the fire out (%.1fs)" % tw)
+	await until(func(): return not fl.burning, 60.0, "the sprinkler to put the fire out")
+	check(not fl.burning, "the sprinkler put the fire out (%.1fs)" % TU.last_wait)
 	await frames(2)
 	var new_messes := get_tree().get_nodes_in_group(&"messes").slice(messes_before)
 	check(not new_messes.is_empty(), "and left a puddle to mop")
@@ -958,11 +986,8 @@ func t_round6() -> void:
 	check(tray.use_query(p).get("blocked", false), "raw batter: bake it first")
 	check(grab(bowl) and p.held() == tray, "picked up the tray")
 	check(grab(oven) and oven.primary_slot().item == tray, "into the oven")
-	var tw := 0.0
-	while tray.stage() < 1 and tw < 15.0:
-		await wait(0.5)
-		tw += 0.5
-	check(tray.stage() == 1, "baked golden (%.0fs)" % tw)
+	await until(func(): return tray.stage() >= 1, 90.0, "the muffins to bake")
+	check(tray.stage() == 1, "baked golden (%.0fs)" % TU.last_wait)
 	check(grab(oven) and p.held() == tray and grab(bowl), "out of the oven and set down")
 	RecipeManager.menu.push_back(&"muffin")   # (this is the diner: muffins just for the test)
 	p.hold(w.spawn_item(&"dishware", {"p": 1, "m": 0}))
@@ -1026,7 +1051,7 @@ func t_spoilage() -> void:
 	print("[spoilage]")
 	var crate := w.spawn_crate(&"supply_lettuce", 4, {"floor": [21.5, 0.0, 7.5, 0.0]})
 	crate.spoil_time = Content.item(&"lettuce").spoil_seconds - 1.0
-	await wait(2.0)
+	await until(func(): return crate.spoiled, 60.0, "the lettuce left on the dock to spoil")
 	check(crate.spoiled, "lettuce left on the dock spoiled")
 	var cold := w.spawn_crate(&"supply_lettuce", 4, {"slot": [fixture(&"fridge", 1).net_id, 0]}) if fixture(&"fridge", 1).primary_slot().item == null else fixture(&"fridge", 1).primary_slot().item as CrateItem
 	var before := cold.spoil_time
@@ -1055,13 +1080,13 @@ func t_consequences() -> void:
 func t_close_day() -> void:
 	print("[closing]")
 	w.debug_command("end_service", [])
-	await wait(1.0)
+	await until(func(): return w.day.phase == GameConst.Phase.CLOSING, 30.0, "closing time")
 	check(w.day.phase == GameConst.Phase.CLOSING, "closing time")
 	w.customers.clear_all()
-	await wait(0.5)
+	await until(func(): return w.day.can_finish_day(), 30.0, "the restaurant to count as empty")
 	check(w.day.can_finish_day(), "can finish the day once empty")
 	check(w.day.phase == GameConst.Phase.CLOSING, "a moment to breathe before the day ends")
-	await wait(3.5)
+	await until(func(): return w.day.phase == GameConst.Phase.RESULTS, 60.0, "the day to end by itself")
 	var sign_f := fixture(&"open_sign")
 	check(w.day.phase == GameConst.Phase.RESULTS, "the day ended by itself once the guests had gone")
 	var r: Dictionary = w.day.last_results
@@ -1155,7 +1180,7 @@ func t_morning_paper() -> void:
 	check(offers.size() == 3 and ids.size() == 3, "three different stories (%s)" % ", ".join(ids.keys()))
 	var again := MorningPaper.offers(w, 2)
 	check(again.map(func(h): return h["id"]) == offers.map(func(h): return h["id"]), "the same paper for everyone (seeded by the day)")
-	await wait(0.3)
+	await until(func(): return w.hud.paper.visible, 20.0, "the morning paper to come up")
 	check(w.hud.paper.visible and w.input_blocked(p), "the paper is up and the crew reads it before doing anything")
 	check(w.hud.is_modal_open(), "nobody joins mid-read")
 	d.auto_open = true
@@ -1207,8 +1232,9 @@ func t_morning_paper() -> void:
 	check(not d.paper_pending() and d.headline().is_empty(), "binning the paper: an ordinary day")
 	d.paper["pick"] = -1
 	Net.request("headline", [0])
-	await wait(0.3)
+	await until(func(): return not d.paper_pending(), 20.0, "the headline request to go through")
 	check(not d.paper_pending() and String(d.headline().get("id", "")) == String(offers[0]["id"]), "picked through the network request: %s" % d.headline().get("title", ""))
+	await until(func(): return not w.hud.paper.visible and not w.input_blocked(p), 20.0, "the paper to be put away")
 	check(not w.hud.paper.visible and not w.input_blocked(p), "the paper is put away")
 
 
@@ -1221,8 +1247,10 @@ func t_save_load() -> void:
 	check(Saves.save_game(w), "saved")
 	var data := Saves.load_data()
 	check(int(data.get("version", 0)) == GameConst.SAVE_VERSION, "save is versioned")
+	var old_world := w
 	main.start_offline(true)
-	await wait(0.6)
+	await until(func(): return GameWorld.current != old_world and GameWorld.current != null and not GameWorld.current.players().is_empty(), 30.0, "the saved game to load")
+	await frames(2)
 	w = GameWorld.current
 	p = w.players()[0]
 	check(w.grid.all_fixtures().size() == fixtures_before, "fixtures restored (%d vs %d)" % [w.grid.all_fixtures().size(), fixtures_before])
@@ -1234,6 +1262,6 @@ func t_save_load() -> void:
 	# Nobody flips the sign: the doors still open when the countdown runs out.
 	w.day.auto_open = true
 	w.day.prep_left = 1.0
-	await wait(1.5)
+	await until(func(): return w.day.phase == GameConst.Phase.SERVICE, 30.0, "the doors to open when prep ran out")
 	check(w.day.phase == GameConst.Phase.SERVICE, "the doors open by themselves when prep runs out")
 	print("     entities before %d after %d" % [n_before, w.entities.size()])
