@@ -138,5 +138,7 @@ func interact_perform(_actor: Node, verb: int, delta: float) -> bool:
 	return true
 
 
-func _process(delta: float) -> void:
+## The hold winds back on the same clock it builds up on (physics), so a
+## slow machine's frames never change how long the hold takes (Q1).
+func _physics_process(delta: float) -> void:
 	_hold = maxf(_hold - delta * 0.4, 0.0)
