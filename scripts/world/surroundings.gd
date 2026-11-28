@@ -341,7 +341,7 @@ func _build_country() -> void:
 	while x < _span and count < cap:
 		var n := Models.instance(&"hill" if rng.randf() < 0.55 else &"tree")
 		var hill := String(n.name) == "hill"
-		n.scale = Vector3.ONE * (rng.randf_range(3.0, 5.5) if hill else rng.randf_range(1.6, 2.6))
+		n.scale = Vector3.ONE * (rng.randf_range(1.8, 2.8) if hill else rng.randf_range(1.4, 2.2))
 		n.position = Vector3(lot.position.x + x, gy, lot.position.y - rng.randf_range(10.0, 26.0))
 		n.rotation.y = rng.randf() * TAU
 		add_child(n)
