@@ -198,6 +198,15 @@ func _build_ui() -> void:
 		_build_backdrop(StringName(m.get("location", "main_street")), StringName(m.get("format", "diner")))
 		refresh())
 	_new_panel.started.connect(func(setup: Dictionary, host: bool):
+		if String(setup.get("mode", "")) == "kitchen":   # hook: T1 (the test kitchen has its own slot)
+			Sandbox.use_kitchen_slot()   # hook: T1
+			if setup.get("continue", false):   # hook: T1
+				if host:   # hook: T1
+					_host_setup = {}   # hook: T1
+					_open_lobby("host")   # hook: T1
+				else:   # hook: T1
+					main.start_offline(true)   # hook: T1
+				return   # hook: T1
 		if host and not _host_picked:
 			# Ask how friends will join first; the restaurant opens after.
 			_host_setup = setup
@@ -358,6 +367,7 @@ func refresh() -> void:
 ## The player's slots: the title screen opens the one played last. (Tests
 ## that redirect saves to their own slot are left alone.)
 func _pick_active_slot() -> void:
+	Sandbox.restore_slot()   # hook: T1 (the test kitchen's own slot is not a restaurant)
 	if Saves.active_slot in Saves.slots and not Saves.has_save():
 		var latest := Saves.latest_slot()
 		Saves.active_slot = latest if latest != "" else Saves.DEFAULT_SLOT

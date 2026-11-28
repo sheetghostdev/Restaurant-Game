@@ -44,6 +44,7 @@ func _ready() -> void:
 		if hud:
 			hud.recipe_book.open()))
 	_list.add_child(UITheme.button("Settings & controls", _toggle_settings))
+	GuideTipsLog.add_pause_buttons(self, _list)   # hook: T1 (tips log, "I know this", kitchen tools)
 	_list.add_child(UITheme.button("Quit to title", func():
 		close()
 		get_tree().call_group(&"main", "return_to_menu")))

@@ -33,6 +33,8 @@ static var current: GameWorld
 var stats: Stats                 ## Upgrade effects (see Stats). # hook: F4
 var career: Career               ## Crew scaling, milestones, rent, failing, the ending, the run seed. # hook: P1
 var machines: MachineRegistry    ## Every machine part, ticked in one place. # hook: A1
+var tutorial: Tutorial           ## The guide: guided first day and first-time tips. # hook: T1
+var sandbox: Sandbox             ## The test kitchen (inactive in a normal game). # hook: T1
 @onready var hud: HUD = $UI/HUD
 
 var entities := {}               ## net_id -> Node
@@ -76,6 +78,14 @@ func _ready() -> void:
 	machines = MachineRegistry.new()   # hook: A1
 	machines.name = "Machines"   # hook: A1
 	$Systems.add_child(machines)   # hook: A1
+	tutorial = Tutorial.new()   # hook: T1
+	tutorial.name = "Tutorial"   # hook: T1
+	tutorial.world = self   # hook: T1
+	$Systems.add_child(tutorial)   # hook: T1
+	sandbox = Sandbox.new()   # hook: T1
+	sandbox.name = "Sandbox"   # hook: T1
+	sandbox.world = self   # hook: T1
+	$Systems.add_child(sandbox)   # hook: T1
 	lighting.builder = builder
 	lighting.camera = camera
 	grid.layout_changed.connect(_on_layout_changed)
@@ -238,9 +248,8 @@ func _after_start() -> void:
 	var amb := Ambience.new()
 	amb.world = self
 	effects_root.add_child(amb)
-	var tut := Tutorial.new()
-	tut.world = self
-	$Systems.add_child(tut)
+	tutorial.on_started()   # hook: T1
+	sandbox.on_started()   # hook: T1
 	var bounds := grid.building_bounds()
 	camera.set_building_rect(Rect2(bounds.position.x, bounds.position.y, bounds.size.x, bounds.size.y).grow(0.5))
 	camera.snap()
@@ -384,6 +393,8 @@ func input_blocked(p: PlayerCharacter) -> bool:
 	if hud == null:
 		return false
 	if hud.catalog.blocks(p) or hud.pause_menu.visible or hud.results.visible or hud.paper.visible:
+		return true
+	if sandbox and sandbox.blocks_input():   # hook: T1 (the test kitchen's tools have the focus)
 		return true
 	return false
 
@@ -548,7 +559,7 @@ func make_save() -> Dictionary:
 			"format": String(format.id) if format else "diner",
 			"place": location.display_name if location else "",
 			"type": format.display_name if format else "",
-			"mode": "career" if tour.is_empty() else "tour",
+			"mode": "kitchen" if sandbox and sandbox.active else ("career" if tour.is_empty() else "tour"),   # hook: T1
 			"difficulty": difficulty_started,
 			"seed": career.run_seed if career else 0,   # hook: P1
 			"phase": day.phase_key(),
@@ -826,4 +837,6 @@ func on_item_spoiled(it: Item) -> void:
 
 
 func is_calm() -> bool:
+	if sandbox and sandbox.active:   # hook: T1 (the test kitchen builds at any time)
+		return true
 	return GameConst.is_calm(day.phase)

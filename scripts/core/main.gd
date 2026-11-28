@@ -221,6 +221,8 @@ func _launch(continue_save: bool, setup := {}) -> bool:
 		if not Content.locations.has(loc):
 			loc = &"main_street"
 		w.career.prepare(setup, tour)   # hook: P1 (the run's seed and difficulty)
+		w.tutorial.prepare(setup)   # hook: T1 (tips, "Show me how")
+		w.sandbox.prepare(setup)   # hook: T1 (the test kitchen)
 		w.start_new(loc, fmt, String(setup.get("name", "")), tour)
 	w.add_local_player(Inputs.take_primary_device())   # hook: F3 (any device can be player one)
 	if "--coop-test" in OS.get_cmdline_user_args():
@@ -305,6 +307,24 @@ func return_to_menu() -> void:
 	show_menu()
 	if note != "":
 		menu.set_status(note)
+
+
+## hook: T1. The test kitchen's reset and layout import: a fresh kitchen
+## with the same crew (like the next tour leg).
+func restart_kitchen(setup: Dictionary) -> void:
+	if world == null or not Net.is_authority():
+		return
+	var devices := []
+	for p in world.players():
+		if p.is_local() and p.device != Inputs.p1_device:
+			devices.push_back(p.device)
+	Saves.delete()
+	if not _launch(false, setup):
+		return
+	for dev in devices:
+		world.add_local_player(dev)
+	if Net.is_online():
+		Net.reinit_peers()
 
 
 func debug_reset() -> void:
