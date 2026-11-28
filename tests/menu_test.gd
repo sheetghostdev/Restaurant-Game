@@ -1004,8 +1004,13 @@ func t_machines() -> void:
 	await until(func(): return bc.batch() != null, 15.0)
 	check(bc.batch() != null, "it blended by itself on low")
 	var mug := w.spawn_item(&"dishware", {"p": 0, "m": 1}) as DishItem
-	check(Automation.try_insert(bl, mug), "a glass parked under the jug")
-	check(Automation.try_extract(bl) == mug and mug.recipe() != null and mug.recipe().id == &"milkshake", "a milkshake comes out")
+	# A4: pouring the shake is kept as a hand step: machines never hold the glass.
+	check(not Automation.try_insert(bl, mug), "a machine can't hold the glass under the jug: \"%s\"" % Automation.refusal(bl, mug))
+	put_down()
+	p.hold(mug)
+	grab(bl)
+	check(mug.recipe() != null and mug.recipe().id == &"milkshake", "a person pours the milkshake")
+	put_down()
 	# A player who lets go of the lid: it flies off.
 	w.despawn(bc.batch())
 	for id in [&"ice_cream", &"milk"]:
@@ -1018,7 +1023,12 @@ func t_machines() -> void:
 	var stand := place(&"dessert_stand")
 	var pie := w.spawn_item(&"apple_pie", {"ck": perfect_ck(&"apple_pie")}) as FoodItem
 	check(not Automation.try_insert(stand, w.spawn_item(&"apple_pie")), "an unbaked pie is refused")
-	check(Automation.try_insert(stand, pie), "a baked pie delivered")
+	# A4: cutting is kept as a hand step: only a person puts the whole pie on.
+	check(not Automation.try_insert(stand, pie), "a machine can't deliver the whole pie: \"%s\"" % Automation.refusal(stand, pie))
+	put_down()
+	p.hold(pie)
+	grab(stand)
+	use(stand, 3.0)
 	var pl3 := w.spawn_item(&"dishware") as DishItem
 	check(Automation.try_insert(stand, pl3), "a plate waits for a slice")
 	await until(func(): return not pie.needs_cutting(), 10.0)

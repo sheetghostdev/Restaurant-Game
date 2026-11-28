@@ -36,10 +36,10 @@ static func run(s) -> void:
 		_with(belt_opts, {"collision_height": 1.1, "model": &"part_sorter"}))
 	# --- Feeding and holding
 	s._fixture("hopper", "Hopper", M + "hopper.tscn", "automation", 90.0,
-		"Holds a crate and lets one at a time down its chute onto whatever is in front.",
+		"Holds a crate and lets one at a time down its chute onto whatever is in front. It remembers its food (USE with a crate sets it) and warns before it runs dry.",
 		{"collision_height": 0.95, "powered": true, "model": &"part_hopper"})
 	s._fixture("cold_hopper", "Cold Hopper", M + "cold_hopper.tscn", "automation", 180.0,
-		"A hopper that keeps its crate chilled like a fridge, so meat and greens can wait in it.",
+		"A hopper that keeps its crate chilled like a fridge, so meat and greens can wait in it. USE with a crate sets what it holds.",
 		{"collision_height": 0.95, "powered": true, "can_break": true, "model": &"part_cold_hopper"})
 	s._fixture("buffer_shelf", "Buffer Shelf", M + "buffer_shelf.tscn", "automation", 60.0,
 		"Holds up to four things and lets them out in the order they came, so a line can soak up a rush.",

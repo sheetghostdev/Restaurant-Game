@@ -137,8 +137,10 @@ func _client() -> void:
 	var back := false
 	var hidden_ok := 0
 	var shown_bad := 0
+	var holds_seen := 0   ## A4: hoppers showing what they hold, and how many are left
+	var calm_seen := 0    ## A4: lamps standing by (blue) on the client too
 	t = 0.0
-	while t < 200.0 and not (tickets_cleared > 0 and taken and back and hidden_ok > 0 and _moved(cells_of)):
+	while t < 200.0 and not (tickets_cleared > 0 and taken and back and hidden_ok > 0 and _moved(cells_of) and holds_seen > 0 and calm_seen > 0):
 		await _wait(0.1)
 		t += 0.1
 		# The world can be rebuilt as the host's day starts: follow it.
@@ -177,6 +179,11 @@ func _client() -> void:
 				disp_low = mini(disp_low, dd.count)
 				if dd.count > disp_low and taken:
 					back = true
+			for c in f.components:
+				if c is Hopper and (c as Hopper).holds != &"" and (c as Hopper).stock_left() > 0:
+					holds_seen += 1
+				if c is Machine and (c as Machine).lamp == Machine.Lamp.IDLE:
+					calm_seen += 1
 			var lp := f.get_component("LinkedPort") as LinkedPort
 			if lp and lp.in_slot().item:
 				# Give it a moment to drop in, then it must be out of sight.
@@ -210,6 +217,11 @@ func _client() -> void:
 		print("CLIENT FAIL: inside the cellar chute: hidden %d times, shown %d times" % [hidden_ok, shown_bad])
 	else:
 		print("CLIENT: a crate inside the cellar chute was hidden, as on the host")
+	if holds_seen == 0 or calm_seen == 0:
+		fails += 1
+		print("CLIENT FAIL: hoppers showing their food %d, lamps standing by %d" % [holds_seen, calm_seen])
+	else:
+		print("CLIENT: hoppers show what they hold and how many are left, and lamps stand by in blue, as on the host")
 	print("CLIENT RESULT: %s (%d failures)" % ["PASS" if fails == 0 else "FAIL", fails])
 	get_tree().quit(1 if fails > 0 else 0)
 

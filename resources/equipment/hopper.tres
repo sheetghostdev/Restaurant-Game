@@ -13,4 +13,4 @@ price = 90.0
 model = &"part_hopper"
 powered = true
 collision_height = 0.95
-description = "Holds a crate and lets one at a time down its chute onto whatever is in front."
+description = "Holds a crate and lets one at a time down its chute onto whatever is in front. It remembers its food (USE with a crate sets it) and warns before it runs dry."

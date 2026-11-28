@@ -46,7 +46,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await get_tree().process_frame
-	var tests := [t_diner_service, t_gaps, t_many_tickets, t_partial, t_dessert, t_train, t_station, t_throughput]
+	var tests := [t_diner_service, t_gaps, t_many_tickets, t_partial, t_dessert, t_train, t_station, t_throughput, t_shapes, t_lamps_late]
 	for t in tests:
 		if _only == "" or String(t.get_method()).contains(_only):
 			await t.call()
@@ -918,3 +918,184 @@ func t_throughput() -> void:
 		var tables: float = row[1] * _visit["minutes"] / maxf(_visit["dishes"], 0.1) if _visit["dishes"] > 0.0 else 0.0
 		_numbers.push_back("%s: %.1f burgers a minute once running (first after %.0f s); keeps up with about %.0f tables (a table: %.1f dishes a visit, %.1f min a visit)" % [row[0], row[1], row[2], tables, _visit["dishes"], _visit["minutes"]])
 	check(rows.size() == 3 and rows[1][1] > rows[0][1], "the belt and arm upgrades make it faster (%.1f -> %.1f a minute)" % [rows[0][1], rows[1][1]] if rows.size() >= 2 else "three runs")
+
+
+# -----------------------------------------------------------------------------
+# Other shapes (package A4): the parts combine in more than one way
+# -----------------------------------------------------------------------------
+
+## Builds `rig` on a bare kitchen floor, stocks it, puts `codes` on the rail
+## at once and takes each finished dish off the rig's end counter (the guest
+## who ordered it). {"codes", "t", "first", "parts"}.
+func run_rig(rig: Array, stock: Dictionary, codes: Array, limit: float, every := 0.0) -> Dictionary:
+	AD.clear_room(w, &"kitchen")
+	var o := TU.free_block(w.grid, &"kitchen", AD.rig_size(rig), 0)
+	if o.size == Vector2i.ZERO:
+		AD.grow(w)
+		AD.clear_room(w, &"kitchen")
+		o = TU.free_block(w.grid, &"kitchen", AD.rig_size(rig), 0)
+	if o.size == Vector2i.ZERO:
+		return {}
+	var parts := AD.build_rig(w, o.position, rig)
+	AD.stock_rig(w, parts, stock)
+	for role in parts:
+		var dd := mach(parts[role]) as DishDispenser
+		if dd:
+			dd.count = 12
+	# All at once, or (every > 0) one ticket every `every` seconds.
+	var queue := codes.duplicate()
+	var next_t := 0.0
+	var end: Fixture = parts["end"]
+	var made := []
+	var t := 0.0
+	var first := -1.0
+	while t < limit and made.size() < codes.size():
+		while not queue.is_empty() and t >= next_t:
+			add_ticket(queue.pop_front())
+			next_t = t + every if every > 0.0 else 0.0
+		sim(0.25)
+		t += 0.25
+		for es in end.slots:
+			var d := es.item as DishItem
+			if d == null or not Serving.is_finished(d):
+				continue
+			var code := MakingRules.example_code(d)
+			made.push_back(code)
+			if first < 0.0:
+				first = t
+			for i in w.orders.orders.size():
+				if MakingRules.code_of(w.orders.orders[i]["recipe"], w.orders.orders[i]["extras"]) == code:
+					w.orders.orders.remove_at(i)
+					break
+			w.despawn(d)
+	if made.size() < codes.size():
+		_dump(parts)
+	w.orders.orders.clear()
+	return {"codes": made, "t": t, "first": first, "parts": parts}
+
+
+## "n a minute once running" from a rig run.
+func _rate(r: Dictionary) -> float:
+	var n: int = r["codes"].size()
+	return (n - 1) * 60.0 / maxf(float(r["t"]) - float(r["first"]), 0.1) if n > 1 else 0.0
+
+
+func _plans_line(rig: Array) -> String:
+	var ids := []
+	for e in rig:
+		if not ids.has(e[2]):
+			ids.push_back(e[2])
+	var pl := AD.plans_for(ids)
+	return "plans %s (%s)" % [", ".join(pl["plans"]), GameConst.money(pl["price"])]
+
+
+func _sorted(a: Array) -> Array:
+	var b := a.duplicate()
+	b.sort()
+	return b
+
+
+func t_shapes() -> void:
+	print("[other shapes]")
+	# Pizza Parlor: two ovens shared by a splitter.
+	await start_place("main_street", "pizza_parlor", [&"pizza"])
+	open_service()
+	var codes := ["pizza", "pizza", "pizza", "pizza", "pizza", "pizza"]
+	var r := run_rig(AD.PIZZA_RIG, AD.PIZZA_STOCK, codes, 300.0)
+	check(not r.is_empty() and r["codes"] == codes, "pizza: a splitter shares raw pizzas between two ovens, both bake, the belts merge: %d of %d (%.0fs)" % [r.get("codes", []).size(), codes.size(), r.get("t", 0.0)])
+	if not r.is_empty():
+		_numbers.push_back("pizza line (splitter, two ovens): %.1f pizzas a minute once running, first after %.0f s; %s" % [_rate(r), r["first"], _plans_line(AD.PIZZA_RIG)])
+	# Coffee Shop: one machine pours coffee and lattes, cups from a dispenser.
+	await start_place("main_street", "coffee_shop", [&"coffee", &"latte"])
+	open_service()
+	codes = ["latte", "coffee", "latte", "coffee", "coffee", "latte"]
+	r = run_rig(AD.CAFE_RIG, AD.CAFE_RIG_STOCK, codes, 300.0, 8.0)
+	check(not r.is_empty() and _sorted(r["codes"]) == _sorted(codes), "coffee: cups from a dispenser, milk added by a ticket assembler, one coffee machine pours both: %s (%.0fs)" % [r.get("codes", []), r.get("t", 0.0)])
+	if not r.is_empty():
+		_numbers.push_back("coffee line (cup dispenser, assembler, one machine for both): %.1f drinks a minute once running, first after %.0f s; %s" % [_rate(r), r["first"], _plans_line(AD.CAFE_RIG)])
+	# Bar: wings with and without dip from the fryer, beer from the tap.
+	await start_place("main_street", "bar", [&"wings", &"beer"])
+	open_service()
+	codes = ["wings+dip", "beer", "wings", "beer", "wings+dip", "wings", "beer", "wings+dip"]
+	r = run_rig(AD.BAR_RIG, AD.BAR_RIG_STOCK, codes, 300.0)
+	check(not r.is_empty() and _sorted(r["codes"]) == _sorted(codes), "bar: wings from the fryer with dip through a valve, beer from the tap, one belt out: %s (%.0fs)" % [r.get("codes", []), r.get("t", 0.0)])
+	if not r.is_empty():
+		_numbers.push_back("bar line (fryer and tap, two branches merging): %.1f dishes a minute once running, first after %.0f s; %s" % [_rate(r), r["first"], _plans_line(AD.BAR_RIG)])
+	# Gap: a strained drink from the shaker, a cup from a dispenser.
+	await start_place("main_street", "pizza_parlor", [&"lemonade"])
+	open_service()
+	# Straining is kept as a hand step (Automation.hand_step): the shaker is
+	# fed and shakes by itself, the cup dispenser beside it waits, a person
+	# strains, and the arm takes nothing half-done.
+	codes = ["lemonade"]
+	r = run_rig(AD.LEMONADE_RIG, AD.LEMONADE_STOCK, codes, 25.0)
+	if not r.is_empty():
+		var shf: Fixture = r["parts"]["shaker"]
+		var sk := shf.get_component("Shaker") as Shaker
+		var cups := mach(r["parts"]["cups"]) as DishDispenser
+		check(sk.batch() != null and r["codes"].is_empty() and cups.count == 12 and cups.why.contains("by hand"), "lemonade: fed by hoppers the shaker shakes by itself; the cup dispenser waits (\"%s\")" % cups.why)
+		_stand_by(shf)
+		p.hold(w.spawn_item(&"dishware", {"p": 0, "m": 1}))
+		w.interaction._perform(shf, p, GameConst.Verb.GRAB, 0.0)
+		var g := p.held() as DishItem
+		check(g != null and g.recipe() != null and g.recipe().id == &"lemonade", "and a person strains it into a glass: the one hand step")
+		if p.held():
+			w.despawn(p.take_held())
+		park_player()
+	# Gap: fried ice cream, the scoop handed loose to the batter station.
+	await start_place("main_street", "bar", [&"fried_ice_cream"])
+	open_service()
+	codes = ["fried_ice_cream+fudge", "fried_ice_cream", "fried_ice_cream+fudge"]
+	r = run_rig(AD.FRIED_RIG, AD.FRIED_STOCK, codes, 300.0)
+	check(not r.is_empty() and _sorted(r["codes"]) == _sorted(codes), "fried ice cream: scoop arm to the batter station, the fryer, a ticket assembler: %s (%.0fs)" % [r.get("codes", []), r.get("t", 0.0)])
+	if not r.is_empty():
+		_numbers.push_back("fried ice cream (scoop arm, batter station, fryer, assembler): %.1f a minute, first after %.0f s; %s" % [_rate(r), r["first"], _plans_line(AD.FRIED_RIG)])
+		sim(30.0)
+		var board := (r["parts"]["board"] as Fixture).get_component("WorkBoard") as WorkBoard
+		check(board.piece() == null, "and with no ticket left the scoop arm scoops nothing more (nothing melts on the board)")
+	AD.clear_room(w, &"kitchen")
+
+
+# -----------------------------------------------------------------------------
+# Lamps: calm while standing by, amber only once late (package A4)
+# -----------------------------------------------------------------------------
+
+func t_lamps_late() -> void:
+	print("[lamps]")
+	await start_place("main_street", "diner", [&"burger"])
+	open_service()
+	var area := rig_area(Vector2i(4, 3))
+	if area.size == Vector2i.ZERO:
+		check(false, "room for the lamp rig")
+		return
+	var o := area.position
+	var belt := AD.place(w, &"conveyor", o + Vector2i(1, 1), 1)
+	var full := AD.place(w, &"counter", o + Vector2i(2, 1), 0)
+	full.primary_slot().put(w.spawn_item(&"bun"))
+	var bm := mach(belt)
+	sim(0.2)
+	check(bm.lamp == Machine.Lamp.IDLE and bm.is_calm(), "an empty belt is standing by: calm blue (\"%s\")" % bm.why)
+	belt.primary_slot().put(w.spawn_item(&"tomato"))
+	sim(1.5)
+	check(bm.lamp == Machine.Lamp.STOP and bm.why.contains("full"), "a belt that can't hand on to a full counter is red: \"%s\"" % bm.why)
+	# A valve holding on purpose stays calm however long it holds.
+	var v := AD.place(w, &"order_valve", o + Vector2i(1, 2), 1)
+	AD.place(w, &"counter", o + Vector2i(2, 2), 0)
+	v.primary_slot().put(w.spawn_item(&"bun"))
+	sim(60.0)
+	check(mach(v).lamp == Machine.Lamp.IDLE and mach(v).why.contains("no ticket needs it"), "a valve holding with no ticket stays calm after a minute: \"%s\"" % mach(v).why)
+	# A plain assembler waiting for food turns amber only after late_after.
+	var a := AD.place(w, &"assembler", o + Vector2i(0, 0), 0)
+	var am := mach(a) as Assembler
+	am.set_job("burger")
+	sim(1.0)
+	check(am.lamp == Machine.Lamp.IDLE, "an assembler waiting for a plate is calm at first: \"%s\"" % am.why)
+	sim(am.late_after)
+	check(am.lamp == Machine.Lamp.WAIT, "and amber once it has waited %.0f s: \"%s\"" % [am.late_after, am.why])
+	# Shapes: each state has its own bulb, so colour is never the only clue.
+	var shapes := {}
+	for l in [Machine.Lamp.IDLE, Machine.Lamp.WAIT, Machine.Lamp.STOP]:
+		shapes[Machine.lamp_shape(l)] = true
+	check(shapes.size() == 3, "standing by, late and stopped each have their own lamp shape")
+	check(Machine.LAMP_COLORS.size() == 5 and Machine.LAMP_COLORS[Machine.Lamp.IDLE] != Machine.LAMP_COLORS[Machine.Lamp.WAIT], "and standing by has its own colour")
+	AD.clear_room(w, &"kitchen")

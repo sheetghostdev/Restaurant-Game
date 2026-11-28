@@ -61,6 +61,26 @@ static func machine_of(f: Fixture) -> Machine:
 	return null
 
 
+## Hand steps kept on purpose (package A4, docs/dev/MACHINES.md "The
+## automation map"): the few hand-overs a machine never makes, so the dishes
+## that need them keep one step for a person. "" when a machine may.
+##   * straining a shaken drink: a glass is only held under the shaker by hand,
+##   * cutting a whole pie or cake: only a person puts it on the dessert stand
+##     (and then cuts it; machines plate the slices),
+##   * pouring a shake or a smoothie: a glass is only held under the jug by hand.
+static func hand_step(f: Fixture, it: Item) -> String:
+	if f == null or it == null:
+		return ""
+	if it is DishItem:
+		if f.get_component("Shaker"):
+			return "is strained into a glass by hand"
+		if f.get_component("Blender"):
+			return "is poured into a glass by hand"
+	elif it is FoodItem and (it as FoodItem).def.cut_work > 0.0 and f.get_component("DessertStand"):
+		return "is for cutting by hand: put the whole one on yourself"
+	return ""
+
+
 ## Fixtures machines leave alone: guests' tables (serving comes later) and
 ## anything without a place to put things.
 static func _off_limits(f: Fixture) -> bool:
@@ -72,6 +92,8 @@ static func _off_limits(f: Fixture) -> bool:
 ## On false, `it` is still the caller's (or part of a pile is).
 static func try_insert(f: Fixture, it: Item, from := NO_CELL) -> bool:
 	if f == null or it == null or not f.is_working() or f.lifted or _off_limits(f):
+		return false
+	if hand_step(f, it) != "":
 		return false
 	var m := machine_of(f)
 	if m:
@@ -155,6 +177,9 @@ static func refusal(f: Fixture, it: Item, where := "in front", from := NO_CELL) 
 		return "%s isn't working" % name
 	if _off_limits(f):
 		return "%s is for guests" % name
+	var hs := hand_step(f, it)
+	if hs != "":
+		return "%s %s" % [name, hs]
 	var what := kind_name(kind_key(it)).to_lower() if it else "that"
 	var m := machine_of(f)
 	if m:

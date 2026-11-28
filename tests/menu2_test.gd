@@ -1086,8 +1086,10 @@ func t_machines_parlor() -> void:
 	check(not Automation.try_insert(sh, glass), "no glass while it is still being shaken")
 	await until(func(): return sc.batch() != null, 20.0)
 	check(sc.batch() != null, "it shook by itself")
-	check(Automation.try_insert(sh, glass), "a glass arrives and is strained into")
-	check(Automation.try_extract(sh) == glass and glass.recipe() != null and glass.recipe().id == &"lemonade", "a lemonade comes out")
+	# A4: straining is kept as a hand step: machines never bring the glass.
+	check(not Automation.try_insert(sh, glass), "a machine can't bring the glass: \"%s\"" % Automation.refusal(sh, glass))
+	sc.ready_batch().give_portion(glass)   # what a person straining does
+	check(glass.recipe() != null and glass.recipe().id == &"lemonade" and Automation.try_extract(sh) == null, "strained by hand into a lemonade; nothing comes out by machine")
 	# Left alone, the ice melts: flat, and nothing is released from it.
 	await until(func(): return sc.batch() == null or sc.batch().quality() <= 0.0, 40.0)
 	check(sc.batch() != null and sc.batch().quality() <= 0.0, "left alone it goes flat")
@@ -1144,7 +1146,9 @@ func t_machines_bar() -> void:
 		check(Automation.try_insert(sh, w.spawn_item(id)), "the shaker takes %s" % id)
 	await until(func(): return sc.batch() != null, 20.0)
 	var glass := w.spawn_item(&"dishware", {"p": 0, "m": 1}) as DishItem
-	check(Automation.try_insert(sh, glass) and Automation.try_extract(sh) == glass and glass.recipe() != null and glass.recipe().id == &"sunset", "a sunset comes out strained")
+	check(not Automation.try_insert(sh, glass), "a machine can't bring the glass (A4: straining is a person's)")
+	sc.ready_batch().give_portion(glass)
+	check(glass.recipe() != null and glass.recipe().id == &"sunset", "strained by hand: a sunset")
 	# Fried ice cream: a scoop is coated by the station, then fried for seconds only.
 	var fz := place(&"ice_cream_freezer")
 	check(Automation.try_insert(fz, w.spawn_item(&"vanilla_tub")), "a vanilla tub loaded by machine")

@@ -401,6 +401,166 @@ static func set_holds(parts: Dictionary, holds: Dictionary) -> void:
 				(c as Hopper).set_holds(holds[role])
 
 
+# -----------------------------------------------------------------------------
+# Lines of other shapes (package A4, "puzzle depth"): small rigs on a bare
+# kitchen floor, [x, z, fixture id, facing, role], facing "S" (+z), "E" (+x),
+# "N", "W". Drawn in docs/dev/MACHINES.md ("Other shapes").
+# -----------------------------------------------------------------------------
+
+## Pizza Parlor: a ticket assembler builds the pizza raw (dough, sauce and
+## cheese each through its own valve), a splitter shares the raw pizzas
+## between two ovens, an arm out of each, and the two belts merge.
+const PIZZA_RIG := [
+	[2, 0, &"hopper", "S", "dough_hopper"],
+	[2, 1, &"order_valve", "S", "dough_valve"],
+	[2, 2, &"conveyor", "S", "feed"],
+	[1, 2, &"plate_dispenser", "E", "dispenser"],
+	[2, 3, &"ticket_assembler", "S", "ta"],
+	[0, 3, &"hopper", "E", "sauce_hopper"],
+	[1, 3, &"order_valve", "E", "sauce_valve"],
+	[4, 3, &"cold_hopper", "W", "cheese_hopper"],
+	[3, 3, &"order_valve", "W", "cheese_valve"],
+	[2, 4, &"conveyor", "S", "out1"],
+	[2, 5, &"splitter", "S", "split"],
+	[1, 5, &"oven", "S", "oven_a"],
+	[3, 5, &"oven", "S", "oven_b"],
+	[1, 6, &"grabber", "S", "arm_a"],
+	[3, 6, &"grabber", "S", "arm_b"],
+	[1, 7, &"conveyor", "E", "merge_a"],
+	[3, 7, &"conveyor", "W", "merge_b"],
+	[2, 7, &"conveyor", "S", "merge"],
+	[2, 8, &"heated_pass", "S", "end"],
+]
+const PIZZA_STOCK := {"dough_hopper": &"supply_dough", "sauce_hopper": &"supply_sauce", "cheese_hopper": &"supply_cheese"}
+
+## Coffee Shop: one coffee machine pours both drinks. Cups come from a
+## dispenser into a ticket assembler (milk from a cold hopper for a latte,
+## nothing for a coffee), which hands the cup on to the machine in front.
+const CAFE_RIG := [
+	[0, 1, &"cup_dispenser", "E", "cups"],
+	[1, 1, &"ticket_assembler", "E", "ta"],
+	[1, 0, &"cold_hopper", "S", "milk_hopper"],
+	[2, 1, &"coffee_machine", "S", "coffee_machine"],
+	[2, 0, &"hopper", "S", "beans_hopper"],
+	[3, 1, &"grabber", "E", "arm"],
+	[4, 1, &"conveyor", "E", "out"],
+	[5, 1, &"heated_pass", "S", "end"],
+]
+const CAFE_RIG_STOCK := {"milk_hopper": &"supply_milk", "beans_hopper": &"supply_coffee"}
+
+## Bar & Grill: wings from the fryer and dip through a valve into a ticket
+## assembler; beer from the tap, a cup let through only for a beer ticket;
+## both branches merge onto one belt out.
+const BAR_RIG := [
+	[0, 0, &"cold_hopper", "S", "wings_hopper"],
+	[0, 1, &"order_valve", "S", "wings_valve"],
+	[0, 2, &"fryer", "S", "fryer"],
+	[1, 2, &"grabber", "E", "wings_arm"],
+	[2, 1, &"plate_dispenser", "S", "dispenser"],
+	[2, 2, &"ticket_assembler", "S", "ta"],
+	[3, 2, &"order_valve", "W", "dip_valve"],
+	[4, 2, &"hopper", "W", "dip_hopper"],
+	[2, 3, &"conveyor", "S", "out"],
+	[2, 4, &"conveyor", "S", "out2"],
+	[2, 5, &"heated_pass", "S", "end"],
+	[4, 4, &"beer_tap", "S", "beer_tap"],
+	[5, 4, &"hopper", "W", "keg_hopper"],
+	[4, 5, &"order_valve", "N", "cup_valve"],
+	[4, 6, &"cup_dispenser", "N", "cups"],
+	[3, 4, &"grabber", "W", "beer_arm"],
+]
+const BAR_RIG_STOCK := {"wings_hopper": &"supply_wings", "dip_hopper": &"supply_dip", "keg_hopper": &"supply_kegs"}
+
+## Gap: a strained drink. Lemons and sugar from two hoppers straight into the
+## cocktail shaker, a cup dispenser on its third side (it hands a cup over
+## only while the drink is ready), an arm out of the fourth.
+const LEMONADE_RIG := [
+	[0, 1, &"hopper", "E", "lemon_hopper"],
+	[1, 0, &"hopper", "S", "sugar_hopper"],
+	[1, 1, &"cocktail_shaker", "S", "shaker"],
+	[1, 2, &"cup_dispenser", "N", "cups"],
+	[2, 1, &"grabber", "E", "arm"],
+	[3, 1, &"heated_pass", "S", "end"],
+]
+const LEMONADE_STOCK := {"lemon_hopper": &"supply_lemons", "sugar_hopper": &"supply_sugar"}
+
+## Gap: fried ice cream. The scoop arm hands a loose vanilla scoop to the
+## batter station (only for an open ticket), an arm takes the coated scoop
+## to the fryer, another into a ticket assembler (fudge through a valve).
+const FRIED_RIG := [
+	[0, 0, &"cold_hopper", "S", "tub_hopper"],
+	[0, 1, &"ice_cream_freezer", "S", "freezer"],
+	[1, 1, &"scoop_arm", "E", "scoop"],
+	[2, 1, &"batter_station", "S", "board"],
+	[3, 1, &"grabber", "E", "board_arm"],
+	[4, 1, &"fryer", "S", "fryer"],
+	[4, 2, &"grabber", "S", "fry_arm"],
+	[4, 3, &"ticket_assembler", "W", "ta"],
+	[5, 3, &"plate_dispenser", "W", "dispenser"],
+	[4, 4, &"order_valve", "N", "fudge_valve"],
+	[4, 5, &"hopper", "N", "fudge_hopper"],
+	[3, 3, &"conveyor", "W", "out"],
+	[2, 3, &"heated_pass", "S", "end"],
+]
+const FRIED_STOCK := {"tub_hopper": &"supply_vanilla", "fudge_hopper": &"supply_fudge"}
+
+
+static func rig_size(rig: Array) -> Vector2i:
+	var mx := 0
+	var mz := 0
+	for e in rig:
+		mx = maxi(mx, int(e[0]))
+		mz = maxi(mz, int(e[1]))
+	return Vector2i(mx + 1, mz + 1)
+
+
+## Builds a rig with its top-left corner at `o`: {role: Fixture}.
+static func build_rig(w: GameWorld, o: Vector2i, rig: Array) -> Dictionary:
+	var rots := {"S": 0, "E": 1, "N": 2, "W": 3}
+	var out := {}
+	for e in rig:
+		out[e[4]] = place(w, e[2], o + Vector2i(int(e[0]), int(e[1])), rots[e[3]])
+	return out
+
+
+## One full crate in each hopper named in `what` {role: supply}.
+static func stock_rig(w: GameWorld, parts: Dictionary, what: Dictionary) -> void:
+	for role in what:
+		var f: Fixture = parts.get(role)
+		if f == null:
+			continue
+		var sd := Content.supply(what[role])
+		w.spawn_crate(what[role], sd.quantity, {"slot": [f.net_id, 0]})
+
+
+## The cheapest set of plans that allows these fixtures: each part's plan and
+## every plan it needs first. {"plans": [ids], "price": total}.
+static func plans_for(ids: Array) -> Dictionary:
+	var need := {}
+	var stack := []
+	for id in ids:
+		var fd := Content.fixture(StringName(id))
+		if fd and fd.blueprint != &"":
+			stack.push_back(fd.blueprint)
+	while not stack.is_empty():
+		var b: StringName = stack.pop_back()
+		if need.has(b):
+			continue
+		var bd: BlueprintDef = Content.blueprints.get(b)
+		if bd == null:
+			continue
+		need[b] = bd
+		for r in bd.requires:
+			stack.push_back(r)
+	var price := 0.0
+	var names := []
+	for b in need:
+		price += (need[b] as BlueprintDef).price
+		names.push_back(String(b))
+	names.sort()
+	return {"plans": names, "price": price}
+
+
 ## The Dining Car Express coffee shop: coffee and croissants (with or
 ## without jam). The galley is narrow, so the line out to the hatch crosses
 ## the aisle on an overhead rail and the croissants wait, chilled, three

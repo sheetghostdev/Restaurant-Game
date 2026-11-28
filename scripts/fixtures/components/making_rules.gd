@@ -245,13 +245,42 @@ static func kitchen_cover(w: GameWorld, codes: Array) -> Dictionary:
 		if not (e is DishItem) or not is_instance_valid(e) or e.is_queued_for_deletion():
 			continue
 		var d := e as DishItem
-		if d.contents.is_empty() or d.dirty or not d.is_single() or _with_guest(d):
+		if d.contents.is_empty() and not d.dirty and d.is_single():
+			# An empty cup a drink machine is pouring into, or one a ticket
+			# assembler has finished for the machine in front, covers a
+			# ticket for just that drink (A4: else a second cup was made).
+			var pour := _pour_for(d)
+			if pour != &"":
+				for c in codes:
+					var nd := needs(c)
+					if nd.size() == 1 and nd[0] == pour:
+						out[c] = int(out.get(c, 0)) + 1
+						break
+			continue
+		if d.dirty or not d.is_single() or _with_guest(d):
 			continue
 		for c in codes:
 			if covers(d, c):
 				out[c] = int(out.get(c, 0)) + 1
 				break
 	return out
+
+
+## The drink an empty cup is about to get: it stands in a drink machine, or
+## in the out spot of an assembler with a drink machine in front. &"" if none.
+static func _pour_for(d: DishItem) -> StringName:
+	var h := d.holder() as Fixture
+	if h == null:
+		return &""
+	var cb := h.get_component("CoffeeBrewer") as CoffeeBrewer
+	if cb:
+		return cb.product
+	for c in h.components:
+		if c is Assembler and (c as Assembler).out_slot() and (c as Assembler).out_slot().item == d:
+			var front := h.world.grid.fixture_at(h.front_cell()) if h.world else null
+			var fcb := front.get_component("CoffeeBrewer") as CoffeeBrewer if front else null
+			return fcb.product if fcb else &""
+	return &""
 
 
 ## The open tickets nobody is covering yet, oldest first. Tickets claimed by

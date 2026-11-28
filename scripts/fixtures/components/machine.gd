@@ -308,6 +308,8 @@ func hand_to(d: Vector2i, it: Item, steps := 1, where := "in front") -> bool:
 				lamp_now = Lamp.IDLE
 	elif Automation.machine_of(target) == null and (why_not.ends_with(" already has a tub in") or why_not.ends_with(" still has plenty in it")):
 		lamp_now = Lamp.IDLE   # a refill waits until the station has room for it
+	elif why_not.ends_with("has no open ticket that needs it"):
+		lamp_now = Lamp.IDLE   # a ticket assembler with nothing to make: standing by (A4)
 	set_status(lamp_now, why_not)
 	return false
 
