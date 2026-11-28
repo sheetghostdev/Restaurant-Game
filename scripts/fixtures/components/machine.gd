@@ -183,7 +183,16 @@ func hand_to(d: Vector2i, it: Item, steps := 1, where := "in front") -> bool:
 	var from := fixture.cell + d * (steps - 1)
 	if Automation.try_insert(target, it, from):
 		return true
-	set_status(Lamp.STOP, Automation.refusal(target, it, where, from))
+	var why_not := Automation.refusal(target, it, where, from)
+	# Queued behind a machine that is itself fine (a valve holding on
+	# purpose, a belt waiting its turn): that is waiting, not a jam. Only the
+	# part that is really stuck shows red (hook: X1).
+	var lamp_now := Lamp.STOP
+	if why_not.ends_with(" is full"):
+		for c in target.components:
+			if c is Machine and (c as Machine).lamp != Lamp.STOP and (c as Machine).lamp != Lamp.OFF:
+				lamp_now = Lamp.WAIT
+	set_status(lamp_now, why_not)
 	return false
 
 

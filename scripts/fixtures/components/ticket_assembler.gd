@@ -130,10 +130,35 @@ func read_tickets() -> void:
 			claim_id = pick["id"]
 			claim_code = pick["code"]
 			fixture.mark_dirty()
+	# Gather for the next tickets only as far as the tray can hold them next
+	# to what the claimed dish still needs (hook: X1). Taking more than fits
+	# filled the tray with later tickets' food while the claimed one's last
+	# ingredient waited behind them on the same belt: a jam.
 	_ahead.clear()
+	var later := []
 	for o in cands:
-		if o["id"] != claim_id and _ahead.size() < LOOK_AHEAD:
-			_ahead.push_back(o["code"])
+		if o["id"] != claim_id:
+			later.append_array(tray_needs(o["code"]))
+	var left := MakingRules.minus(staged_ids(), remaining())
+	var budget := tray().size() - remaining().size() - MakingRules.minus(left, later).size()
+	for o in cands:
+		if o["id"] == claim_id or _ahead.size() >= LOOK_AHEAD:
+			continue
+		var k := tray_needs(o["code"]).size()
+		if k > budget:
+			break
+		budget -= k
+		_ahead.push_back(o["code"])
+
+
+## What a dish for `code` puts on the tray on its way (everything the
+## assembler adds itself).
+static func tray_needs(code: String) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for id in MakingRules.needs(code):
+		if MakingRules.station_kind(id) == "":
+			out.push_back(id)
+	return out
 
 
 func on_dish_in(_d: DishItem) -> void:

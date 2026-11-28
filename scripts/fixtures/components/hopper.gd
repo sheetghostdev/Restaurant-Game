@@ -103,6 +103,22 @@ func _swap_in(it: CrateItem) -> bool:
 	return true
 
 
+## Puts an empty crate on the stack under the hopper; false if there's no room.
+func _stack_empty(cr: CrateItem) -> bool:
+	var es := fixture.slot(empties_slot)
+	var held := es.item as CrateItem
+	if held == null:
+		cr.detach()
+		es.put(cr)
+		cr.mark_dirty()
+		return true
+	if held.empties + cr.empties + 2 <= max_empties and held.can_receive(cr):
+		cr.detach()
+		held.receive(cr)
+		return true
+	return false
+
+
 func machine_insert(it: Item, _from: Vector2i) -> bool:
 	var c := crate()
 	if it is CrateItem:
@@ -114,6 +130,11 @@ func machine_insert(it: Item, _from: Vector2i) -> bool:
 				return false
 			c.receive(cr)   # pour it in; any units that don't fit stay in the crate
 			fixture.mark_dirty()
+			# Poured out to the last unit: the empty crate is stacked under
+			# the hopper too, or it would block the shelf or belt it came off
+			# with an empty crate nothing takes (hook: X1).
+			if cr.count <= 0 and _stack_empty(cr):
+				return true
 			return Automation._absorbed(cr)
 		return _swap_in(cr)
 	# A single unit of the same thing goes back in the crate.

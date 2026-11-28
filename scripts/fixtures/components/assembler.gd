@@ -298,6 +298,11 @@ func _food_refusal(f: FoodItem) -> String:
 	if wanted(f.def_id) <= 0:
 		for c in intake_codes():
 			if MakingRules.needs(c).has(f.def_id):
+				# Say what it is waiting for instead, so a belt stuck behind
+				# this shows the real problem (hook: X1).
+				var m := missing()
+				if not m.is_empty() and _key_for(f.def_id) != m[0]:
+					return "already has enough %s and is waiting for %s" % [name, _words(m[0])]
 				return "already has enough %s" % name
 		return "doesn't need %s" % Automation.with_article(Automation.kind_key(f))
 	if _free_tray() == null:
@@ -377,15 +382,30 @@ func machine_tick(delta: float) -> void:
 	refresh_job(delta)
 	var out := out_slot()
 	if out.item:
+		var held := true
 		if neighbour(fixture.front_dir()) == null:
 			set_status(Lamp.WAIT, "Done: take %s" % out.item.display_name().to_lower())
-			return
-		var what := out.item.display_name().to_lower()
-		if pass_slot(out, fixture.front_dir()):
-			set_status(Lamp.GO, "Handed on %s" % what)
-			fixture.mark_dirty()
 		else:
+			var what := out.item.display_name().to_lower()
+			if pass_slot(out, fixture.front_dir()):
+				set_status(Lamp.GO, "Handed on %s" % what)
+				fixture.mark_dirty()
+				held = false
+		if held:
+			# The finished dish waits in the out spot; meanwhile the next one
+			# is built (taking its plate and food) and waits on the work spot
+			# (hook: X1). The lamp keeps saying why the first can't leave.
+			var l0 := lamp
+			var w0 := why
+			_build(delta)
+			if lamp != Lamp.STOP or l0 == Lamp.STOP:
+				set_status(l0, w0)
 			return
+	_build(delta)
+
+
+## One step of putting the dish on the work spot together.
+func _build(delta: float) -> void:
 	var code := current_code()
 	if code == "":
 		set_status(Lamp.WAIT, idle_text())

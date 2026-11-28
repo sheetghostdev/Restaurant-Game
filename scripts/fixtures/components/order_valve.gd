@@ -28,6 +28,7 @@ var have := 0
 var _read_t := 0.0
 var _gate: Node3D
 var _lift := 0.0
+var _end_asm: Assembler
 
 
 func _ready() -> void:
@@ -98,12 +99,25 @@ func decide(it: Item) -> void:
 					want += 1
 	if want > 0:
 		have = downstream(it)
+		# An assembler at the end of the line takes only so much at a time
+		# (its dish and the next few on its tray): let through no more than
+		# it will take, or the rest waits at its door and blocks the belt for
+		# everything else (hook: X1).
+		if _end_asm and it is FoodItem:
+			var cap := 0
+			for code in _end_asm.intake_codes():
+				for comp in MakingRules.needs(code):
+					if MakingRules.station_kind(comp) == "" and MakingRules.relates(it.def_id, comp):
+						cap += 1
+			want = mini(want, cap)
 	_set_open(want > have)
 
 
 ## How many of `it` (or what it becomes) the line in front already holds.
+## Also notes the first assembler the line reaches (`_end_asm`).
 func downstream(it: Item) -> int:
 	var w := world()
+	_end_asm = null
 	var seen := {fixture.cell: true}
 	var queue: Array[Vector2i] = [fixture.front_cell()]
 	var n := 0
@@ -121,6 +135,8 @@ func downstream(it: Item) -> int:
 			n += _count(s.item, it)
 		var is_machine := false
 		for comp in f.components:
+			if comp is Assembler and _end_asm == null:
+				_end_asm = comp
 			if comp is Machine:
 				is_machine = true
 				for oc in (comp as Machine).output_cells():
