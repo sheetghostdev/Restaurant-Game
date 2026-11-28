@@ -27,6 +27,11 @@ signal world_reinit_received(meta: Dictionary, layout: Dictionary)
 signal extra_player_ready(tag: int, player: Node)
 ## Client: the host corrected the position of one of our players.
 signal position_corrected(net_id: int)
+## Client: one of our players pressed a button; `shown` is what the screen
+## showed straight away ("" feedback only, "pickup", "putdown", "drop").
+signal press_feedback(player: Node, verb: int, shown: String)
+## Client: the host acted on a press of our player `net_id`.
+signal press_answered(net_id: int, seq: int, verb: int, target_id: int, label: String)
 
 const DEFAULT_PORT := 24680
 const MAX_CLIENTS := 5
@@ -43,6 +48,9 @@ const REQ_RATE := 30.0              ## requests per second per peer...
 const REQ_BURST := 60.0             ## ...with this burst allowance
 const STRING_MAX := 128             ## longest string argument a request takes
 const WARN_EVERY_MS := 5000
+## Client: after a press, a change of highlight is still sent for this long.
+const WATCH_MS := 220
+const PING_EVERY := 1.0
 
 ## Movement sanity, applied by the host to clients' reported positions. The
 ## controls package tunes these when walking, sprinting or dashing change:
@@ -62,6 +70,8 @@ var player_name := "Chef"
 var local_device := 0
 ## Tests only: pretend to be another build in the hello.
 var version_override := ""
+## Tests only: stop sending our players' positions (the host keeps the last).
+var hold_motion := false
 ## Development and tests: a worse network on purpose (see NetSimPeer).
 ## Set from `--net-lag=MS --net-jitter=MS --net-loss=PERCENT`, or directly
 ## before hosting or joining. `sim_measure` wraps the peer even with no lag,
@@ -99,6 +109,12 @@ var _bye_reason := ""
 var _extra_tag := 0
 var _extra_device := {}        ## tag -> device asked for
 var _extra_waiting := {}       ## tag -> [net_id, msec]
+var _button_queue := {}        ## host: net_id -> [[bits, claim, seq], ...] not applied yet
+var _press_seq := {}           ## host: net_id -> sequence number of the latest press applied
+var _rtt := {}                 ## peer -> round trip in ms
+var _ping_timer: Timer
+## Client: what this screen shows before the host answers a press.
+var predict := NetPredict.new()
 
 
 func _ready() -> void:
@@ -113,6 +129,15 @@ func _ready() -> void:
 	_builtin = NetRequests.new()
 	_builtin.register_all(self)
 	_parse_sim_args()
+	predict.net = self
+	Events.world_ready.connect(func(w: GameWorld):
+		if not w.interaction.acted.is_connected(_on_acted):
+			w.interaction.acted.connect(_on_acted))
+	_ping_timer = Timer.new()
+	_ping_timer.wait_time = PING_EVERY
+	_ping_timer.autostart = true
+	_ping_timer.timeout.connect(_ping_tick)
+	add_child(_ping_timer)
 
 
 func _parse_sim_args() -> void:
@@ -285,6 +310,10 @@ func _reset_session() -> void:
 	_got_world = false
 	_bye_reason = ""
 	_extra_waiting.clear()
+	_button_queue.clear()
+	_press_seq.clear()
+	_rtt.clear()
+	predict.clear()
 
 
 func _finish_linger() -> void:
@@ -639,6 +668,8 @@ func _check_extra_waiting(now: int) -> void:
 ## second, 12 bytes (NetCodec.pack_player), and nothing while standing still
 ## (after a couple of repeats, in case one is lost).
 func send_player_state(p: Node) -> void:
+	if hold_motion:
+		return
 	var t: float = _motion_t.get(p.net_id, 1.0) + get_physics_process_delta_time()
 	if t >= 1.0 / 30.0:
 		t = 0.0
@@ -654,12 +685,47 @@ func send_player_state(p: Node) -> void:
 	_motion_t[p.net_id] = t
 
 
+## Called every physics frame for local players on a client, before this
+## frame's press edges are used up. Sends the buttons when they change, with
+## what the player has highlighted (`claim`: the net_id, -1 for nothing, 0
+## for something without one). While a button is held, or just after a
+## press, a change of highlight is sent too: a press made a moment before
+## its target comes into reach (fairness rule 2) then lands on it.
+## Each press also gets immediate feedback here (NetPredict).
 func send_buttons(p: Node) -> void:
-	var key := [p.in_grab, p.in_use, p.in_alt, p.in_sprint]
-	if _last_buttons.get(p.net_id) == key:
+	var w := GameWorld.current
+	var pc := p as PlayerCharacter
+	if w == null or pc == null:
 		return
-	_last_buttons[p.net_id] = key
-	_c_buttons.rpc_id(1, p.net_id, p.in_grab, p.in_use, p.in_alt, p.in_sprint)
+	var now := Time.get_ticks_msec()
+	var bits := NetCodec.button_bits(pc.in_grab, pc.in_use, pc.in_alt, pc.in_sprint)
+	var st: Dictionary = _last_buttons.get(pc.net_id, {})
+	if st.is_empty():
+		st = {"bits": 0, "claim": 0, "seq": 0, "watch": 0}
+		_last_buttons[pc.net_id] = st
+	var claim := _claim_of(w, pc)
+	var edge: bool = pc.grab_pressed or pc.use_pressed or pc.alt_pressed
+	if edge:
+		st["seq"] = int(st["seq"]) + 1
+		st["watch"] = now + WATCH_MS
+	var watching: bool = (bits & 7) != 0 or now < int(st["watch"])
+	if edge or bits != int(st["bits"]) or (watching and claim != int(st["claim"])):
+		st["bits"] = bits
+		st["claim"] = claim
+		_c_buttons.rpc_id(1, pc.net_id, bits, claim, int(st["seq"]))
+	if edge:
+		var verb := GameConst.Verb.GRAB if pc.grab_pressed else (GameConst.Verb.USE if pc.use_pressed else InteractionSystem.VERB_ALT)
+		var shown := predict.on_press(w, pc, verb, int(st["seq"]), rtt_ms())
+		press_feedback.emit(pc, verb, shown)
+
+
+## What a local player has highlighted right now, as sent with a press.
+func _claim_of(w: GameWorld, p: PlayerCharacter) -> int:
+	var t := w.interaction.target_of(p)
+	if t == null:
+		return -1
+	var id = t.get("net_id")
+	return int(id) if id != null and int(id) > 0 else 0
 
 
 func _owned_player(net_id: int) -> PlayerCharacter:
@@ -733,12 +799,103 @@ func _s_snap(net_id: int, x: float, z: float) -> void:
 		position_corrected.emit(net_id)
 
 
+## Buttons from a client, applied one message per physics frame in the order
+## they were sent (as the client's own frames were), so a press and a quick
+## change of highlight right after it never merge into one.
 @rpc("any_peer", "reliable")
-func _c_buttons(net_id: int, grab: bool, use: bool, alt: bool, sprint: bool) -> void:
+func _c_buttons(net_id: int, bits: int, claim: int, seq: int) -> void:
 	var p := _owned_player(net_id)
 	if p == null:
 		return
-	p.set_input(p.input_move, grab, use, alt, sprint)
+	var q: Array = _button_queue.get(net_id, [])
+	if q.size() >= 32:
+		q.pop_front()   # a flood: keep the newest
+	q.push_back([bits, claim, seq])
+	_button_queue[net_id] = q
+
+
+func _apply_buttons() -> void:
+	var w := GameWorld.current
+	for net_id in _button_queue.keys():
+		var q: Array = _button_queue[net_id]
+		var p := w.get_entity(net_id) as PlayerCharacter if w else null
+		if p == null or q.is_empty():
+			_button_queue.erase(net_id)
+			continue
+		var m: Array = q.pop_front()
+		var bits := int(m[0])
+		p.press_target_id = int(m[1])
+		_press_seq[net_id] = int(m[2])
+		p.set_input(p.input_move, bits & 1 != 0, bits & 2 != 0, bits & 4 != 0, bits & 8 != 0)
+		if q.is_empty():
+			_button_queue.erase(net_id)
+
+
+func _physics_process(_delta: float) -> void:
+	if not online:
+		return
+	if is_hosting():
+		if not _button_queue.is_empty():
+			_apply_buttons()
+	elif _is_client:
+		predict.tick()
+
+
+## Host: the interaction system acted for a player. A client's own player
+## hears back at once (after the state it changed), so its screen can settle
+## what it showed when the button was pressed.
+func _on_acted(player: Node, target: Node, verb: int, label: String) -> void:
+	if not is_hosting():
+		return
+	var p := player as PlayerCharacter
+	if p == null or p.peer_id == 1 or not _peer_names.has(p.peer_id):
+		return
+	var w := GameWorld.current
+	if w and w.replicator:
+		w.replicator.flush_now()
+	var tid = target.get("net_id") if target and is_instance_valid(target) else 0
+	_s_acted.rpc_id(p.peer_id, p.net_id, int(_press_seq.get(p.net_id, 0)), verb, int(tid) if tid != null else 0, label.left(STRING_MAX))
+
+
+@rpc("authority", "reliable")
+func _s_acted(net_id: int, seq: int, verb: int, target_id: int, label: String) -> void:
+	predict.answered(net_id, seq)
+	press_answered.emit(net_id, seq, verb, target_id, label)
+
+
+# Round trip time ------------------------------------------------------------
+
+func _ping_tick() -> void:
+	if not online or multiplayer.multiplayer_peer == null:
+		return
+	if is_hosting():
+		for id in _peer_names:
+			_ping.rpc_id(id, Time.get_ticks_msec())
+	elif _got_world:
+		_ping.rpc_id(1, Time.get_ticks_msec())
+
+
+@rpc("any_peer", "reliable")
+func _ping(t: int) -> void:
+	var from := multiplayer.get_remote_sender_id()
+	if is_hosting() and not _peer_names.has(from):
+		return
+	_pong.rpc_id(from, t)
+
+
+@rpc("any_peer", "reliable")
+func _pong(t: int) -> void:
+	var from := multiplayer.get_remote_sender_id()
+	var ms := float(Time.get_ticks_msec() - t)
+	if ms < 0.0 or ms > 30000.0:
+		return
+	var old: float = _rtt.get(from, -1.0)
+	_rtt[from] = ms if old < 0.0 else lerpf(old, ms, 0.3)
+
+
+## Round trip to `peer` in milliseconds (to the host by default; 0 = unknown).
+func rtt_ms(peer := 1) -> float:
+	return maxf(float(_rtt.get(peer, 0.0)), 0.0)
 
 
 # -----------------------------------------------------------------------------
@@ -1002,6 +1159,8 @@ func relay_sfx(name: StringName, pos: Vector3, vol: float, pitch: float) -> void
 
 @rpc("authority", "unreliable")
 func _s_sfx(name: String, pos: Vector3, vol: float, pitch: float) -> void:
+	if predict.take_echo(StringName(name), pos):
+		return   # already played when our own press was shown
 	Audio.play_at(StringName(name), pos, vol, pitch, true)
 
 

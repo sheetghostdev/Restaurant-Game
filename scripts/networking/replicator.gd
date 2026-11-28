@@ -187,6 +187,13 @@ func _flush_shared(k: StringName, data: Dictionary) -> void:
 	Net.send_all(&"_s_shared_delta", [String(k), d[0], d[1]])
 
 
+## Host: send what has changed right now, not at the next tick (an action's
+## result goes out before the word that it happened).
+func flush_now() -> void:
+	if _active() and not _dirty.is_empty():
+		_flush_state()
+
+
 func _flush_state() -> void:
 	_state_t = 1.0 / STATE_HZ
 	var batch := []
@@ -262,8 +269,12 @@ func apply_states(batch: Array) -> void:
 		if e == null:
 			continue
 		e.set_state(row[1])
-		if not (e is PlayerCharacter):
-			e.set_location(row[2])
+		if e is PlayerCharacter:
+			continue
+		# An item this screen moved ahead of the host waits for its answer.
+		if e is Item and Net.predict.hold_location(e, row[2]):
+			continue
+		e.set_location(row[2])
 
 
 func apply_motion(batch: Array) -> void:
