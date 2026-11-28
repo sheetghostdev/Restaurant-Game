@@ -13,7 +13,7 @@ const SIZE := 128
 ## (0.95 for the tall drink machines); small or tall appliances need their own
 ## so the toaster isn't a speck at the top of a big cabinet. # hook: C2
 const STATION_FRAME := {
-	&"toaster": [1.0, 0.72], &"waffle_iron": [0.98, 0.78],
+	&"toaster": [0.99, 0.42], &"waffle_iron": [0.98, 0.48],   # V3: tight on the appliance, not the counter
 	&"dough_board": [0.9, 0.85], &"batter_station": [0.92, 0.85], &"cocktail_shaker": [1.0, 0.85],
 	&"pasta_pot": [1.0, 0.9], &"chiller": [1.0, 1.0], &"broiler": [1.15, 1.2], &"ale_tap": [1.1, 1.1],
 }
@@ -144,7 +144,7 @@ func _build(key: String) -> Dictionary:
 			var rig := CharacterRig.new()
 			rig.build(CharacterLooks.staff(sd.role if sd else id, sd.uniform if sd else Color.GRAY, 7 + String(id).hash() % 1000))
 			n = rig
-			return {"node": n, "size": 1.1, "target": Vector3(0, 0.75, 0)}
+			return {"node": n, "size": 1.25, "target": Vector3(0, 0.78, 0)}
 	return {"node": n, "size": frame_size}
 
 
