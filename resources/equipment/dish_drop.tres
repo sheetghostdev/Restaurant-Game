@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/automation/dish_drop.tscn" id="1_ks4hn"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_n4fdy"]
+
+[resource]
+script = ExtResource("2_n4fdy")
+id = &"dish_drop"
+display_name = "Dish Drop"
+scene = ExtResource("1_ks4hn")
+category = "automation"
+price = 110.0
+model = &"part_dish_drop"
+powered = true
+collision_height = 0.7
+description = "Drop dirty dishes here (staff do too). It sends them on a few at a time onto a belt, into the dishwasher or a sink."

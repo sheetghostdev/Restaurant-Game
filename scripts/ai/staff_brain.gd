@@ -41,12 +41,33 @@ static func _fixtures(w: Worker, comp: String) -> Array:
 	return out
 
 
-static func _t(target: Node, verb: int, label: String) -> Dictionary:
-	return {"target": target, "verb": verb, "label": label}
+## A task. `yields`: the worker gives it up if a player gets there first
+## (Serving.player_ahead), checked while walking and on arrival.
+static func _t(target: Node, verb: int, label: String, yields := false) -> Dictionary:
+	var t := {"target": target, "verb": verb, "label": label}
+	if yields:
+		t["yield"] = true
+	return t
+
+
+## Another worker is already on its way to `target`.
+static func _taken(w: Worker, target: Node) -> bool:
+	for o in w.world.all_of_kind(&"staff"):
+		if o != w and is_instance_valid(o) and (o as Worker).task.get("target") == target:
+			return true
+	return false
 
 
 static func _put_away(w: Worker, held: Item) -> Dictionary:
 	var d := held as DishItem
+	if d and Serving.is_finished(d):
+		return _return_dish(w, d)
+	if d and d.dirty and w.role in [&"busser", &"server"]:
+		# Clearing the dining room: the dish drop takes them on by belt.
+		for f in _fixtures(w, "DishDrop"):
+			var dd := f.get_component("DishDrop") as DishDrop
+			if dd.total() + d.count() <= dd.capacity and f.is_working():
+				return _t(f, GameConst.Verb.GRAB, "Dropping off dirty dishes")
 	if d and not d.dirty and d.contents.is_empty():
 		for f in _fixtures(w, "DishRack"):
 			var r := f.get_component("DishRack") as DishRack
@@ -74,7 +95,8 @@ static func _dishwasher(w: Worker) -> Dictionary:
 		return _put_away(w, held)
 	for f in _fixtures(w, "Dishwasher"):
 		var dw := f.get_component("Dishwasher") as Dishwasher
-		if dw.state == Dishwasher.State.DONE:
+		var out := f.get_component("WasherOutput") as WasherOutput
+		if dw.state == Dishwasher.State.DONE and not (out and out.has_line()):
 			return _t(f, GameConst.Verb.GRAB, "Unloading the dishwasher")
 		if dw.state == Dishwasher.State.LOADING and dw.total() > 0 and f.is_working():
 			# Start a half-full load if the racks are running low.
@@ -120,13 +142,83 @@ static func _dirty_table(w: Worker, pile: DishItem) -> Dictionary:
 	return {}
 
 
+## The Waiter: takes orders, carries finished dishes from the pass to the
+## tables that ordered them (the longest-waiting guest first), and buses
+## tables in between. Never races a player: a table or pass a player is
+## closer to and heading for is left to them.
 static func _server(w: Worker) -> Dictionary:
+	var held := w.held()
+	if held and Serving.is_finished(held):
+		return _deliver(w, held as DishItem)
+	if held:
+		return _busser(w)
 	for f in _fixtures(w, "SeatingTable"):
 		var st := f.get_component("SeatingTable") as SeatingTable
 		var g := st.group()
-		if g and g.can_take_order():
-			return _t(f, GameConst.Verb.USE, "Taking an order")
+		if g and g.can_take_order() and not _taken(w, f) and not Serving.player_ahead(w.world, w, f):
+			return _t(f, GameConst.Verb.USE, "Taking an order", true)
+	var pick := _pass_pickup(w)
+	if not pick.is_empty():
+		return pick
 	return _busser(w)
+
+
+## Where the dish in the waiter's hands goes: the table of the guest who has
+## waited longest for it (exact orders first). {} while a player is already
+## on the way there with it; back to the pass if nobody wants it any more.
+static func _deliver(w: Worker, dish: DishItem) -> Dictionary:
+	var all := Serving.wanters(w.world, dish)
+	var exact := all.filter(func(e): return e["exact"])
+	var rest := all.filter(func(e): return not e["exact"])
+	for e in exact + rest:
+		var t: Fixture = (e["m"] as Customer).seat_table
+		if t and not Serving.player_ahead(w.world, w, t):
+			return _t(t, GameConst.Verb.GRAB, "Serving %s" % dish.display_name().to_lower(), true)
+	if not all.is_empty():
+		return {"label": "Letting you serve that", "wait": 1.0}
+	return _return_dish(w, dish)
+
+
+## A finished dish nobody wants (served by someone else meanwhile): back on
+## a pass, or down on a free counter. Never in the bin: that's a person's call.
+static func _return_dish(w: Worker, dish: DishItem) -> Dictionary:
+	for f in _fixtures(w, "HeatedPass"):
+		if (f.get_component("HeatedPass") as HeatedPass).has_room(Automation.NO_CELL):
+			return _t(f, GameConst.Verb.GRAB, "Putting it back on the pass")
+	for f in w.world.grid.fixtures_of(&"pass_counter"):
+		if not f.lifted and f.primary_slot() and f.primary_slot().item == null:
+			return _t(f, GameConst.Verb.GRAB, "Putting it back on the pass")
+	for f in w.world.grid.all_fixtures():
+		if f.def_id == &"counter" and f.primary_slot() and f.primary_slot().item == null:
+			return _t(f, GameConst.Verb.GRAB, "Setting it down")
+	return {}
+
+
+## The pass (heated pass or pass counter) holding the dish for the guest who
+## has waited longest.
+static func _pass_pickup(w: Worker) -> Dictionary:
+	var best: Fixture = null
+	var best_at := INF
+	for f in w.world.grid.all_fixtures():
+		if f.lifted or f.is_blocked():
+			continue
+		var dishes := []
+		if f.get_component("HeatedPass"):
+			for s in f.slots:
+				if s.item:
+					dishes.push_back(s.item)
+		elif f.def_id == &"pass_counter" and f.primary_slot() and f.primary_slot().item:
+			dishes.push_back(f.primary_slot().item)
+		for d in dishes:
+			if not Serving.is_finished(d):
+				continue
+			var e := Serving.best_wanter(w.world, d as DishItem)
+			if not e.is_empty() and float(e["at"]) < best_at:
+				best_at = float(e["at"])
+				best = f
+	if best == null or Serving.player_ahead(w.world, w, best):
+		return {}
+	return _t(best, GameConst.Verb.GRAB, "Picking up an order", true)
 
 
 static func _stocker(w: Worker) -> Dictionary:

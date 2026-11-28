@@ -26,7 +26,10 @@ These are enforced in code (`scripts/fixtures/components/automation.gd`,
 4. **Food that is still being made stays put.** Arms leave food on a cooker
    until it reaches its perfect stage, food on a chopper until it is cut, and
    a cup in a drink machine until it holds a full pour.
-5. **Guests' tables are off limits** until serving machines exist.
+5. **Guests' tables stay off limits to machines.** No belt or arm puts
+   anything on a guest's table or takes anything off one. Guests take their
+   own dish off a **dining belt**; staff and players do the rest (see
+   "Serving and returning").
 6. **Every machine says what it is doing.** A lamp on its model and a
    plain-words line when you look at it:
 
@@ -214,10 +217,126 @@ Machine state is saved with each fixture: lamp and status (`l`, `w`), filter
 from before Machines I (belt, arm and auto-chopper with only `{"j": true}`)
 load and run. A layout without `hatches` has none.
 
+## Serving and returning
+
+Package A3 (Machines III): everything after "a finished dish exists". The
+code is in `scripts/fixtures/components/` (`serving.gd` holds the shared
+rules), the staff side in `scripts/ai/staff_brain.gd`, and it is checked by
+`tests/serving_test` and `tests/net_serving_test`.
+
+| Part | Fixture id | Price | Plans | Plans price | Gate |
+|---|---|---|---|---|---|
+| Table Board | `status_board` | $45 | `bp_status_board` | $30 | day 2 |
+| Dish Drop | `dish_drop` | $110 | `bp_dish_drop` (belt) | $120 | day 3, 2★ |
+| Heated Pass | `heated_pass` | $140 | `bp_heated_pass` (belt) | $160 | day 3, 2.5★ |
+| Order Pad | fitted to a table | $40 a table | `bp_order_pad` (board) | $180 | day 4, 3★ |
+| Dining Belt | `dining_belt` | $95 | `bp_dining_belt` (pass + splitter) | $300 | day 5, 3.5★ |
+
+The dishwasher, sink, racks and bin needed no new parts: they gained the
+machine rules below.
+
+**Order pads.** USE with empty hands on an empty table before opening (or in
+the evening) fits a pad for $40; USE again takes it off. A table with a pad
+orders by itself `CustomerGroup.PAD_DELAY` (8 s) after it is ready, dessert
+round included; the tickets look like any others. The trade-off: a person
+who gets there first takes the order at once, and dishes ordered on a pad
+tip `PAD_TIP` (70%) of a hand-taken order. The pad's screen glows amber
+while the table is ordering on it, and the table says "Ordering on the pad".
+
+**The dining belt** is a belt (it chains, merges and bends like one) for the
+dining room. A seated guest takes a dish off it themselves when:
+
+- it is **exactly** their order (same extras) and still eatable: a guest
+  never takes the wrong dish, a different burger or a burnt one;
+- the belt cell touches their chair or their table (no wall between);
+- they have room in front of them. In the dessert round their empty plate
+  goes onto their empty cup, or else onto the belt in the dessert's place
+  (it then turns off at the next parking spot, below).
+
+**Who gets it.** Of everyone who can reach the dish, the guest who has
+waited longest gets it (orders are stamped when taken: `order["at"]`). A dish
+passes a newer order by if an older one sits further along the line, unless
+it has been stuck on one cell for `GIVE_AFTER` (3 s). Two guests at the same
+cell: the one who ordered first.
+
+**Dishes nobody wants** ride on: round and round on a loop, or to the end
+of a line, where they wait (amber: "Nobody here ordered fries: take it
+off"). After `PARK_AFTER` (40 s) with nobody along the line wanting it, a
+dish turns off onto the first part beside the line that takes it (a buffer
+shelf, a dish drop, a plain belt back to the kitchen). Dirty and empty dishes
+turn off straight away. Nothing is ever thrown away by a machine. Food on a
+belt melts and spoils as it would anywhere.
+
+**Belts and guest paths.** Every machine part in a dining room blocks
+walking like furniture. A part may not go where it would cut any table off
+from the front door, or on the door's own cell; build mode says why ("That
+would cut the red table off from the door") on the ghost's hint and when you
+try. Guests already seated can always leave: the rule keeps their way out.
+
+**The Heated Pass** holds four finished dishes (nothing else) put on it from
+behind or the sides, by belts, arms or people. Nothing on it melts for its
+first `HeatedPass.HOLD` (45 s): its chilled tray keeps desserts under the
+heat lamps. It never pushes dishes out: a waiter, a player or an arm takes
+them. GRAB with empty hands gives the dish for the guest who has waited
+longest; an arm takes the oldest. Its line says what's next and for whom.
+(Hot food doesn't cool in this game, so "warm" is the look; melting is the
+real clock.)
+
+**The Waiter** now: takes orders, carries finished dishes from a Heated Pass
+or a Pass Counter to the table that ordered them (the longest-waiting guest
+first, exact orders before near ones), and buses tables in between. A dish
+nobody wants any more goes back on a pass. With `staff_speed` (Staff
+Training) every member of staff walks and works faster.
+
+**Staff never race a player.** A task marked to yield (taking an order,
+picking up from the pass, serving) is given up when a player is closer to
+it and heading there (walking toward it, standing at it, or with it
+highlighted); the waiter says "Letting you take it" and picks something
+else. Two staff never go for the same order.
+
+**Dish return.**
+
+- The **Dish Drop** takes dirty dishes from the Busser, the Waiter, a player,
+  a belt or an arm (up to 20) and sends them out of its front in stacks of
+  at most `STACK` (4) onto a belt, into the dishwasher or into a sink. Piles
+  never topple on machines: a stack rides as one item, and small stacks fit
+  the washer.
+- The **dishwasher** takes dirty dishes from machines. Loaded by a machine it
+  starts by itself once nothing new has come in for `AUTO_START` (5 s);
+  loaded by hand it waits for USE, as before. When clean it hands them on:
+  to an arm (`auto_extract`), or onto a line part in front of it
+  (`WasherOutput`, which also gives it a lamp), plates and cups in separate
+  stacks so each goes to its own rack. The Dish Hand leaves a dishwasher
+  that has a belt in front alone.
+- A **sink** can be loaded by a belt or arm, but scrubbing still takes hands
+  (a player or the Dish Hand); an arm can lift clean dishes off its drain
+  board.
+- **Racks** take clean stacks from machines (a stack of the wrong kind waits:
+  "The plate rack in front only takes plates"; a sorter set to cups splits
+  them).
+- **Bins** refuse every machine ("is for people: machines never throw things
+  away"). Rubbish goes in only when a person decides.
+
+**The Table Board** shows a tile per table in the tables' colours: amber
+(blinking) ready to order, teal ordering on its pad, cream with a dot per
+dish it is waiting for and a patience bar, green eating, brown needs
+clearing, pale blue reading the menu. It rings when a table is ready to
+order and its line names who is waiting for what.
+
+**Online.** All of it runs on the host. Clients see guests taking dishes
+(item locations), pad orders as tickets, the pad flag and board tiles in the
+fixture state, and the waiter's job in the worker's state (`t`).
+
+**Saves.** New keys, all optional: a table's pad (`p`), a dish drop's
+counts (`p`, `m`), a dishwasher's self-start timer (`f`), the board's tiles
+(`b`). A dish's time on a dining belt is not saved (it starts again).
+
 ## Known limits
 
-- Machines don't serve guests, plate dishes or return dishes yet (Machines
-  II). Bins are never fed by machines.
+- Bins are never fed by machines.
+- A guest reaches a dining belt from their chair or across their own table;
+  a belt one cell further away is out of reach.
+- There is no pre-rinse part: a sink loaded by machines still needs hands.
 - A hatch stays in the layout if its wall is later knocked through; it does
   nothing there and is drawn only while the wall stands.
 - Lamps rely on colour plus the status words; there is no shape cue for

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/automation/order_pad.tscn" id="1_sdx0n"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_2mfus"]
+
+[resource]
+script = ExtResource("2_2mfus")
+id = &"order_pad"
+display_name = "Order Pad"
+scene = ExtResource("1_sdx0n")
+category = "automation"
+price = 40.0
+purchasable = false
+model = &"part_order_pad"
+blocks_movement = false
+description = "Fitted to a table: guests order on it by themselves. Slower than taking it by hand, and they tip a little less."

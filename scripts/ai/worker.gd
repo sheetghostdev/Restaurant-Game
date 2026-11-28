@@ -22,6 +22,9 @@ var _target_pos := Vector3.ZERO
 var _target_yaw := 0.0
 var _have := false
 var _stuck := 0.0
+var _yield_t := 0.0
+## What the worker is doing, as every screen shows it (replicated).
+var _label := "Idle"
 
 
 func get_kind() -> StringName:
@@ -105,7 +108,9 @@ func display_name() -> String:
 
 
 func status_text() -> String:
-	return task.get("label", "Idle")
+	if Net.is_authority():
+		return task.get("label", "Idle")
+	return _label
 
 
 # --- Brain (authority) -----------------------------------------------------------
@@ -113,6 +118,18 @@ func status_text() -> String:
 func server_tick(delta: float) -> void:
 	if world == null:
 		return
+	_show_label()
+	if not task.is_empty() and task.get("yield", false):
+		# A player got there first: let them have it (package A3).
+		_yield_t -= delta
+		if _yield_t <= 0.0:
+			_yield_t = 0.25
+			var tv = task.get("target")
+			if is_instance_valid(tv) and Serving.player_ahead(world, self, tv as Node3D):
+				path.clear()
+				task = {"label": "Letting you take it", "wait": 1.0}
+				_show_label()
+				return
 	if not path.is_empty():
 		_walk(delta)
 		return
@@ -127,7 +144,16 @@ func server_tick(delta: float) -> void:
 	_do_task(delta)
 
 
+func _show_label() -> void:
+	var l: String = task.get("label", "Idle")
+	if l != _label:
+		_label = l
+		mark_dirty()
+
+
 func _go(t: Dictionary) -> void:
+	if t.has("wait"):
+		return
 	if t.has("drop_at"):
 		var dc: Vector2i = t["drop_at"]
 		path = world.grid.nav.find_path(global_position, dc)
@@ -168,6 +194,11 @@ func _walk(delta: float) -> void:
 
 
 func _do_task(delta: float) -> void:
+	if task.has("wait"):
+		task["wait"] = float(task["wait"]) - delta
+		if float(task["wait"]) <= 0.0:
+			task = {}
+		return
 	if task.has("drop_at"):
 		var it := held()
 		if it:
@@ -262,10 +293,14 @@ func apply_motion(m: Array) -> void:
 
 
 func get_state() -> Dictionary:
-	return {"sd": String(staff_def.id) if staff_def else String(def_id)}
+	var d := {"sd": String(staff_def.id) if staff_def else String(def_id)}
+	if _label != "Idle":
+		d["t"] = _label
+	return d
 
 
 func set_state(d: Dictionary) -> void:
 	var sd: StaffDef = Content.staff.get(StringName(d.get("sd", String(def_id))))
-	if sd:
+	if sd and sd != staff_def:
 		setup(sd)
+	_label = String(d.get("t", "Idle"))

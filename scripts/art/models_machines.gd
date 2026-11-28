@@ -53,7 +53,7 @@ static func build(key: StringName, b: MeshBuilder) -> bool:
 		&"part_hopper": _hopper(b, false)
 		&"part_cold_hopper": _hopper(b, true)
 		&"part_buffer_shelf": _buffer(b)
-		_: return false
+		_: return build_serving(key, b)   # hook: A3 (serving and returning parts, at the end of the file)
 	return true
 
 
@@ -407,3 +407,195 @@ static func _hatch(b: MeshBuilder) -> void:
 			b.box(Vector3(x, y + h * 0.55, s * (depth * 0.5 - 0.02)), Vector3(w / 5.0 - 0.012, h * 0.85, 0.012), Color("3a3d43"))
 		hazard(b, Vector3(0, y + h + 0.045, s * (depth * 0.5 + 0.027)), w + 0.12, 0.07, 6)
 		flat_arrow(b, Vector3(0, y + h + 0.092, 0), Vector3(0, y + h + 0.092, s * (depth * 0.5 + 0.01)), 0.1, FRAME_DARK)
+
+
+# =============================================================================
+# Serving and returning (package A3, Machines III): the dining belt, the
+# heated pass, the dish drop, the table board and the order pad. The same
+# steel frames, lamps and painted arrows as the kitchen parts, with a warm
+# terracotta trim (and wood skirts in the dining room) for the serving side.
+# =============================================================================
+
+const SERVE := Color("d9724a")
+const SERVE_DARK := Color("a8523a")
+const SKIRT := Color("8a5a3c")
+const HEAT := Color("ffb45a")
+
+
+static func build_serving(key: StringName, b: MeshBuilder) -> bool:
+	match key:
+		&"dining_belt": _dining_belt(b)
+		&"dining_belt_curve_l": _dining_curve(b, 1.0)
+		&"dining_belt_curve_r": _dining_curve(b, -1.0)
+		&"dining_cleat": b.box(Vector3(0, 0.01, 0), Vector3(0.7, 0.02, 0.045), Color("e9dfcf"))
+		&"heated_pass": _heated_pass(b)
+		&"heat_lamp_glow": b.box(Vector3.ZERO, Vector3(0.78, 0.02, 0.12), Color.WHITE)
+		&"dish_drop": _dish_drop(b)
+		&"status_board": _status_board(b)
+		&"board_tile": b.box(Vector3.ZERO, Vector3(0.16, 0.22, 0.02), Color.WHITE, 0.006)
+		&"board_stripe": b.box(Vector3.ZERO, Vector3(0.15, 0.04, 0.008), Color.WHITE)
+		&"board_bar": b.box(Vector3(0.07, 0, 0), Vector3(0.14, 0.022, 0.008), Color.WHITE)
+		&"board_dot": b.box(Vector3.ZERO, Vector3(0.05, 0.05, 0.008), FRAME_DARK, 0.004)
+		&"order_pad": _order_pad(b)
+		&"order_pad_screen": _pad_screen(b, Color.WHITE)
+		&"part_dining_belt": _dining_belt(b); _lamp_at(b, Vector3(0.43, 0.58, -0.43))
+		&"part_heated_pass": _heated_pass(b); _lamp_at(b, Vector3(0.44, 1.5, -0.2))
+		&"part_dish_drop": _dish_drop(b); _lamp_at(b, Vector3(0.4, 0.72, -0.4))
+		&"part_status_board": _status_board(b); _board_preview(b)
+		&"part_order_pad": _order_pad(b); _pad_screen(b, Color("5fd0c8"))
+		_: return false
+	return true
+
+
+## A belt for the dining room: the kitchen belt's frame and arrows behind a
+## wooden skirt, with terracotta rails and cream slats a plate rides on.
+static func _dining_belt(b: MeshBuilder) -> void:
+	_dining_skirt(b)
+	for x in [-0.45, 0.45]:
+		b.block(Vector3(x, TOP - 0.16, 0), Vector3(0.09, 0.2, 1.0), SERVE, 0.02)
+		for k in 3:
+			chevron(b, Vector3(x, TOP + 0.042, -0.32 + k * 0.32), 0.07, Color("f6eedf"))
+	b.block(Vector3(0, TOP - 0.07, 0), Vector3(0.81, 0.07, 1.0), BELT)
+	for z in [-0.48, 0.48]:
+		b.push_at(Vector3(0, TOP - 0.035, z), 0.0, Vector3.ONE, 0.0, PI / 2.0)
+		b.cyl(Vector3(0, -0.41, 0), 0.04, 0.82, Color("5d636a"), 8)
+		b.pop()
+	for z in [-0.2, 0.2]:
+		chevron(b, Vector3(0, TOP + 0.002, z), 0.4, ARROW)
+	b.box(Vector3(0, TOP - 0.16, 0.505), Vector3(0.72, 0.1, 0.02), FRAME_DARK)
+
+
+## Wooden side panels down to the floor (no bare legs in the dining room)
+## with a dark kick plate, over the usual steel frame.
+static func _dining_skirt(b: MeshBuilder) -> void:
+	_legs(b, 0.36, 0.38, TOP - 0.1)
+	b.block(Vector3(0, 0.14, 0), Vector3(0.74, 0.03, 0.82), FRAME)
+	for x in [-0.43, 0.43]:
+		b.block(Vector3(x, 0.0, 0), Vector3(0.05, 0.08, 0.98), FRAME_DARK, 0.01)
+		b.block(Vector3(x, 0.08, 0), Vector3(0.045, TOP - 0.34, 0.96), SKIRT, 0.01)
+		for z in [-0.3, 0.0, 0.3]:
+			b.box(Vector3(x * 1.06, 0.3, z), Vector3(0.008, 0.2, 0.22), SKIRT.lightened(0.15))
+
+
+static func _dining_curve(b: MeshBuilder, sgn: float) -> void:
+	_dining_skirt(b)
+	b.block(Vector3(0, TOP - 0.2, 0), Vector3(0.92, 0.12, 1.0), FRAME, 0.02)
+	var c := Vector3(0.5 * sgn, 0, 0.5)
+	var segs := 8
+	var r_in := 0.09
+	var r_out := 0.91
+	for i in segs:
+		var t0 := float(i) / segs
+		var t1 := float(i + 1) / segs
+		var p := func(t: float, r: float, y: float) -> Vector3:
+			var ang := t * PI * 0.5
+			var dir := Vector3(-sgn * sin(ang), 0, -cos(ang))
+			return c + dir * r + Vector3(0, y, 0)
+		var y := TOP
+		b.face(PackedVector3Array([p.call(t0, r_in + 0.02, y), p.call(t0, r_out - 0.02, y), p.call(t1, r_out - 0.02, y), p.call(t1, r_in + 0.02, y)]), BELT, Vector3.UP)
+		for rr in [[r_in - 0.03, r_in + 0.05], [r_out - 0.04, r_out + 0.05]]:
+			var lo: float = rr[0]
+			var hi: float = rr[1]
+			var yt := y + 0.04
+			var yb := y - 0.2
+			b.face(PackedVector3Array([p.call(t0, lo, yt), p.call(t0, hi, yt), p.call(t1, hi, yt), p.call(t1, lo, yt)]), SERVE, Vector3.UP)
+			b.face(PackedVector3Array([p.call(t0, hi, yt), p.call(t1, hi, yt), p.call(t1, hi, yb), p.call(t0, hi, yb)]), SERVE, (p.call((t0 + t1) * 0.5, 1.0, 0) - c))
+			b.face(PackedVector3Array([p.call(t0, lo, yt), p.call(t1, lo, yt), p.call(t1, lo, yb), p.call(t0, lo, yb)]), SERVE_DARK, -(p.call((t0 + t1) * 0.5, 1.0, 0) - c))
+	for t in [0.25, 0.75]:
+		var ang: float = t * PI * 0.5
+		var pos := c + Vector3(-sgn * sin(ang), 0, -cos(ang)) * 0.5 + Vector3(0, TOP + 0.003, 0)
+		var tangent := Vector3(-sgn * cos(ang), 0, sin(ang))
+		b.push_at(pos, atan2(tangent.x, tangent.z))
+		chevron(b, Vector3.ZERO, 0.34, ARROW)
+		b.pop()
+
+
+## The pass: a steel shelf with four dish spots (one chilled, pale blue)
+## under a gantry of heat lamps; arrows on the back edge show it takes
+## dishes from behind, and the open front is where they are picked up.
+static func _heated_pass(b: MeshBuilder) -> void:
+	_legs(b, 0.38, 0.38, 0.72)
+	b.block(Vector3(0, 0.14, 0), Vector3(0.8, 0.03, 0.8), FRAME)
+	b.block(Vector3(0, 0.7, 0), Vector3(0.94, 0.08, 0.94), SERVE, 0.025)
+	b.block(Vector3(0, 0.78, 0), Vector3(0.88, 0.025, 0.88), Pal.STEEL)
+	var spots := [Vector2(-0.2, 0.2), Vector2(0.2, 0.2), Vector2(-0.2, -0.2), Vector2(0.2, -0.2)]
+	for i in spots.size():
+		var s: Vector2 = spots[i]
+		b.block(Vector3(s.x, 0.805, s.y), Vector3(0.34, 0.006, 0.34), COLD if i == 3 else Pal.STEEL_DARK)
+	# Back lip with arrows pointing in; open front with a hazard edge.
+	b.block(Vector3(0, 0.8, -0.45), Vector3(0.92, 0.07, 0.04), FRAME_DARK, 0.01)
+	for x in [-0.25, 0.25]:
+		flat_arrow(b, Vector3(x, 0.873, -0.5), Vector3(x, 0.873, -0.38), 0.07, ARROW)
+	hazard(b, Vector3(0, 0.735, 0.472), 0.86, 0.06, 6)
+	# The gantry: two posts at the back and a hood with two lamp bars.
+	for x in [-0.44, 0.44]:
+		b.block(Vector3(x, 0.8, -0.4), Vector3(0.06, 0.62, 0.06), FRAME, 0.01)
+	b.box(Vector3(0, 1.46, -0.33), Vector3(0.98, 0.08, 0.3), FRAME_DARK, 0.02)
+	b.box(Vector3(0, 1.51, -0.33), Vector3(0.9, 0.03, 0.24), SERVE, 0.01)
+	b.box(Vector3(0, 1.415, -0.33), Vector3(0.84, 0.03, 0.2), Color("3a3d43"))
+
+
+## A grey bus tub on a yellow stand with a chute out of the front.
+static func _dish_drop(b: MeshBuilder) -> void:
+	_legs(b, 0.36, 0.34, 0.5)
+	b.block(Vector3(0, 0.08, 0), Vector3(0.78, 0.03, 0.74), FRAME)
+	b.block(Vector3(0, 0.48, 0), Vector3(0.9, 0.08, 0.86), YELLOW, 0.02)
+	var tub := Color("7d858c")
+	b.block(Vector3(0, 0.56, -0.05), Vector3(0.74, 0.04, 0.62), tub.darkened(0.2))
+	for x in [-0.37, 0.37]:
+		b.block(Vector3(x, 0.56, -0.05), Vector3(0.04, 0.22, 0.64), tub, 0.012)
+	b.block(Vector3(0, 0.56, -0.36), Vector3(0.78, 0.22, 0.04), tub, 0.012)
+	b.block(Vector3(0, 0.56, 0.26), Vector3(0.78, 0.14, 0.04), tub, 0.012)
+	# Chute and arrow out of the front.
+	b.block(Vector3(0, 0.6, 0.38), Vector3(0.46, 0.04, 0.22), FRAME, 0.01)
+	for x in [-0.23, 0.23]:
+		b.block(Vector3(x, 0.6, 0.38), Vector3(0.03, 0.1, 0.22), YELLOW.darkened(0.1), 0.005)
+	flat_arrow(b, Vector3(0, 0.645, 0.29), Vector3(0, 0.645, 0.5), 0.07, ARROW)
+	hazard(b, Vector3(0, 0.52, 0.432), 0.8, 0.07, 6)
+	# A dirty-plate badge on the side.
+	b.push_at(Vector3(0.455, 0.36, 0), PI * 0.5)
+	b.cyl(Vector3.ZERO, 0.09, 0.012, Color("f6eedf"), 10)
+	b.cyl(Vector3(0, 0.012, 0), 0.05, 0.004, Color("8a7a5a"), 10)
+	b.pop()
+
+
+## The table board: a dark panel on two posts, tilted toward the room, under
+## a terracotta header. The tiles are separate meshes the board colours.
+static func _status_board(b: MeshBuilder) -> void:
+	for x in [-0.44, 0.44]:
+		b.block(Vector3(x, 0, -0.05), Vector3(0.07, 1.62, 0.07), FRAME, 0.015)
+		b.block(Vector3(x, 0, -0.05), Vector3(0.16, 0.04, 0.3), FRAME_DARK, 0.01)
+	b.push_at(Vector3(0, 1.36, 0.0), 0.0, Vector3.ONE, -0.42)
+	b.box(Vector3(0, 0, 0), Vector3(0.98, 0.62, 0.08), FRAME_DARK, 0.02)
+	b.box(Vector3(0, 0, 0.045), Vector3(0.92, 0.56, 0.01), Color("23272c"))
+	b.box(Vector3(0, 0.34, 0.0), Vector3(1.0, 0.1, 0.1), SERVE, 0.02)
+	for k in 5:
+		b.box(Vector3(-0.36 + k * 0.18, 0.34, 0.052), Vector3(0.05, 0.03, 0.005), Color("f6eedf"))
+	b.pop()
+
+
+## Board tiles drawn into the catalog icon.
+static func _board_preview(b: MeshBuilder) -> void:
+	b.push_at(Vector3(0, 1.36, 0.075), 0.0, Vector3.ONE, -0.42)
+	var cols := [Color("ffb23d"), Color("f3ead6"), Color("62cf7a"), Color("a0703f"), Color("41c2b5")]
+	for row in 2:
+		for col in 5:
+			var c: Color = cols[(col + row * 2) % cols.size()]
+			b.box(Vector3(-0.36 + col * 0.18, 0.12 - row * 0.25, 0), Vector3(0.16, 0.22, 0.02), c, 0.006)
+	b.pop()
+
+
+## A little order tablet on a weighted stand, for the corner of a table.
+static func _order_pad(b: MeshBuilder) -> void:
+	b.cyl(Vector3.ZERO, 0.07, 0.018, FRAME_DARK, 10, 0.004)
+	b.cyl(Vector3(0, 0.018, 0), 0.014, 0.08, FRAME, 6)
+	b.push_at(Vector3(0, 0.0, 0), 0.0, Vector3.ONE, -0.35)
+	b.box(Vector3(0, 0.155, 0.0), Vector3(0.19, 0.14, 0.02), Color("2b2d32"), 0.008)
+	b.box(Vector3(0, 0.235, 0.0), Vector3(0.19, 0.02, 0.022), SERVE, 0.004)
+	b.pop()
+
+
+static func _pad_screen(b: MeshBuilder, col: Color) -> void:
+	b.push_at(Vector3.ZERO, 0.0, Vector3.ONE, -0.35)
+	b.box(Vector3(0, 0.15, 0.012), Vector3(0.15, 0.1, 0.008), col)
+	b.pop()

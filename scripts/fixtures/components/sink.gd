@@ -151,3 +151,33 @@ func auto_insert(it: Item) -> bool:
 		fixture.mark_dirty()
 		return true
 	return false
+
+
+## Why a machine can't put `it` in the sink ("" if it can). Machines may load
+## a sink (package A3), but scrubbing still takes hands: a player or the
+## Dish Hand.
+func auto_refuse(it: Item) -> String:
+	if not (it is DishItem) or not (it as DishItem).dirty:
+		return "only takes dirty dishes"
+	if dirty_total() + it.count() > capacity:
+		return "is full"
+	return ""
+
+
+## Machines take the clean dishes off the drain board: the plates, then the
+## cups, in separate stacks so each goes to its own rack.
+func auto_extract() -> Item:
+	if clean_total() == 0:
+		return null
+	var p := mini(clean_plates, 10)
+	var m := 0 if p > 0 else mini(clean_mugs, 10)
+	clean_plates -= p
+	clean_mugs -= m
+	fixture.mark_dirty()
+	return world().spawn_item(&"dishware", {"p": p, "m": m}, {"none": true})
+
+
+func auto_peek() -> String:
+	if clean_total() == 0:
+		return ""
+	return "plate" if clean_plates > 0 else "mug"

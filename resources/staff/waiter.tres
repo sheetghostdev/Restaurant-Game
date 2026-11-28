@@ -12,4 +12,4 @@ daily_wage = 40.0
 work_speed = 0.8
 uniform = Color(0.54901963, 0.3529412, 0.47843137, 1)
 unlock_day = 3
-description = "Takes orders as soon as tables are ready; buses tables in between."
+description = "Takes orders as soon as tables are ready, carries finished dishes from the pass to the tables that ordered them (longest-waiting first), and buses tables in between. Steps aside when you are already on it."

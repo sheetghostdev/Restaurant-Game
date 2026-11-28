@@ -125,7 +125,7 @@ const GHOST := {
 ## ghost; null for anything that isn't a machine part. Arrow meshes carry
 ## the "keep_mat" meta so the ghost tint leaves them bright.
 static func ghost_arrows(fd: FixtureDef) -> Node3D:
-	if fd == null or not GHOST.has(fd.id):
+	if fd == null or not (GHOST.has(fd.id) or Serving.GHOST.has(fd.id)):   # hook: A3
 		return null
 	var root := Node3D.new()
 	var add := func(from: Vector3, to: Vector3, col: Color) -> void:
@@ -140,7 +140,7 @@ static func ghost_arrows(fd: FixtureDef) -> Node3D:
 	var go := Color(0.35, 1.0, 0.55, 0.9)
 	var side := Color(1.0, 0.85, 0.35, 0.9)
 	var y := 1.25   # floating above the part, so neither it nor the player hides them
-	match String(GHOST[fd.id]):
+	match String(GHOST.get(fd.id, Serving.GHOST.get(fd.id, ""))):   # hook: A3
 		"belt":
 			add.call(Vector3(0, y, -0.9), Vector3(0, y, 1.0), go)
 		"bridge":

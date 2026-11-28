@@ -99,6 +99,18 @@ func auto_insert(it: Item, actor: Node = null) -> bool:
 	return true
 
 
+## Why a machine can't put `it` on the rack ("" if it can).
+func auto_refuse(it: Item) -> String:
+	var d := it as DishItem
+	if d == null or d.dirty or not d.contents.is_empty():
+		return "only takes clean %ss" % kind
+	if (d.plates if kind == "plate" else d.mugs) <= 0:
+		return "only takes %ss" % kind
+	if count >= capacity:
+		return "is full"
+	return ""
+
+
 ## Automation can pull single clean dishes out.
 func auto_extract() -> Item:
 	if count <= 0:

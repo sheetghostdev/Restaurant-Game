@@ -29,9 +29,18 @@ var queue_index := -1
 ## after their mains when a dessert is on the menu.
 var meal_round := 1
 var _dessert_for: Array[Customer] = []
+## Order pads (package A3): seconds this round's guests have spent on the
+## table's pad, and whether this round was ordered on it.
+var _pad_t := 0.0
+var pad_round := false
 
 ## The dessert round's patience is shorter than the first round's.
 const DESSERT_PATIENCE := 0.7
+## Guests at a table with an order pad order on it by themselves after this
+## long (a waiter or player who gets there first takes the order at once).
+const PAD_DELAY := 8.0
+## Tips on dishes ordered on a pad, against an order taken by hand.
+const PAD_TIP := 0.7
 
 
 func world() -> GameWorld:
@@ -51,6 +60,8 @@ func state_waiting_food() -> bool:
 
 
 func status_text() -> String:
+	if state == State.READY and has_pad():
+		return "Ordering dessert on the pad" if meal_round == 2 else "Ordering on the pad"
 	if meal_round == 2:
 		match state:
 			State.BROWSING: return "Thinking about dessert"
@@ -101,6 +112,7 @@ func tick(delta: float) -> void:
 				_become_ready()
 		State.READY:
 			_tick_patience(delta)
+			_tick_pad(delta)
 		State.WAITING_FOOD, State.EATING:
 			_tick_eating(delta)
 			if state == State.WAITING_FOOD or _anyone_waiting():
@@ -175,6 +187,7 @@ func _member_seated(m: Customer, table: Fixture, side: int) -> void:
 
 func _become_ready() -> void:
 	state = State.READY
+	_pad_t = 0.0
 	_set_wait(manager.ORDER_PATIENCE * (DESSERT_PATIENCE if meal_round == 2 else 1.0))
 	var caller: Customer = _dessert_for[0] if meal_round == 2 and not _dessert_for.is_empty() else members[0]
 	for i in members.size():
@@ -185,11 +198,44 @@ func _become_ready() -> void:
 	Audio.play_at(&"order_ready", members[0].global_position)
 
 
+# --- Order pads (package A3) -------------------------------------------------------
+
+## True if a table this group sits at has an order pad fitted.
+func has_pad() -> bool:
+	for t in tables:
+		if is_instance_valid(t):
+			var st := (t as Fixture).get_component("SeatingTable") as SeatingTable
+			if st and st.pad:
+				return true
+	return false
+
+
+## Ready to order with a pad on the table: after PAD_DELAY they order on it
+## themselves. Nobody has to come over, but it is slower and tips less.
+func _tick_pad(delta: float) -> void:
+	if not has_pad():
+		_pad_t = 0.0
+		return
+	_pad_t += delta
+	if _pad_t >= PAD_DELAY:
+		_pad_t = 0.0
+		take_order(null)
+
+
+## Notes when an order was placed (the longest-waiting guest is served
+## first by belts and waiters) and whether it came from a pad.
+func _stamp(o: Dictionary) -> void:
+	o["at"] = world().day.elapsed if world().day else 0.0
+	if pad_round:
+		o["pad"] = true
+
+
 # --- Ordering -------------------------------------------------------------------
 
 func take_order(actor: Node) -> void:
 	if state != State.READY:
 		return
+	pad_round = actor == null and has_pad()
 	if meal_round == 2:
 		_take_dessert_order()
 		return
@@ -204,6 +250,7 @@ func take_order(actor: Node) -> void:
 			world().fx.popup_text(m.global_position + Vector3(0, 2.3, 0), res["note"], Pal.UI_WARN)
 		total_dishes += m.orders.size()
 		for o in m.orders:
+			_stamp(o)
 			world().orders.add_order(self, m, o)
 		m.anim = CharacterRig.Anim.SIT
 		_refresh_bubble(m)
@@ -215,7 +262,7 @@ func take_order(actor: Node) -> void:
 	_set_wait(manager.FOOD_PATIENCE + total_dishes * 9.0)
 	_order_time = world().day.elapsed
 	Audio.play_at(&"ui_confirm", members[0].global_position)
-	world().fx.popup_text(members[0].global_position + Vector3(0, 2.0, 0), "Order up!", Pal.UI_ACCENT)
+	world().fx.popup_text(members[0].global_position + Vector3(0, 2.0, 0), "Ordered on the pad" if pad_round else "Order up!", Pal.UI_ACCENT)
 
 
 ## Second round: each guest who fancied dessert orders one.
@@ -228,6 +275,7 @@ func _take_dessert_order() -> void:
 		var o := manager.choose_dessert(archetype)
 		if o.is_empty():
 			continue
+		_stamp(o)
 		m.orders.push_back(o)
 		world().orders.add_order(self, m, o)
 		m.done_eating = false
@@ -244,7 +292,7 @@ func _take_dessert_order() -> void:
 	_order_time = world().day.elapsed
 	world().stats_add(&"dessert_rounds", 1)
 	Audio.play_at(&"ui_confirm", members[0].global_position)
-	world().fx.popup_text(members[0].global_position + Vector3(0, 2.0, 0), "Dessert, please!", Pal.UI_ACCENT)
+	world().fx.popup_text(members[0].global_position + Vector3(0, 2.0, 0), "Ordered on the pad" if pad_round else "Dessert, please!", Pal.UI_ACCENT)
 
 
 ## After the mains: does anyone at the table want dessert? Only while
@@ -354,6 +402,65 @@ func serve(actor: Node, dish: DishItem, near_table: Fixture) -> bool:
 	if slot.item:
 		# Dessert round: swap their empty plate for the dessert.
 		actor.hold(slot.take())
+	return _deliver(m, dish, order, slot)
+
+
+# --- Dining belts (package A3) -------------------------------------------------
+
+## The unserved order of `m` this dish matches exactly (same extras), or {}.
+## Guests only ever take exactly what they ordered off a belt.
+func _exact_order(m: Customer, dish: DishItem) -> Dictionary:
+	for o in m.orders:
+		if o.get("served", false):
+			continue
+		var r := Content.recipe(o["recipe"])
+		if r and RecipeManager.satisfies(r, dish) and RecipeManager.is_exact(o, dish):
+			return o
+	return {}
+
+
+## Could guest `m` take this dish off a belt right now? Waiting for exactly
+## it, seated, and with room in front of them (in the dessert round the
+## empty plate makes room: see take_from_belt).
+func can_take_from_belt(m: Customer, dish: DishItem) -> bool:
+	if not state_waiting_food() or not members.has(m) or not m.seated:
+		return false
+	if RecipeManager.dish_quality(dish) <= 0.0 or _exact_order(m, dish).is_empty():
+		return false
+	return _slot_for(m, dish) != null
+
+
+## A seated guest takes `dish` off the dining belt `belt`. In the dessert
+## round their empty plate goes onto the other empties in front of them, or
+## else onto the belt in the dessert's place (it rides off to be parked).
+## Nothing is created or lost. True if they took it.
+func take_from_belt(m: Customer, dish: DishItem, belt: Fixture) -> bool:
+	if not can_take_from_belt(m, dish):
+		return false
+	var slot := _slot_for(m, dish)
+	var order := _exact_order(m, dish)
+	var bslot := belt.primary_slot()
+	dish.detach()
+	if slot.item:
+		var old := slot.take() as DishItem
+		var st := m.seat_table.get_component("SeatingTable") as SeatingTable
+		var other := st.side_slot(m.seat_side, 0 if slot == st.side_slot(m.seat_side, 1) else 1)
+		if other and other.item is DishItem and (other.item as DishItem).can_stack_with(old):
+			(other.item as DishItem).receive(old)
+		elif bslot and bslot.can_hold(old):
+			bslot.put(old)
+			old.set_meta(&"ride", DiningBelt.PARK_AFTER)
+			old.mark_dirty()
+		else:
+			slot.put(old)
+			bslot.put(dish)
+			return false
+	m.anim = CharacterRig.Anim.EAT
+	return _deliver(m, dish, order, slot)
+
+
+## Puts a served dish in front of guest `m` and settles what it earns.
+func _deliver(m: Customer, dish: DishItem, order: Dictionary, slot: ItemSlot) -> bool:
 	slot.put(dish)
 	dish.bump()
 	dish.mark_dirty()
@@ -390,6 +497,8 @@ func serve(actor: Node, dish: DishItem, near_table: Fixture) -> bool:
 	satisfaction_n += 1
 	var price := RecipeManager.order_price(order) * archetype.spend * world().day.price_mult(r) * Stats.mul_of(world(), &"menu_spend")
 	var tip := price * 0.25 * archetype.tip * sat * sat * (1.0 + world().day.tip_bonus() + manager.decor_bonus("tips")) * world().day.tips_mult() * Stats.mul_of(world(), &"tips")   # hook: F4
+	if order.get("pad", false):
+		tip *= PAD_TIP   # ordered on a pad: no personal touch
 	revenue += price + tip
 	order["price"] = price
 	order["tip"] = tip
