@@ -326,8 +326,13 @@ inspector.
   cut low, back and side walls stand tall with a dark section-cut cap, and
   windows, door frames and swing doors are generated where they belong.
 * `CharacterRig` builds people from blocks and animates them procedurally:
-  walk, carry, chop, scrub, repair, wipe, spray, sit, eat, wave, cheer, upset,
-  and facial mood.
+  walk, dash, five carrying poses, chop, scrub, cook, repair, wipe, mop,
+  spray, toss, catch, ping, sit, read, talk, eat, drink, wave, impatience,
+  pay, cheer, upset, idle fidgets and facial mood. Each person is one skinned
+  mesh (`CharacterParts` builds shared parts in colour slots; face shapes and
+  props are bones scaled to nothing when unused). `CharacterLooks` dresses
+  guests by type, staff by job and players by colour and cosmetics;
+  `CharacterMoves` links players' actions and cosmetics to the rig.
 * `IconRenderer` renders the real 3D models into textures for tickets and the
   catalog.
 

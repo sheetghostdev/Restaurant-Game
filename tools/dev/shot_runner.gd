@@ -282,6 +282,8 @@ func _run_scenario() -> void:
 			w.staff.hire(&"dish_hand")
 			w.staff.hire(&"stocker")
 			await get_tree().create_timer(1.0).timeout
+		"characters", "crowd":   # hook: V1
+			await _stage_characters(w)
 		"paper", "paper_picked":
 			# Day 2's morning paper (and, for paper_picked, the first story run).
 			w.day.day = 2
@@ -486,6 +488,147 @@ func _stage_machines(w: GameWorld) -> void:
 		pl.global_position = Vector3(9.55, 0, 6.5)
 		pl.rotation.y = PI * 0.5
 		pl.facing = Vector3(1, 0, 0)
+
+
+## hook: V1. A dining room in full service: every kind of guest, all four
+## staff and six players at work. "crowd" tops the guests up to 40 (with
+## --drawcalls it prints what the characters cost to draw).
+func _stage_characters(w: GameWorld) -> void:
+	w.economy.earn(5000.0, "shot")
+	w.debug_command("start_service", [])
+	for id in [&"dish_hand", &"busser", &"stocker", &"waiter"]:
+		w.staff.hire(id)
+	for i in range(w.players().size(), 6):
+		w.add_local_player(Inputs.PAD_BASE + i)
+	Engine.time_scale = 4.0
+	var groups := []
+	# The first few take the tables; the rest wait in line out front.
+	for a in ["tourists", "date", "business", "critic", "family", "work_crew", "sports_fans", "student", "night_owls", "commuter", "traveler", "regular", "regular_folks", "family"]:
+		var g := w.customers.spawn_group(Content.archetype(StringName(a)), true)
+		if g:
+			groups.push_back(g)
+		await get_tree().create_timer(0.4).timeout
+	var t := 0.0
+	while t < 34.0:
+		await get_tree().create_timer(1.0).timeout
+		t += 1.0
+		for g in groups:
+			if g.state == CustomerGroup.State.READY and t > 22.0 and g.id % 3 != 0:
+				g.take_order(w.players()[0])
+	var k := 0
+	for g in groups:
+		if g.state != CustomerGroup.State.WAITING_FOOD:
+			continue
+		for m in g.members:
+			k += 1
+			if k % 2 == 0:
+				continue
+			for o in m.orders:
+				var pl: PlayerCharacter = w.players()[0]
+				pl.hold(_plated(w, Content.recipe(o["recipe"]), o.get("extras", [])))
+				if not g.serve(pl, pl.held(), m.seat_table):
+					w.despawn(pl.take_held())
+	if scenario == "crowd":
+		var n := 0
+		while w.get_tree().get_nodes_in_group(&"customers").size() < 40 and n < 30:
+			n += 1
+			w.customers.spawn_group(Content.archetype(&"regular_folks"), true)
+		await get_tree().create_timer(3.0).timeout
+	Engine.time_scale = 1.0
+	_stage_players(w)
+	await get_tree().create_timer(1.0).timeout
+	if "--drawcalls" in OS.get_cmdline_user_args():
+		await _measure_draw_calls(w)
+
+
+func _plated(w: GameWorld, r: RecipeDef, extras: Array) -> DishItem:
+	var contents := []
+	for id in r.required + extras:
+		var d := Content.item(id)
+		var ck := 0.0
+		if d.cook_profile:
+			ck = (d.cook_profile.stage_ends[d.cook_profile.perfect_stage - 1] + d.cook_profile.stage_ends[d.cook_profile.perfect_stage]) * 0.5
+		contents.push_back({"id": String(id), "ck": ck})
+	return w.spawn_item(&"dishware", {"p": 0 if r.container == "mug" else 1, "m": 1 if r.container == "mug" else 0, "c": contents})
+
+
+## Puts the players at work: chopping, washing, carrying a crate, a plate and
+## a pile of dirty dishes, and one pinging in the dining room.
+func _stage_players(w: GameWorld) -> void:
+	var ps: Array = w.players()
+	for p in ps:
+		(p as PlayerCharacter).input_override = true
+	var jobs := [[&"cutting_board", CharacterRig.Anim.CHOP], [&"sink", CharacterRig.Anim.SCRUB], [&"grill", CharacterRig.Anim.COOK]]
+	for i in mini(jobs.size(), ps.size()):
+		var fl := w.grid.fixtures_of(jobs[i][0])
+		if fl.is_empty():
+			continue
+		_stand_at(w, ps[i], fl[0])
+		(ps[i] as PlayerCharacter).play_action(jobs[i][1], 999.0)
+	if ps.size() > 3:
+		var p3: PlayerCharacter = ps[3]
+		p3.hold(w.spawn_crate(&"supply_tomatoes", 6, {"none": true}))
+		p3.global_position = Vector3(16.5, 0, 5.5)
+		p3.rotation.y = -PI * 0.5
+	if ps.size() > 4:
+		var p4: PlayerCharacter = ps[4]
+		p4.hold(w.spawn_item(&"dishware", {"p": 3, "m": 0, "dt": true}))
+		p4.global_position = Vector3(9.2, 0, 6.5)
+		p4.rotation.y = PI * 0.5
+	if ps.size() > 5:
+		var p5: PlayerCharacter = ps[5]
+		var r: RecipeDef = Content.menu_for(w.format, 99)[0]
+		p5.hold(_plated(w, r, []))
+		p5.global_position = Vector3(5.5, 0, 6.0)
+		p5.rotation.y = PI
+
+
+func _stand_at(w: GameWorld, p: PlayerCharacter, f: Fixture) -> void:
+	for d in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+		var c: Vector2i = f.cell + d
+		if w.grid.fixture_at(c) == null and w.grid.walkable(c):
+			var pos := GameConst.cell_center(c)
+			p.global_position = pos - Vector3(d.x, 0, d.y) * 0.1
+			p.rotation.y = atan2(-d.x, -d.y)
+			p.facing = Vector3(-d.x, 0, -d.y)
+			return
+
+
+## Draw calls with every character shown, then with their bodies hidden.
+func _measure_draw_calls(w: GameWorld) -> void:
+	var rigs: Array = []
+	var instances := 0
+	for a in get_tree().get_nodes_in_group(&"actors"):
+		var r = a.get("rig")
+		if r is Node3D:
+			rigs.push_back(r)
+			instances += _count_meshes(r)
+	var shown := await _avg_draw_calls(20)
+	for r in rigs:
+		if is_instance_valid(r):
+			(r as Node3D).visible = false
+	var hidden := await _avg_draw_calls(20)
+	for r in rigs:
+		if is_instance_valid(r):
+			(r as Node3D).visible = true
+	print("DRAWCALLS characters=%d mesh_instances=%d total=%.0f without=%.0f characters_cost=%.0f per_character=%.2f" % [rigs.size(), instances, shown, hidden, shown - hidden, (shown - hidden) / maxf(rigs.size(), 1)])
+
+
+func _avg_draw_calls(frames: int) -> float:
+	for i in 3:
+		await RenderingServer.frame_post_draw
+	var sum := 0.0
+	for i in frames:
+		await RenderingServer.frame_post_draw
+		sum += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+	return sum / frames
+
+
+func _count_meshes(n: Node) -> int:
+	var c := 1 if n is MeshInstance3D else 0
+	for ch in n.get_children():
+		c += _count_meshes(ch)
+	return c
 
 
 func _report_bad_transforms(n: Node) -> void:
