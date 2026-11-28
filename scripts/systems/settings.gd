@@ -77,7 +77,7 @@ const PRESET_NAMES := ["low", "medium", "high", "ultra"]
 const PRESETS := {
 	"low": {"render_scale": 0.67, "msaa": 0, "fxaa": true, "ssao_level": 0, "ssao_half_size": true, "glow": false, "tilt_shift": false, "shadow_size": 2048, "shadow_quality": 1, "shadow_distance": 60.0},
 	"medium": {"render_scale": 0.85, "msaa": 1, "fxaa": false, "ssao_level": 1, "ssao_half_size": true, "glow": true, "tilt_shift": false, "shadow_size": 2048, "shadow_quality": 2, "shadow_distance": 80.0},
-	"high": {"render_scale": 1.0, "msaa": 1, "fxaa": true, "ssao_level": 2, "ssao_half_size": true, "glow": true, "tilt_shift": true, "shadow_size": 4096, "shadow_quality": 3, "shadow_distance": 110.0},
+	"high": {"render_scale": 1.0, "msaa": 2, "fxaa": true, "ssao_level": 2, "ssao_half_size": true, "glow": true, "tilt_shift": true, "shadow_size": 4096, "shadow_quality": 3, "shadow_distance": 110.0},
 	"ultra": {"render_scale": 1.0, "msaa": 2, "fxaa": true, "ssao_level": 3, "ssao_half_size": false, "glow": true, "tilt_shift": true, "shadow_size": 8192, "shadow_quality": 4, "shadow_distance": 140.0},
 }
 
@@ -360,6 +360,7 @@ func _apply_keys(keys: Array) -> void:
 			"render_scale", "msaa", "fxaa", "shadow_size", "shadow_quality", "shadow_distance", "ssao_level", "ssao_half_size":
 				graphics = true
 			"tilt_shift":
+				graphics = true   # the depth-of-field blur changes which MSAA level is safe
 				var w := GameWorld.current
 				if w and w.camera:
 					w.camera.tilt_shift = _values[key]
@@ -426,12 +427,22 @@ func resolution_choices() -> Array[Vector2i]:
 	return out
 
 
+## The MSAA level the 3D view really uses. 2x MSAA breaks the depth-of-field
+## blur (the depth it reads is wrong, so the whole picture, even the focus
+## distance, comes out blurred), so with tilt-shift on, 2x is drawn as 4x.
+func effective_msaa() -> int:
+	var level := clampi(int(_values["msaa"]), 0, 3)
+	if level == 1 and bool(_values["tilt_shift"]):
+		return 2
+	return level
+
+
 ## Applies the graphics values that live in the engine rather than in a
 ## particular environment or camera: the main viewport and the shadow system.
 ## (Lighting rigs read the rest themselves when `changed` fires.)
 func _apply_graphics() -> void:
 	# Mirror into the project settings so anything that reads them agrees.
-	ProjectSettings.set_setting("rendering/anti_aliasing/quality/msaa_3d", int(_values["msaa"]))
+	ProjectSettings.set_setting("rendering/anti_aliasing/quality/msaa_3d", effective_msaa())
 	ProjectSettings.set_setting("rendering/anti_aliasing/quality/screen_space_aa", 1 if _values["fxaa"] else 0)
 	ProjectSettings.set_setting("rendering/scaling_3d/scale", float(_values["render_scale"]))
 	ProjectSettings.set_setting("rendering/lights_and_shadows/directional_shadow/size", int(_values["shadow_size"]))
@@ -442,7 +453,7 @@ func _apply_graphics() -> void:
 	if not is_inside_tree():
 		return
 	var vp := get_tree().root
-	vp.msaa_3d = clampi(int(_values["msaa"]), 0, 3) as Viewport.MSAA
+	vp.msaa_3d = effective_msaa() as Viewport.MSAA
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if _values["fxaa"] else Viewport.SCREEN_SPACE_AA_DISABLED
 	var scale := float(_values["render_scale"])
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if scale < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR

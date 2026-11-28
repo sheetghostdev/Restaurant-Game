@@ -4,6 +4,7 @@ extends Node
 ## Run: godot --path . res://tools/dev/shot_runner.tscn -- --shot=out.png [--delay=3] [--scenario=name]
 ##      [--closeup] [--players=N] [--at=x,z] [--menu] [--dump-icons]
 ##      [--quality=low|medium|high|ultra]   (default high; never saved)
+##      [--set=key=value]   (repeatable) override one setting after the preset, e.g. --set=msaa=2 --set=fxaa=false
 ##      [--win=1280x800] [--ui=1.4]   window size and interface scale
 ##      [--settings=N] open settings tab N (0 Display .. 5 Comfort), in the title menu or the pause menu
 
@@ -34,6 +35,11 @@ func _ready() -> void:
 	# player's saved settings are left alone.
 	Settings.autosave = false
 	Settings.set_value("quality_preset", quality)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--set="):
+			var kv := a.substr(6).split("=")
+			if kv.size() == 2:
+				Settings.set_value(kv[0], _parse_value(kv[1]))
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	if not "--menu" in OS.get_cmdline_user_args():
@@ -96,6 +102,17 @@ func _ready() -> void:
 			tex.get_image().save_png(shot_path.get_base_dir().path_join("icon_%s.png" % String(k).replace(":", "_")))
 	await _shot(shot_path)
 	get_tree().quit()
+
+
+## "true"/"false", whole numbers and decimals; anything else stays text.
+func _parse_value(v: String) -> Variant:
+	if v == "true" or v == "false":
+		return v == "true"
+	if v.is_valid_int():
+		return int(v)
+	if v.is_valid_float():
+		return float(v)
+	return v
 
 
 func _shot(path: String) -> void:
