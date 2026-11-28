@@ -199,7 +199,10 @@ func _same(a: Dictionary, b: Dictionary) -> bool:
 static func parse_answer(text: String, ip: String) -> Dictionary:
 	if not text.begins_with(ANSWER):
 		return {}
-	var d = JSON.parse_string(text.substr(ANSWER.length()))
+	var j := JSON.new()
+	if j.parse(text.substr(ANSWER.length())) != OK:
+		return {}
+	var d = j.data
 	if not (d is Dictionary):
 		return {}
 	var port_v = d.get("port")
