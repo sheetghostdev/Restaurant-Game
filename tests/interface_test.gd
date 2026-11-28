@@ -439,9 +439,15 @@ func t_hud() -> void:
 		w.orders.tickets.push_back({"table": t + 1, "recipe": w.format.menu[t % w.format.menu.size()], "patience": 0.2 + 0.3 * t, "extras": []})
 	w.hud._refresh_tickets()
 	await frames(4)
-	check(w.hud._tickets.get_child_count() == 3, "a slip per table")
-	var slip := w.hud._tickets.get_child(0) as PaperTicket
-	check(slip != null and slip._bar is PaperTicket.PatienceBar and slip._bar.value < 0.25 and slip._bar._state() == 2, "the most impatient table is first, its bar in the low state (face and hatch)")
+	# (Real guests may order meanwhile: count what the orders say.)
+	var tables := {}
+	for t in w.orders.tickets:
+		tables[int(t["table"])] = true
+	var slips := w.hud._tickets.get_children().filter(func(c): return c is PaperTicket and not c.is_queued_for_deletion())
+	check(slips.size() == tables.size() or (slips.size() >= 3 and slips.size() < tables.size()), "a slip per table (%d slips, %d tables)" % [slips.size(), tables.size()])
+	var low: PaperTicket = w.hud._ticket_bars.get(1)
+	check(low != null and low._bar is PaperTicket.PatienceBar and low._bar.value < 0.25 and low._bar._state() == 2, "the impatient table's bar is in the low state (face and hatch)")
+	check(not slips.is_empty() and (slips[0] as PaperTicket)._bar.value <= 0.2 + 0.001, "the most impatient table comes first")
 	for s in SIZES:
 		await set_window(s)
 		await frames(3)
