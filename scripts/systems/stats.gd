@@ -175,6 +175,12 @@ const WORDS := {
 	&"arm_speed": ["grabber arms move %s faster", "grabber arms move %s slower"],
 	&"auto_chop_speed": ["auto-choppers work %s faster", "auto-choppers work %s slower"],
 	&"player_speed": ["you move %s faster", "you move %s slower"],
+	&"truck_delay": ["traffic holds deliveries up %s longer", "traffic holds deliveries up %s less"],  # hook: L1
+	&"power_dip": ["power dips last %s longer", "power dips last %s less"],  # hook: L1
+	&"tunnel_dark": ["tunnels are %s darker", "tunnels are %s less dark"],  # hook: L1
+	&"track_rough": ["rough track rattles %s more", "rough track rattles %s less"],  # hook: L1
+	&"gravity_drift": ["things drift %s further", "things drift %s less"],  # hook: L1
+	&"flare_pause": ["solar flares stop things %s longer", "solar flares stop things %s less"],  # hook: L1
 }
 
 

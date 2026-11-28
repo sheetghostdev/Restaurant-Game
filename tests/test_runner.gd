@@ -417,11 +417,11 @@ func t_build_mode() -> void:
 	check(p.carried_fixture == f, "carrying the counter")
 	w.build.rotate_carried(p)
 	# Place it two cells into the storage room floor
-	p.global_position = GameConst.cell_center(Vector2i(17, 3)) + Vector3(0, 0, 0)
+	p.global_position = GameConst.cell_center(Vector2i(19, -2)) + Vector3(0, 0, 0)
 	p.rotation.y = 0.0
 	p.facing = Vector3(0, 0, 1)
 	var placed := w.build.try_place_carried(p)
-	check(placed and f.cell == Vector2i(17, 4), "placed it on a new cell (%s)" % str(f.cell))
+	check(placed and f.cell == Vector2i(19, -1), "placed it on a new cell (%s)" % str(f.cell))
 	check(w.grid.fixture_at(old_cell) == null, "old cell freed")
 	w.build.drop_all_carried()
 	# Real button presses: one tap picks up an empty counter...
@@ -636,15 +636,15 @@ func t_automation() -> void:
 	print("[automation]")
 	# Grabber pulls potatoes out of a crate on a counter and a conveyor carries
 	# them onto another counter.
-	var cells := [Vector2i(17, 2), Vector2i(17, 3), Vector2i(17, 4), Vector2i(17, 5)]
+	var cells := [Vector2i(19, -3), Vector2i(19, -2), Vector2i(19, -1), Vector2i(19, 0)]
 	for c in cells:
 		var f := w.grid.fixture_at(c)
 		if f:
 			w.despawn(f)
-	var src := w.spawn_fixture(&"counter", Vector2i(17, 2), 0)
-	var grabber := w.spawn_fixture(&"grabber", Vector2i(17, 3), 0)
-	var belt := w.spawn_fixture(&"conveyor", Vector2i(17, 4), 0)
-	var dst := w.spawn_fixture(&"counter", Vector2i(17, 5), 0)
+	var src := w.spawn_fixture(&"counter", Vector2i(19, -3), 0)
+	var grabber := w.spawn_fixture(&"grabber", Vector2i(19, -2), 0)
+	var belt := w.spawn_fixture(&"conveyor", Vector2i(19, -1), 0)
+	var dst := w.spawn_fixture(&"counter", Vector2i(19, 0), 0)
 	check(src != null and grabber != null and belt != null and dst != null, "built a grabber → conveyor line")
 	var crate := w.spawn_crate(&"supply_potatoes", 3, {"slot": [src.net_id, 0]})
 	var t := 0.0
@@ -1069,13 +1069,17 @@ func t_close_day() -> void:
 	check(w.day.phase == GameConst.Phase.EVENING, "evening planning")
 	var money_before := w.economy.money
 	w.economy.earn(600.0, "test")
+	# Expansions unlock with days and stars now (L1): open the early ones.
+	var rep0 := w.economy.reputation
+	w.day.day = 3
+	w.economy.reputation = 1.0
 	check(w.build.buy_expansion(&"walk_in_cooler"), "built the walk-in cooler")
-	check(w.grid.is_cold_cell(Vector2i(17, -3)), "cooler cells are cold")
-	check(w.grid.nav.reachable(Vector2i(17, 2), Vector2i(17, -2)), "cooler reachable from storage")
+	check(w.grid.is_cold_cell(Vector2i(17, -6)), "cooler cells are cold")
+	check(w.grid.nav.reachable(Vector2i(19, 0), Vector2i(18, -6)), "cooler reachable from storage")
 	# A bigger kitchen: the kitchen room itself grows, no wall in between.
 	var kitchen_before: Rect2i = w.grid.rooms[w.grid.room_by_id(&"kitchen")]["rect"]
 	w.economy.earn(1200.0, "test")
-	check(not w.build.buy_expansion(&"kitchen_extension_2"), "the Big Kitchen needs the first extension (and day 3)")
+	check(not w.build.buy_expansion(&"kitchen_extension_2"), "the Big Kitchen needs the first extension (and day 6)")
 	check(w.build.buy_expansion(&"kitchen_extension"), "built the kitchen extension")
 	var kitchen_after: Rect2i = w.grid.rooms[w.grid.room_by_id(&"kitchen")]["rect"]
 	check(kitchen_after.size.y == kitchen_before.size.y + 3 and w.grid.room_index(Vector2i(12, -2)) == w.grid.room_index(Vector2i(12, 4)), "the kitchen grew three rows (%s → %s)" % [kitchen_before, kitchen_after])
@@ -1083,11 +1087,14 @@ func t_close_day() -> void:
 	check(w.grid.nav.reachable(Vector2i(12, 4), Vector2i(12, -3)), "the new space is reachable from the old kitchen")
 	check(w.build.can_place_at(Vector2i(12, -2), Content.fixture(&"conveyor")), "room for equipment in the new space")
 	check(w.grid.is_staff_only(Vector2i(12, -2)), "guests still stay out of it")
-	w.day.day = 3
+	w.day.day = 6
+	w.economy.reputation = 2.0
 	check(w.build.buy_expansion(&"kitchen_extension_2") and w.grid.room_index(Vector2i(12, -6)) == w.grid.room_index(Vector2i(12, 4)), "and grew again: the Big Kitchen")
-	w.day.day = 1
+	w.day.day = 2
 	w.economy.earn(300.0, "test")
 	check(w.build.buy_expansion(&"patio"), "built the patio")
+	w.day.day = 1
+	w.economy.reputation = rep0
 	check(w.grid.wall_between(Vector2i(-3, 8), Vector2i(-3, 9)), "patio fence blocks the street")
 	check(not w.grid.wall_between(Vector2i(-1, 4), Vector2i(0, 4)), "patio door opens to the dining room")
 	check(w.grid.nav.reachable(w.grid.street_point("spawn_a"), Vector2i(-2, 4)), "patio reachable via the front door")

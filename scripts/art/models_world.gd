@@ -31,8 +31,90 @@ static func build(key: StringName, b: MeshBuilder) -> bool:
 		&"solar_panel": _solar_panel(b)
 		&"antenna_mast": _antenna_mast(b)
 		&"hull_greeble": _hull_greeble(b)
+		&"warning_beacon": _warning_beacon(b)
+		&"cargo_shuttle": _cargo_shuttle(b)
+		# Main Street
+		&"shop_front": _shop_front(b, Color("b9573a"), Color("2f7f7a"), Color("f2c230"))
+		&"shop_front_b": _shop_front(b, Color("6f86a8"), Color("d24a3c"), Color("f6eedf"))
+		&"utility_pole": _utility_pole(b)
+		&"track_sign": _track_sign(b)
 		_: return false
 	return true
+
+
+# -----------------------------------------------------------------------------
+# Main Street
+# -----------------------------------------------------------------------------
+
+## A neighbouring shop (5 m wide, 6 m deep, two storeys, centred), its shop
+## window and awning facing the street (+Z).
+static func _shop_front(b: MeshBuilder, wall: Color, awning: Color, sign_col: Color) -> void:
+	var w := 5.0
+	var d := 6.0
+	b.block(Vector3(0, 0, 0), Vector3(w, 4.6, d), wall, 0.03)
+	b.block(Vector3(0, 4.6, 0), Vector3(w + 0.2, 0.25, d + 0.2), Pal.WALL_CAP, 0.02)
+	# Ground-floor shop window and door
+	b.block(Vector3(-0.7, 0.35, d * 0.5), Vector3(2.6, 1.6, 0.08), Pal.WINDOW_GLASS.darkened(0.15), 0.01)
+	b.block(Vector3(-0.7, 0.25, d * 0.5 + 0.02), Vector3(2.8, 0.1, 0.1), Pal.WINDOW_FRAME, 0.01)
+	b.block(Vector3(1.55, 0.0, d * 0.5), Vector3(0.9, 2.0, 0.08), Pal.DOOR_WOOD, 0.01)
+	# Upstairs windows
+	for x in [-1.5, 0.0, 1.5]:
+		b.block(Vector3(x, 2.85, d * 0.5), Vector3(0.8, 1.0, 0.08), Pal.WINDOW_GLASS.darkened(0.25), 0.01)
+		b.block(Vector3(x, 2.78, d * 0.5 + 0.03), Vector3(0.95, 0.08, 0.12), Pal.WINDOW_FRAME)
+	# Sign band and a striped awning
+	b.box(Vector3(0, 2.35, d * 0.5 + 0.06), Vector3(w - 0.4, 0.45, 0.1), sign_col, 0.02)
+	for i in 8:
+		var col := awning if i % 2 == 0 else Pal.CREAM
+		b.push_at(Vector3(-w * 0.5 + 0.2 + 0.3 + i * 0.575, 2.0, d * 0.5 + 0.45), 0.0, Vector3.ONE, 0.35)
+		b.box(Vector3.ZERO, Vector3(0.575, 0.05, 0.95), col, 0.01)
+		b.pop()
+
+
+## A wooden power pole with a transformer: it sparks before a power dip.
+static func _utility_pole(b: MeshBuilder) -> void:
+	var wood := Color("6e5038")
+	b.cyl(Vector3.ZERO, 0.11, 5.2, wood, 6, 0.0, Color(0, 0, 0, 0), 0.08)
+	b.box(Vector3(0, 4.8, 0), Vector3(1.6, 0.1, 0.1), wood, 0.01)
+	for x in [-0.7, -0.25, 0.25, 0.7]:
+		b.cyl(Vector3(x, 4.85, 0), 0.04, 0.1, Color("e8e2d0"), 6)
+	b.cyl(Vector3(0, 3.6, 0.22), 0.24, 0.7, Color("8c9196"), 10, 0.03)
+	b.cyl(Vector3(0, 4.3, 0.22), 0.26, 0.06, Color("6c7176"), 10)
+	b.block(Vector3(0, 1.6, 0.12), Vector3(0.3, 0.2, 0.02), Pal.WARNING)
+
+
+# -----------------------------------------------------------------------------
+# Hazard warnings
+# -----------------------------------------------------------------------------
+
+## A lineside warning board: yellow diamond on a post, facing +Z.
+static func _track_sign(b: MeshBuilder) -> void:
+	b.block(Vector3.ZERO, Vector3(0.1, 2.0, 0.1), Pal.CHARCOAL, 0.01)
+	b.push_at(Vector3(0, 2.1, 0.06), 0.0, Vector3.ONE, 0.0, PI * 0.25)
+	b.box(Vector3.ZERO, Vector3(0.7, 0.7, 0.05), Pal.WARNING, 0.02)
+	b.box(Vector3(0, 0, 0.02), Vector3(0.56, 0.56, 0.03), Pal.CHARCOAL, 0.01)
+	b.box(Vector3(0, 0, 0.035), Vector3(0.48, 0.48, 0.03), Pal.WARNING, 0.01)
+	b.pop()
+	b.block(Vector3(0, 1.95, 0.1), Vector3(0.07, 0.24, 0.03), Pal.CHARCOAL)
+	b.block(Vector3(0, 2.25, 0.1), Vector3(0.07, 0.07, 0.03), Pal.CHARCOAL)
+
+
+## An amber warning beacon on a wall bracket (the lamp is a separate light).
+static func _warning_beacon(b: MeshBuilder) -> void:
+	b.block(Vector3.ZERO, Vector3(0.26, 0.08, 0.26), Pal.CHARCOAL, 0.01)
+	b.cyl(Vector3(0, 0.08, 0), 0.1, 0.22, Color("f2a03a"), 10, 0.02)
+	b.sphere(Vector3(0, 0.3, 0), Vector3(0.1, 0.06, 0.1), Color("f2a03a"))
+
+
+## A little cargo shuttle that flies past the station.
+static func _cargo_shuttle(b: MeshBuilder) -> void:
+	var hull := Color("d7dce3")
+	b.box(Vector3(0, 0, 0), Vector3(1.2, 0.7, 2.6), hull, 0.12)
+	b.box(Vector3(0, 0.15, 1.35), Vector3(0.9, 0.4, 0.4), Color("2e3a5c"), 0.08)
+	b.box(Vector3(0, 0, -1.45), Vector3(0.8, 0.5, 0.3), Color("5d6675"), 0.05)
+	for s in [-1.0, 1.0]:
+		b.box(Vector3(s * 0.85, -0.05, -0.4), Vector3(0.5, 0.08, 1.2), Color("aeb6c2"), 0.02)
+		b.box(Vector3(s * 0.75, 0.2, -0.9), Vector3(0.1, 0.4, 0.4), Pal.DINER_RED, 0.02)
+	b.box(Vector3(0, 0.36, 0.0), Vector3(0.7, 0.04, 1.4), Color("f2c230"), 0.01)
 
 
 # -----------------------------------------------------------------------------

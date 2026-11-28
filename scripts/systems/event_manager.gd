@@ -14,10 +14,16 @@ var _spray_t := 0.0
 var _inspection_t := -1.0
 var _inspector: Customer
 var _alarm_node: Node3D
+## This place's own problems (traffic, tunnels, solar flares...).
+var hazards: PlaceHazards
 
 
 func _ready() -> void:
 	world = get_parent().get_parent() as GameWorld
+	hazards = PlaceHazards.new()
+	hazards.name = "Hazards"
+	hazards.world = world
+	add_child(hazards)
 
 
 func plan_day(day: int) -> void:
@@ -28,12 +34,18 @@ func plan_day(day: int) -> void:
 		var ev := e as EventDef
 		if ev.min_day > day:
 			continue
+		var place: String = ev.params.get("place", "")
+		if place != "" and (world.location == null or world.location.theme != place):
+			continue   # another place's problem
 		var chance := ev.chance_per_day
 		if ev.kind == "disaster":
 			if day < Difficulty.first_disaster_day():
 				continue
 			chance *= Difficulty.factor("disasters")
 		if randf() >= chance:
+			continue
+		if ev.params.get("morning", false):
+			hazards.start(ev.id)   # a morning problem (the truck's traffic jam)
 			continue
 		var h0: float = ev.params.get("hour_min", fmt.open_hour + 1.0)
 		var h1: float = ev.params.get("hour_max", fmt.close_hour - 1.5)
@@ -70,6 +82,8 @@ func _physics_process(delta: float) -> void:
 
 
 func trigger(id: StringName) -> bool:
+	if PlaceHazards.DEFS.has(id):
+		return hazards.start(id)
 	match id:
 		&"grease_fire":
 			var cands := _fixtures_with("Flammable", func(f): return f.get_component("Cooker") != null and f.is_working())
@@ -110,6 +124,12 @@ func trigger(id: StringName) -> bool:
 		_:
 			return false
 	return true
+
+
+## True while one of this place's hazards has `f` stopped (see
+## PlaceHazards.halts). Asked by Fixture.is_working.
+func halts(f: Fixture) -> bool:
+	return hazards != null and hazards.phase == PlaceHazards.Phase.ACTIVE and hazards.halts(f)
 
 
 func set_power(on: bool) -> void:

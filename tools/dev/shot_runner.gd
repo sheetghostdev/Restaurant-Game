@@ -56,8 +56,9 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		# --expand=a,b builds expansions first (money provided).
 		if a.begins_with("--expand=") and _world():
-			_world().economy.earn(5000.0, "shot")
-			_world().day.day = 5
+			_world().economy.earn(9000.0, "shot")  # hook: L1
+			_world().day.day = 30  # hook: L1 (the last steps of growth unlock late)
+			_world().economy.reputation = 5.0  # hook: L1
 			for id in a.substr(9).split(","):
 				_world().build.buy_expansion(StringName(id))
 			await get_tree().create_timer(0.5).timeout

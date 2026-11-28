@@ -42,6 +42,12 @@ the same numbers. Stats are never saved.
 | `belt_speed` | mul | `Conveyor.travel_time` 1.1 s | `Conveyor.travel_time` getter | Belt Gearbox (+25%/level) |
 | `arm_speed` | mul | `Grabber.interval` 1.4 s | `Grabber.interval` getter | Servo Motors (+20%/level) |
 | `player_speed` | mul | player move speed | **defined, not yet read** (`scripts/player/` is being rewritten by F3) | nothing yet |
+| `truck_delay` | mul | a traffic jam holds deliveries up 40 s (Main Street) | `PlaceHazards` | Back-alley Route (×0.25) |
+| `power_dip` | mul | a power dip stops powered machines for 12 s (Main Street) | `PlaceHazards.halts` | Backup Generator (×0.4, then none) |
+| `tunnel_dark` | mul | a tunnel darkens the train and slows chopping and washing by 45% | `PlaceHazards` | Battery Lamps (×0.3) |
+| `track_rough` | mul | rough track topples dish stacks of 3+ | `PlaceHazards._rattle` | Sprung Bogies (×0.4, then none) |
+| `gravity_drift` | mul | a gravity hiccup drifts loose floor items up to 2.2 m | `PlaceHazards._start_drift` | Magnetic Floor Plates (×0.35, then none) |
+| `flare_pause` | mul | a solar flare stops planters and the printer for 16 s | `PlaceHazards.halts` | Flare Shielding (×0.4, then none) |
 
 Not routed through stats yet: the Morning Paper's day effects
 (`DayManager.rep_mult()`, `tips_mult()`, `equip_mult()`) stay in `DayManager`

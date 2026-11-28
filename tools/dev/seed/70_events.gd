@@ -13,3 +13,11 @@ static func run(s) -> void:
 	s._event("equipment_jam", "Conveyor Jam", "disaster", 0.3, 2, {}, "", "Automation stops until someone clears it.")
 	s._event("health_inspection", "Health Inspection", "inspection", 0.15, 3, {}, "A health inspector is visiting the neighbourhood.")
 	s._event("power_outage", "Power Cut", "disaster", 0.15, 4, {}, "", "Powered machines stop for a while and the lights flicker.")
+	# Each place's own problems (PlaceHazards): always announced ahead, never
+	# taking a character away from its player, and softened by an upgrade.
+	s._event("traffic_jam", "Traffic Jam", "disaster", 0.4, 2, {"place": "street", "morning": true}, "", "Main Street jams up and the morning truck is late.")
+	s._event("power_dip", "Power Dip", "disaster", 0.4, 2, {"place": "street"}, "", "The street's power dips: machines stop for a few seconds.")
+	s._event("tunnel", "Tunnel", "disaster", 0.6, 1, {"place": "train"}, "", "Lights out for a few seconds: hand work is slower in the dark.")
+	s._event("rough_track", "Rough Track", "disaster", 0.5, 2, {"place": "train"}, "", "The cars rattle: tall stacks of dishes topple.")
+	s._event("gravity_hiccup", "Gravity Hiccup", "disaster", 0.45, 2, {"place": "space"}, "", "Gravity blinks out: loose things on the floor drift away.")
+	s._event("solar_flare", "Solar Flare", "disaster", 0.4, 2, {"place": "space"}, "", "The planters and the food printer shut down until it passes.")

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ExpansionDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/expansion_def.gd" id="1_4db6c"]
+
+[resource]
+script = ExtResource("1_4db6c")
+id = &"galley_module_s"
+display_name = "South Galley Module"
+room_type = &"space_galley"
+rect = Rect2i(8, 8, 8, 4)
+price = 950.0
+requires = &"galley_module"
+unlock_day = 6
+unlock_stars = 2.0
+description = "Dock another module on the south port. The hub becomes the middle of one big kitchen."

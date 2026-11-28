@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EventDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/event_def.gd" id="1_sr4nj"]
+
+[resource]
+script = ExtResource("1_sr4nj")
+id = &"rough_track"
+display_name = "Rough Track"
+min_day = 2
+chance_per_day = 0.5
+params = {
+"place": "train"
+}
+description = "The cars rattle: tall stacks of dishes topple."

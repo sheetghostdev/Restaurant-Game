@@ -47,6 +47,16 @@ var _x1 := 26.0
 var _sync_t := 0.0
 var _whistled := false
 var _status := ""
+## Hazards seen from the train (PlaceHazards): a tunnel rushing up, a
+## warning board before rough track.
+var _hz: StringName = &""
+var _hz_phase := 0
+var _hz_left := 0.0
+var _hz_strength := 1.0
+var _tunnel: Node3D
+var _tunnel_len := 70.0
+var _board: Node3D
+var _rattle_t := 0.0
 
 
 func _ready() -> void:
@@ -285,8 +295,15 @@ func apply_shared(d: Dictionary) -> void:
 	world.grid.set_locked("train_door", state != State.STOPPED)
 
 
-## One line for the HUD under the clock.
+## One line for the HUD under the clock (a coming tunnel or rough track
+## first).
 func status_line() -> String:
+	var hz := world.disasters.hazards.status_text() if world.disasters and world.disasters.hazards else ""
+	var st := _timetable_line()
+	return hz + "\n" + st if hz != "" else st
+
+
+func _timetable_line() -> String:
 	match state:
 		State.STOPPED:
 			if world.day and world.day.phase in [GameConst.Phase.SERVICE, GameConst.Phase.CLOSING] and stops_done > 0:
@@ -338,6 +355,7 @@ func _process(delta: float) -> void:
 		var a := wheel.rotation.z
 		(r[0] as Node3D).position = (r[1] as Vector3) + Vector3(cos(a), sin(a), 0) * 0.36
 	_smoke(delta)
+	_hazard_visuals(delta)
 	var platform_here := state != State.MOVING
 	_platform.visible = platform_here
 	if platform_here:
@@ -586,3 +604,102 @@ func _build_platform() -> void:
 	lbl.name = "StationName"
 	sign.add_child(lbl)
 	_platform.set_meta(&"label", lbl)
+
+
+# -----------------------------------------------------------------------------
+# Hazards on the line (PlaceHazards drives them; this is what everyone sees)
+# -----------------------------------------------------------------------------
+
+func on_hazard(h: StringName, phase: int, left: float, strength: float) -> void:
+	_hz = h
+	_hz_phase = phase
+	_hz_left = left
+	_hz_strength = strength
+	if phase == PlaceHazards.Phase.WARNING:
+		Audio.play_at(&"truck_horn", Vector3(_nose_x(), 0, 3.0), -2.0, 1.2)
+
+
+## Where the front of the locomotive is.
+func _nose_x() -> float:
+	return _loco_x + 9.3
+
+
+## The tunnel comes up the line at the train's speed: its mouth reaches the
+## engine as the lights go out and its far end passes as they come back.
+func _hazard_visuals(delta: float) -> void:
+	if _hz_phase != PlaceHazards.Phase.NONE:
+		_hz_left -= delta
+	var tunnel_on := _hz == &"tunnel" and _hz_phase != PlaceHazards.Phase.NONE
+	if tunnel_on and _tunnel == null:
+		_build_tunnel()
+	if _tunnel:
+		var mouth := _tunnel.position.x - _speed * delta
+		if tunnel_on and _hz_phase == PlaceHazards.Phase.WARNING:
+			mouth = _nose_x() + CRUISE * maxf(_hz_left, 0.0)
+		elif tunnel_on:
+			mouth = _nose_x() - CRUISE * maxf(10.0 - _hz_left, 0.0)
+		_tunnel.position.x = mouth
+		for seg in _tunnel.get_children():
+			var x := mouth + (seg as Node3D).position.x
+			(seg as Node3D).visible = x > _x0 - 0.5 and x < _x1 + 0.5
+		if not tunnel_on and mouth + _tunnel_len < _x0:
+			_tunnel.queue_free()
+			_tunnel = null
+	var board_on := _hz == &"rough_track" and _hz_phase == PlaceHazards.Phase.WARNING
+	if board_on and _board == null:
+		_board = Models.instance(&"track_sign")
+		add_child(_board)
+	if _board:
+		if board_on:
+			_board.position = Vector3(_nose_x() + CRUISE * maxf(_hz_left, 0.0), _ground + 0.02, 6.9)
+		else:
+			_board.position.x -= _speed * delta
+		_board.visible = _board.position.x < _x1 + 0.5 and _board.position.x > _x0 - 0.5
+		if not board_on and _board.position.x < _x0 - 2.0:
+			_board.queue_free()
+			_board = null
+	if _hz == &"rough_track" and _hz_phase == PlaceHazards.Phase.ACTIVE and _hz_strength > 0.001:
+		# The cars judder: little shakes, dust from the wheels.
+		_rattle_t -= delta
+		if _rattle_t <= 0.0:
+			_rattle_t = randf_range(0.35, 0.7)
+			world.camera.add_shake(0.12 * _hz_strength)
+			if world.fx and not _spinners.is_empty():
+				var w: Node3D = _spinners[randi() % _spinners.size()][0]
+				world.fx.dust(w.global_position + Vector3(0, -0.2, 0.3), true)
+
+
+## A rocky hillside with a stone portal, built in 2 m slices so the parts
+## past the edge of the model can be hidden.
+func _build_tunnel() -> void:
+	_tunnel = Node3D.new()
+	_tunnel.name = "Tunnel"
+	add_child(_tunnel)
+	_tunnel_len = CRUISE * 10.0
+	var rock := Color("6f6a60")
+	var rock_dark := Color("57534b")
+	var stone := Color("9c9384")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	var x := 0.0
+	while x < _tunnel_len:
+		var b := MeshBuilder.new()
+		var h := rng.randf_range(2.9, 3.6)
+		# Behind the track: a tall cutting with grass on top.
+		b.block(Vector3(1.0, _ground, -2.0), Vector3(2.0, h - _ground, 2.6), rock.darkened(rng.randf() * 0.1), 0.05, Pal.GRASS_DARK)
+		# In front: a low wall of rock (cut away so the cars stay in view).
+		b.block(Vector3(1.0, _ground, 8.2), Vector3(2.0, 1.1 - _ground, 3.0), rock_dark, 0.04, Pal.GRASS_DARK)
+		var mi := MeshInstance3D.new()
+		mi.mesh = b.commit(Models.mat_main())
+		mi.position.x = x
+		_tunnel.add_child(mi)
+		x += 2.0
+	# The portal at the mouth: stone piers and an arch over the line.
+	var pb := MeshBuilder.new()
+	pb.block(Vector3(0.0, _ground, -0.55), Vector3(0.9, 3.4 - _ground, 0.5), stone, 0.04)
+	pb.block(Vector3(0.0, _ground, 6.55), Vector3(0.9, 1.6 - _ground, 0.5), stone, 0.04)
+	pb.block(Vector3(0.0, 3.4, 3.0), Vector3(1.0, 0.45, 7.8), stone, 0.05)
+	pb.block(Vector3(0.0, 3.85, 3.0), Vector3(1.1, 0.12, 8.0), stone.darkened(0.2), 0.02)
+	var portal := MeshInstance3D.new()
+	portal.mesh = pb.commit(Models.mat_main())
+	_tunnel.add_child(portal)

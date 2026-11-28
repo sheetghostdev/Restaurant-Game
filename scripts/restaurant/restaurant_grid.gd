@@ -20,6 +20,13 @@ var delivery_zone: Array[Vector2i] = []
 var street := {}                           ## spawn/exit/queue points
 var built_expansions: Array[StringName] = []
 var locked := {}                           ## opening type -> true while those doors are shut (train doors between stops)
+## Room types that join up with their own kind: two touching rooms of one of
+## these types are one open space with no wall between them (a galley car
+## coupled to the galley, a kitchen module docked to the hub).
+var open_plan: Array[StringName] = []
+## Which version of its place's floor plan this layout follows (see
+## PlaceMigration): saves from an older plan are moved onto the new one.
+var plan := 0
 
 var _cell_room := {}                       ## Vector2i -> room index
 var _fixtures := {}                        ## Vector2i -> Fixture
@@ -65,6 +72,10 @@ func load_layout(d: Dictionary) -> void:
 	street = d.get("street", {})
 	for e in d.get("built_expansions", []):
 		built_expansions.push_back(StringName(e))
+	open_plan.clear()
+	for t in d.get("open_plan", []):
+		open_plan.push_back(StringName(t))
+	plan = int(d.get("plan", 0))
 	_rebuild_index()
 	layout_changed.emit()
 
@@ -94,6 +105,8 @@ func save_layout() -> Dictionary:
 		"delivery_zone": dz,
 		"street": street,
 		"built_expansions": ex,
+		"open_plan": open_plan.map(func(t): return String(t)),
+		"plan": plan,
 	}
 
 
@@ -151,6 +164,36 @@ func grow_room(id: StringName, rect: Rect2i) -> void:
 		if j != i and rect.encloses(rooms[j]["rect"]):
 			rooms.remove_at(j)
 	rooms[room_by_id(id)]["rect"] = merged
+	_rebuild_index()
+	layout_changed.emit()
+
+
+## Applies an expansion's changes to the rest of the building (see
+## ExpansionDef.layout_patch): {"grow": [[room id, [x, z, w, h]], ...],
+## "openings": [[ax, az, bx, bz, type], ...], "front_door": [ax, az, bx, bz],
+## "street": {key: value}}. A train coupling a car stretches its platform and
+## moves where guests come aboard; a docked module adds its own doors.
+func apply_patch(p: Dictionary) -> void:
+	if p.is_empty():
+		return
+	for g in p.get("grow", []):
+		var rr: Array = g[1]
+		var rect := Rect2i(int(rr[0]), int(rr[1]), int(rr[2]), int(rr[3]))
+		var i := room_by_id(StringName(g[0]))
+		if i >= 0 and not (rooms[i]["rect"] as Rect2i).encloses(rect) and can_grow_room(StringName(g[0]), rect):
+			rooms[i]["rect"] = (rooms[i]["rect"] as Rect2i).merge(rect)
+	for o in p.get("openings", []):
+		openings[edge_key(Vector2i(int(o[0]), int(o[1])), Vector2i(int(o[2]), int(o[3])))] = String(o[4]) if o.size() > 4 else "door"
+	if p.get("front_door") is Array:
+		var f: Array = p["front_door"]
+		openings.erase(edge_key(Vector2i(front_door.x, front_door.y), Vector2i(front_door.z, front_door.w)))
+		front_door = Vector4i(int(f[0]), int(f[1]), int(f[2]), int(f[3]))
+		openings[edge_key(Vector2i(front_door.x, front_door.y), Vector2i(front_door.z, front_door.w))] = "front"
+	var st: Dictionary = p.get("street", {})
+	if not st.is_empty():
+		street = street.duplicate(true)
+		for k in st:
+			street[k] = st[k]
 	_rebuild_index()
 	layout_changed.emit()
 
@@ -244,6 +287,8 @@ func wall_between(a: Vector2i, b: Vector2i) -> bool:
 		return locked.has(op)
 	var ta := room_type_at(a)
 	var tb := room_type_at(b)
+	if ta != null and tb != null and ta.id == tb.id and not ta.outdoor and open_plan.has(ta.id):
+		return false   # one open space (see open_plan)
 	var a_out := ta == null or ta.outdoor
 	var b_out := tb == null or tb.outdoor
 	if a_out and b_out:
@@ -376,6 +421,27 @@ func cells_of_type(type: StringName) -> Array[Vector2i]:
 			for z in range(rect.position.y, rect.end.y):
 				out.push_back(Vector2i(x, z))
 	return out
+
+
+## The kitchen's room type in this place ("kitchen", "galley", ...): the
+## type of the room whose layout id is "kitchen".
+func kitchen_type() -> StringName:
+	var i := room_by_id(&"kitchen")
+	return rooms[i]["type"] if i >= 0 else &"kitchen"
+
+
+## Cells of kitchen floor: the kitchen and every room of its type (the cars
+## coupled to it, the modules docked to it).
+func kitchen_cells() -> Array[Vector2i]:
+	return cells_of_type(kitchen_type())
+
+
+## True if the point `p` (x, z) is inside any room, indoor or out.
+func in_any_room(p: Vector2) -> bool:
+	for r in rooms:
+		if Rect2(r["rect"]).has_point(p):
+			return true
+	return false
 
 
 func street_point(key: String, fallback := Vector2i.ZERO) -> Vector2i:

@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="ExpansionDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/expansion_def.gd" id="1_wj3w6"]
+
+[resource]
+script = ExtResource("1_wj3w6")
+id = &"dining_car_2"
+display_name = "Second Dining Car"
+room_type = &"dining_car"
+rect = Rect2i(-15, 0, 8, 6)
+price = 600.0
+doors = Array[Vector4i]([Vector4i(-8, 2, -7, 2), Vector4i(-8, 3, -7, 3)])
+unlock_day = 3
+unlock_stars = 1.0
+layout_patch = {
+"grow": [["platform", [-15, 6, 9, 3]]],
+"openings": [[-12, 5, -12, 6, "train_door"], [-11, 5, -11, 6, "train_door"]],
+"street": {
+"spawn_a": [-15, 2],
+"spawn_b": [-15, 3]
+}
+}
+starter_fixtures = Array[Dictionary]([{
+"cell": Vector2i(-13, 0),
+"def": "table",
+"rot": 0
+}, {
+"cell": Vector2i(-13, 5),
+"def": "table",
+"rot": 0
+}, {
+"cell": Vector2i(-10, 0),
+"def": "table",
+"rot": 0
+}, {
+"cell": Vector2i(-10, 5),
+"def": "table",
+"rot": 0
+}])
+description = "Couple a dining car at the back of the train. Passengers from the other cars walk through it to reach you."

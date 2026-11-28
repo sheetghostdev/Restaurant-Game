@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EventDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/event_def.gd" id="1_a7nnw"]
+
+[resource]
+script = ExtResource("1_a7nnw")
+id = &"traffic_jam"
+display_name = "Traffic Jam"
+min_day = 2
+chance_per_day = 0.4
+params = {
+"morning": true,
+"place": "street"
+}
+description = "Main Street jams up and the morning truck is late."

@@ -5,9 +5,10 @@
 [resource]
 script = ExtResource("1_a6dcx")
 id = &"galley_module"
-display_name = "Galley Module"
+display_name = "North Galley Module"
 room_type = &"space_galley"
-rect = Rect2i(9, -4, 7, 4)
-price = 450.0
-grows_room = &"kitchen"
-description = "Bolt a module onto the galley: one bigger kitchen with room for automation."
+rect = Rect2i(8, -5, 8, 5)
+price = 600.0
+unlock_day = 3
+unlock_stars = 1.0
+description = "Dock a galley module on the hub's north port, open all the way through: room for more stations and automation."

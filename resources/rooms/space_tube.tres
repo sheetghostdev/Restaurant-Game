@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RoomTypeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/room_type_def.gd" id="1_8cr5c"]
+
+[resource]
+script = ExtResource("1_8cr5c")
+id = &"space_tube"
+display_name = "Docking Tube"
+floor_style = "grate"
+floor_a = Color(0.49019608, 0.5294118, 0.5882353, 1)
+floor_b = Color(0.29411766, 0.3254902, 0.38039216, 1)
+wall_color = Color(0.7882353, 0.8156863, 0.85490197, 1)
+staff_only = true
+has_windows = false
+light_color = Color(0.8117647, 0.9019608, 1, 1)

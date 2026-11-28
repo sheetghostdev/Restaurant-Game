@@ -772,6 +772,10 @@ func _build_expansions() -> void:
 			b.text = "Day %d" % e.unlock_day
 			b.set_meta(&"locked", true)
 			b.disabled = true
+		elif e.unlock_stars > w.economy.reputation + 0.001:  # hook: L1
+			b.text = "Needs %s" % BuildManager.stars_text(e.unlock_stars)  # hook: L1
+			b.set_meta(&"locked", true)  # hook: L1
+			b.disabled = true  # hook: L1
 		elif not calm:
 			b.text = "After closing"
 			b.set_meta(&"locked", true)

@@ -22,6 +22,9 @@ var _doors: Node3D
 var _props: Node3D
 var room_lights: Array[OmniLight3D] = []
 var power_dim := 0.0          ## 1 = power cut (interior lights flicker low)
+## 1 = lights out (a train tunnel); the place's hazards set it (see set_dark).
+var dark := 0.0
+var _last_light := Vector3(-1, -1, -1)
 var window_glass: Array[MeshInstance3D] = []
 var swing_doors: Array[Node3D] = []
 var _layout_props: Array = []
@@ -617,17 +620,21 @@ func _build_lights() -> void:
 
 ## Rough footprint of the bigger scenery: an expansion built over its spot
 ## (a kitchen extension) clears it away rather than growing a tree indoors.
-const PROP_RADIUS := {&"tree": 1.1, &"solar_panel": 1.8, &"antenna_mast": 0.8, &"pallet": 0.6}
+const PROP_RADIUS := {&"tree": 1.1, &"solar_panel": 2.6, &"antenna_mast": 0.8, &"pallet": 0.6, &"shop_front": 2.6, &"shop_front_b": 2.6, &"shuttle": 1.6, &"hull_greeble": 1.4}
 
 
+## Scenery never stands in a room, indoors or out (a patio, a platform),
+## whatever has been built since.
 func _prop_fits(key: StringName, x: float, z: float) -> bool:
+	return prop_fits(grid, key, x, z)
+
+
+static func prop_fits(g: RestaurantGrid, key: StringName, x: float, z: float) -> bool:
 	var r: float = PROP_RADIUS.get(key, 0.3)
 	for cx in range(floori(x - r), floori(x + r) + 1):
 		for cz in range(floori(z - r), floori(z + r) + 1):
-			if grid.is_building(Vector2i(cx, cz)):
-				var rt := grid.room_type_at(Vector2i(cx, cz))
-				if rt == null or not rt.outdoor or key == &"tree":
-					return false
+			if g.is_building(Vector2i(cx, cz)):
+				return false
 	return true
 
 
@@ -635,9 +642,12 @@ func _build_props() -> void:
 	for p in _layout_props:
 		var key := StringName(p["m"])
 		var pos: Array = p["p"]
-		if not _prop_fits(key, float(pos[0]), float(pos[1])):
+		# "in": furnishing meant to be inside a room (the coach's seats).
+		if not p.get("in", false) and not _prop_fits(key, float(pos[0]), float(pos[1])):
 			continue
 		var n := Models.instance(key)
+		if p.get("in", false):
+			n.set_meta(&"indoor", true)
 		n.position = Vector3(pos[0], ground_y + 0.02, pos[1])
 		n.rotation.y = deg_to_rad(float(p.get("y", 0.0)))
 		var s := float(p.get("s", 1.0))
@@ -696,9 +706,19 @@ func _build_pole_sign() -> void:
 	_props.add_child(lbl2)
 
 
+## Lights out (a tunnel) from 0 (none) to 1 (dark), applied at once.
+func set_dark(v: float) -> void:
+	if is_equal_approx(v, dark):
+		return
+	dark = v
+	if _last_light.x >= 0.0:
+		set_light_level(_last_light.x, _last_light.y, _last_light.z)
+
+
 ## Time-of-day hook: interior & street lights and window glow.
 func set_light_level(interior: float, street_lights: float, window_glow: float) -> void:
-	var dim := 1.0
+	_last_light = Vector3(interior, street_lights, window_glow)
+	var dim := 1.0 - 0.9 * clampf(dark, 0.0, 1.0)
 	if power_dim > 0.0:
 		dim = 0.15 + 0.1 * absf(sin(Time.get_ticks_msec() * 0.013))
 	for l in room_lights:

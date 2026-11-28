@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ExpansionDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/expansion_def.gd" id="1_iurai"]
+
+[resource]
+script = ExtResource("1_iurai")
+id = &"corner_kitchen"
+display_name = "Corner Kitchen"
+room_type = &"kitchen"
+rect = Rect2i(17, 3, 6, 6)
+price = 1400.0
+requires = &"kitchen_extension"
+unlock_day = 9
+unlock_stars = 2.5
+description = "Build out onto the corner lot: the kitchen wraps round the storeroom, wide open, with a window on the street."

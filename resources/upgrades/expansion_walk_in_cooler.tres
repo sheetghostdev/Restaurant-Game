@@ -7,19 +7,20 @@ script = ExtResource("1_dopda")
 id = &"walk_in_cooler"
 display_name = "Walk-in Cooler"
 room_type = &"cooler"
-rect = Rect2i(16, -4, 4, 4)
+rect = Rect2i(17, -8, 5, 4)
 price = 520.0
-doors = Array[Vector4i]([Vector4i(17, -1, 17, 0)])
+doors = Array[Vector4i]([Vector4i(19, -5, 19, -4)])
+unlock_day = 3
 starter_fixtures = Array[Dictionary]([{
-"cell": Vector2i(16, -4),
+"cell": Vector2i(17, -8),
 "def": "cold_shelf",
 "rot": 0
 }, {
-"cell": Vector2i(17, -4),
+"cell": Vector2i(18, -8),
 "def": "cold_shelf",
 "rot": 0
 }, {
-"cell": Vector2i(18, -4),
+"cell": Vector2i(20, -8),
 "def": "cold_shelf",
 "rot": 0
 }])

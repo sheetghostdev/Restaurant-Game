@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EventDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/event_def.gd" id="1_ixn84"]
+
+[resource]
+script = ExtResource("1_ixn84")
+id = &"gravity_hiccup"
+display_name = "Gravity Hiccup"
+min_day = 2
+chance_per_day = 0.45
+params = {
+"place": "space"
+}
+description = "Gravity blinks out: loose things on the floor drift away."

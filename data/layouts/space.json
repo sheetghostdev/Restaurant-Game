@@ -1,10 +1,11 @@
 {
  "name": "Orbital Galley",
+ "plan": 2,
  "lot": [
-  -8,
-  -4,
-  32,
-  15
+  -12,
+  -14,
+  42,
+  30
  ],
  "money": 250.0,
  "reputation": 1.0,
@@ -12,187 +13,252 @@
  "window_step": 2,
  "theme": "space",
  "ground_style": "space",
+ "open_plan": [
+  "space_galley"
+ ],
  "rooms": [
   {
    "id": "airlock",
    "type": "airlock",
    "rect": [
-    -4,
-    3,
+    -6,
+    2,
     4,
-    3
+    4
    ]
   },
   {
    "id": "dining",
    "type": "lounge",
    "rect": [
+    -2,
     0,
-    0,
-    9,
-    9
+    8,
+    8
+   ]
+  },
+  {
+   "id": "tube_w",
+   "type": "space_tube",
+   "rect": [
+    6,
+    3,
+    2,
+    2
    ]
   },
   {
    "id": "kitchen",
    "type": "space_galley",
    "rect": [
-    9,
+    8,
     0,
-    7,
-    9
+    8,
+    8
    ]
   },
   {
-   "id": "hydro",
-   "type": "hydroponics",
+   "id": "tube_e",
+   "type": "space_tube",
    "rect": [
     16,
-    0,
-    5,
-    4
+    3,
+    2,
+    2
    ]
   },
   {
    "id": "cargo",
    "type": "cargo",
    "rect": [
-    16,
-    4,
-    5,
+    18,
+    0,
+    6,
+    8
+   ]
+  },
+  {
+   "id": "hydro",
+   "type": "hydroponics",
+   "rect": [
+    18,
+    -5,
+    6,
     5
    ]
   }
  ],
  "openings": [
   [
-   8,
+   5,
    3,
-   9,
+   6,
    3,
    "swing"
   ],
   [
-   8,
+   5,
+   4,
    6,
-   9,
-   6,
+   4,
    "swing"
+  ],
+  [
+   7,
+   3,
+   8,
+   3,
+   "airlock"
+  ],
+  [
+   7,
+   4,
+   8,
+   4,
+   "airlock"
+  ],
+  [
+   15,
+   3,
+   16,
+   3,
+   "airlock"
   ],
   [
    15,
    4,
    16,
    4,
-   "door"
+   "airlock"
   ],
   [
-   15,
-   2,
-   16,
-   2,
-   "door"
-  ],
-  [
-   18,
+   17,
    3,
    18,
+   3,
+   "airlock"
+  ],
+  [
+   17,
    4,
+   18,
+   4,
+   "airlock"
+  ],
+  [
+   20,
+   -1,
+   20,
+   0,
+   "door"
+  ],
+  [
+   21,
+   -1,
+   21,
+   0,
    "door"
   ]
  ],
  "front_door": [
-  0,
+  -2,
   4,
-  -1,
+  -3,
   4
  ],
  "delivery_zone": [
   [
-   17,
-   5
+   20,
+   3
   ],
   [
-   18,
-   5
+   21,
+   3
   ],
   [
-   17,
-   6
+   20,
+   4
   ],
   [
-   18,
-   6
+   21,
+   4
   ]
  ],
  "street": {
   "spawn_a": [
-   -3,
+   -6,
    3
   ],
   "spawn_b": [
-   -3,
-   5
+   -6,
+   4
   ],
   "queue": [
-   -1,
-   4
+   -3,
+   3
   ],
   "queue_dir": [
    -1,
    0
   ],
   "player_spawn": [
-   12,
+   11,
    5
   ],
   "staff_spawn": [
-   19,
-   6
+   22,
+   5
   ]
  },
  "props": [
   {
    "m": "shuttle",
    "p": [
-    -6.2,
-    4.5
+    -8.4,
+    4.0
    ],
    "y": 90
   },
   {
    "m": "solar_panel",
    "p": [
-    3.0,
-    -1.6
+    4.0,
+    -12.0
    ]
   },
   {
    "m": "solar_panel",
    "p": [
-    13.0,
-    -1.6
+    14.0,
+    -12.0
    ]
   },
   {
    "m": "antenna_mast",
    "p": [
-    21.6,
-    1.0
+    27.0,
+    -2.0
+   ]
+  },
+  {
+   "m": "antenna_mast",
+   "p": [
+    -9.0,
+    10.0
    ]
   },
   {
    "m": "hull_greeble",
    "p": [
-    8.5,
-    9.35
+    2.0,
+    13.6
    ]
   },
   {
    "m": "hull_greeble",
    "p": [
-    17.5,
-    9.35
+    22.0,
+    13.6
    ],
    "y": 180
   }
@@ -201,31 +267,7 @@
   {
    "def": "table",
    "cell": [
-    1,
-    2
-   ],
-   "rot": 0
-  },
-  {
-   "def": "table",
-   "cell": [
-    2,
-    2
-   ],
-   "rot": 0
-  },
-  {
-   "def": "table",
-   "cell": [
-    5,
-    2
-   ],
-   "rot": 0
-  },
-  {
-   "def": "table",
-   "cell": [
-    6,
+    0,
     2
    ],
    "rot": 0
@@ -234,60 +276,108 @@
    "def": "table",
    "cell": [
     1,
-    6
+    2
    ],
    "rot": 0
   },
   {
    "def": "table",
    "cell": [
-    2,
-    6
+    3,
+    2
    ],
    "rot": 0
   },
   {
    "def": "table",
    "cell": [
-    5,
-    6
+    4,
+    2
    ],
    "rot": 0
   },
   {
    "def": "table",
    "cell": [
-    6,
-    6
+    0,
+    5
+   ],
+   "rot": 0
+  },
+  {
+   "def": "table",
+   "cell": [
+    1,
+    5
+   ],
+   "rot": 0
+  },
+  {
+   "def": "table",
+   "cell": [
+    3,
+    5
+   ],
+   "rot": 0
+  },
+  {
+   "def": "table",
+   "cell": [
+    4,
+    5
    ],
    "rot": 0
   },
   {
    "def": "open_sign",
    "cell": [
-    3,
-    8
+    -1,
+    7
    ],
    "rot": 0
   },
   {
    "def": "register",
    "cell": [
-    5,
-    8
+    2,
+    7
    ],
    "rot": 0
   },
   {
-   "def": "plant_pot",
+   "def": "menu_board",
    "cell": [
-    0,
+    2,
     0
    ],
    "rot": 0
   },
   {
    "def": "plant_pot",
+   "cell": [
+    -2,
+    0
+   ],
+   "rot": 0
+  },
+  {
+   "def": "plant_pot",
+   "cell": [
+    5,
+    0
+   ],
+   "rot": 0
+  },
+  {
+   "def": "plant_pot",
+   "cell": [
+    5,
+    7
+   ],
+   "rot": 0
+  },
+  {
+   "def": "counter",
    "cell": [
     8,
     0
@@ -295,23 +385,15 @@
    "rot": 0
   },
   {
-   "def": "plant_pot",
-   "cell": [
-    0,
-    8
-   ],
-   "rot": 0
-  },
-  {
    "def": "counter",
    "cell": [
-    9,
+    13,
     0
    ],
    "rot": 0
   },
   {
-   "def": "counter",
+   "def": "fridge",
    "cell": [
     14,
     0
@@ -319,34 +401,18 @@
    "rot": 0
   },
   {
-   "def": "fridge",
-   "cell": [
-    15,
-    0
-   ],
-   "rot": 0
-  },
-  {
-   "def": "fridge",
-   "cell": [
-    15,
-    1
-   ],
-   "rot": 3
-  },
-  {
    "def": "pass_counter",
    "cell": [
-    9,
-    1
+    8,
+    2
    ],
    "rot": 1
   },
   {
    "def": "mug_rack",
    "cell": [
-    9,
-    5
+    8,
+    6
    ],
    "rot": 1,
    "state": {
@@ -358,7 +424,7 @@
   {
    "def": "plate_rack",
    "cell": [
-    9,
+    8,
     7
    ],
    "rot": 1,
@@ -372,55 +438,47 @@
    "def": "counter",
    "cell": [
     9,
-    8
-   ],
-   "rot": 1
-  },
-  {
-   "def": "counter",
-   "cell": [
-    10,
-    8
+    7
    ],
    "rot": 2
   },
   {
    "def": "sink",
    "cell": [
-    11,
-    8
+    10,
+    7
    ],
    "rot": 2
   },
   {
    "def": "counter",
    "cell": [
-    12,
-    8
+    11,
+    7
    ],
    "rot": 2
   },
   {
    "def": "trash_bin",
    "cell": [
-    13,
-    8
+    12,
+    7
    ],
    "rot": 2
   },
   {
-   "def": "counter",
+   "def": "fridge",
    "cell": [
-    14,
-    8
+    15,
+    1
    ],
-   "rot": 2
+   "rot": 3
   },
   {
    "def": "extinguisher_station",
    "cell": [
     15,
-    6
+    2
    ],
    "rot": 3
   },
@@ -428,39 +486,71 @@
    "def": "mop_station",
    "cell": [
     15,
-    7
+    5
    ],
    "rot": 3
   },
   {
-   "def": "menu_board",
+   "def": "shelf",
    "cell": [
-    4,
-    0
+    19,
+    7
    ],
-   "rot": 0
+   "rot": 2
   },
   {
-   "def": "hydro_planter",
+   "def": "shelf",
    "cell": [
-    16,
-    0
+    20,
+    7
    ],
-   "rot": 0
+   "rot": 2
   },
   {
-   "def": "hydro_planter",
+   "def": "shelf",
    "cell": [
-    17,
+    21,
+    7
+   ],
+   "rot": 2
+  },
+  {
+   "def": "shelf",
+   "cell": [
+    22,
+    7
+   ],
+   "rot": 2
+  },
+  {
+   "def": "food_printer",
+   "cell": [
+    23,
+    3
+   ],
+   "rot": 3
+  },
+  {
+   "def": "terminal",
+   "cell": [
+    23,
+    6
+   ],
+   "rot": 3
+  },
+  {
+   "def": "dumpster",
+   "cell": [
+    23,
     0
    ],
-   "rot": 0
+   "rot": 3
   },
   {
    "def": "hydro_planter",
    "cell": [
     18,
-    0
+    -5
    ],
    "rot": 0
   },
@@ -468,52 +558,49 @@
    "def": "hydro_planter",
    "cell": [
     19,
-    0
+    -5
    ],
    "rot": 0
   },
   {
-   "def": "terminal",
+   "def": "hydro_planter",
    "cell": [
-    20,
-    8
+    22,
+    -5
    ],
-   "rot": 2
+   "rot": 0
   },
   {
-   "def": "food_printer",
+   "def": "hydro_planter",
    "cell": [
-    20,
-    5
+    23,
+    -5
    ],
-   "rot": 3
-  },
-  {
-   "def": "dumpster",
-   "cell": [
-    20,
-    7
-   ],
-   "rot": 3
+   "rot": 0
   }
  ],
  "items": [
   {
    "cell": [
     15,
-    6
+    2
    ],
    "def": "extinguisher"
   },
   {
    "cell": [
     15,
-    7
+    5
    ],
    "def": "mop"
   }
  ],
  "stations": [
+  [
+   9,
+   0,
+   0
+  ],
   [
    10,
    0,
@@ -530,8 +617,8 @@
    0
   ],
   [
-   13,
-   0,
+   10,
+   3,
    0
   ],
   [
@@ -540,37 +627,32 @@
    0
   ],
   [
-   12,
-   3,
-   0
-  ],
-  [
-   9,
-   4,
+   8,
+   5,
    1
   ],
   [
-   13,
+   12,
    3,
    0
   ]
  ],
  "pantry": [
   [
-   16,
-   8
-  ],
-  [
-   17,
-   8
-  ],
-  [
-   18,
-   8
-  ],
-  [
    19,
-   8
+   7
+  ],
+  [
+   20,
+   7
+  ],
+  [
+   21,
+   7
+  ],
+  [
+   22,
+   7
   ]
  ]
 }

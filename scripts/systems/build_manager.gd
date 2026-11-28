@@ -572,6 +572,9 @@ func buy_expansion(exp_id: StringName) -> bool:
 	if e.unlock_day > world.day.day:
 		Events.notify("%s can be built from day %d" % [e.display_name, e.unlock_day], &"error")
 		return false
+	if e.unlock_stars > world.economy.reputation + 0.001:  # hook: L1
+		Events.notify("%s needs %s" % [e.display_name, stars_text(e.unlock_stars)], &"error")  # hook: L1
+		return false  # hook: L1
 	if not fits(e) or (e.requires != &"" and not (e.requires in world.grid.built_expansions)):
 		return false
 	if not world.economy.spend(e.price, e.display_name):
@@ -582,6 +585,7 @@ func buy_expansion(exp_id: StringName) -> bool:
 		_open_way_into(e.rect)
 	else:
 		world.grid.add_room(exp_id, e.room_type, e.rect)
+	world.grid.apply_patch(e.layout_patch)  # hook: L1
 	for d in e.doors:
 		var a := Vector2i(d.x, d.y)
 		var b := Vector2i(d.z, d.w)
