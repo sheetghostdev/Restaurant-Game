@@ -6,26 +6,88 @@ extends Node
 ## server runs every interaction and replicates the results. Offline play uses
 ## Godot's OfflineMultiplayerPeer, where this peer is the authority, so the
 ## same code path runs in single player, local co-op and online games.
+##
+## Safety: a client is only "ready" once its hello (version, protocol, content
+## and name) has been accepted. Until then it gets no broadcasts and its
+## requests are ignored. Every UI request goes through a registry that checks
+## the sender, the phase and the argument types before the handler runs
+## (`register_request`; the built-in ones live in NetRequests).
 
 signal hosted
-signal joined                       ## client: connection established
-signal join_failed(reason: String)
-signal disconnected(reason: String)
+signal joined                       ## client: connection established (hello sent)
+signal join_failed(reason: String)  ## client: the session ended before we had a world
+signal disconnected(reason: String) ## client: the session ended after we had a world
 signal peer_connected(id: int)
 signal peer_disconnected(id: int)
+signal peer_ready(id: int)          ## host: a peer passed the handshake
 signal world_init_received(meta: Dictionary, layout: Dictionary)
 signal world_reinit_received(meta: Dictionary, layout: Dictionary)
+## Client: the host answered `request_extra_player(device)`. `player` is the
+## new PlayerCharacter, or null when the host said no (the game is full).
+signal extra_player_ready(tag: int, player: Node)
+## Client: the host corrected the position of one of our players.
+signal position_corrected(net_id: int)
 
 const DEFAULT_PORT := 24680
 const MAX_CLIENTS := 5
+## Bump whenever an RPC signature or a replicated record changes shape.
+const PROTOCOL := 2
+const NAME_MAX := 16
+const NAME_HARD_MAX := 64           ## longer than this is not a typo: refuse
+const CONNECT_TIMEOUT := 12.0       ## client: seconds to get a world after join()
+const HELLO_TIMEOUT := 10.0         ## host: seconds a new peer has to say hello
+const PEER_TIMEOUT_MS := 10000      ## ENet: drop a peer silent for this long
+const KICK_DELAY := 0.5             ## host: seconds between "bye" and disconnect
+const LINGER := 0.35                ## host: seconds to flush "bye" before closing
+const REQ_RATE := 30.0              ## requests per second per peer...
+const REQ_BURST := 60.0             ## ...with this burst allowance
+const STRING_MAX := 128             ## longest string argument a request takes
+const WARN_EVERY_MS := 5000
+
+## Movement sanity, applied by the host to clients' reported positions. The
+## controls package tunes these when walking, sprinting or dashing change:
+## a reported position may move at most `move_speed_limit` m/s on average,
+## with up to `move_burst` metres saved up for dashes and network hitches.
+var move_speed_limit := 6.4 * 1.75
+var move_burst := 6.0
+## Host: how far a client's own idea of its position may be from what the
+## host accepted before the host snaps it back.
+var snap_distance := 2.5
+## Metres outside the lot a player may stand before being put back.
+var bounds_margin := 2.0
 
 var online := false
 var player_name := "Chef"
 ## Input device for this machine's player when joining someone else's game.
 var local_device := 0
-var _motion_t := 0.0
+## Tests only: pretend to be another build in the hello.
+var version_override := ""
+
+var _motion_t := {}            ## net_id -> seconds since the last motion send
 var _last_buttons := {}
-var _peer_names := {}
+var _peer_names := {}          ## host: ready peer -> name
+var _peer_extra := {}          ## host: ready peer -> [tags of extra players]
+var _pending := {}             ## host: connected, no hello yet: peer -> msec
+var _kicking := {}             ## host: peer -> true while being removed
+var _budget := {}              ## host: peer -> [tokens, msec]
+var _moves := {}               ## host: net_id -> {pos, t, budget, hold}
+var _requests := {}            ## action -> {handler, args, extra, host_only, phases}
+var _warned := {}              ## key -> [msec, suppressed]
+var _req_from := 0             ## sender of the request being handled (0: none)
+var _builtin: NetRequests
+var _content_hash := ""
+var _linger_peer: MultiplayerPeer
+var _linger_until := 0
+# Client session
+var _is_client := false        ## this machine joined someone else's game
+var _joining := false
+var _join_started := 0
+var _join_address := ""
+var _got_world := false
+var _bye_reason := ""
+var _extra_tag := 0
+var _extra_device := {}        ## tag -> device asked for
+var _extra_waiting := {}       ## tag -> [net_id, msec]
 
 
 func _ready() -> void:
@@ -35,6 +97,14 @@ func _ready() -> void:
 	multiplayer.connected_to_server.connect(_on_connected)
 	multiplayer.connection_failed.connect(_on_failed)
 	multiplayer.server_disconnected.connect(_on_server_gone)
+	Events.alert.connect(_on_alert)
+	Events.world_closed.connect(func(): _moves.clear())
+	_builtin = NetRequests.new()
+	_builtin.register_all(self)
+
+
+func _exit_tree() -> void:
+	Replicator.clear_channels()
 
 
 func is_authority() -> bool:
@@ -45,103 +115,490 @@ func is_online() -> bool:
 	return online
 
 
+## True while this machine hosts an online game.
+func is_hosting() -> bool:
+	return online and not _is_client
+
+
 func my_id() -> int:
 	if multiplayer.multiplayer_peer == null:
 		return 1
 	return multiplayer.get_unique_id()
 
 
-func host(port := DEFAULT_PORT) -> Error:
+## Developer tools (the debug panel and the `debug` request) only exist in
+## debug builds or when the game is started with `--dev`.
+static func dev_tools_enabled() -> bool:
+	return OS.is_debug_build() or "--dev" in OS.get_cmdline_user_args() or "--dev" in OS.get_cmdline_args()
+
+
+## The port to host on and join: `MISE_PORT` from the environment (the dev
+## helper gives every working copy its own), else DEFAULT_PORT.
+static func default_port() -> int:
+	var env := OS.get_environment("MISE_PORT")
+	if env.is_valid_int() and int(env) > 0 and int(env) < 65536:
+		return int(env)
+	return DEFAULT_PORT
+
+
+func host(port := -1) -> Error:
+	if port <= 0:
+		port = default_port()
+	_finish_linger()
 	var p := ENetMultiplayerPeer.new()
 	var err := p.create_server(port, MAX_CLIENTS)
 	if err != OK:
 		return err
+	# Clients talk to the host only; never pass their packets on to others.
+	# (Godot only lets this change while no peer is active.)
+	if multiplayer is SceneMultiplayer:
+		multiplayer.multiplayer_peer = null
+		(multiplayer as SceneMultiplayer).server_relay = false
 	multiplayer.multiplayer_peer = p
 	online = true
+	_reset_session()
 	hosted.emit()
 	return OK
 
 
-func join(address: String, port := DEFAULT_PORT) -> Error:
+## `address` may carry its own port ("192.168.1.20:24680").
+func join(address: String, port := -1) -> Error:
+	if port <= 0:
+		port = default_port()
+	var a := address.strip_edges()
+	if a.count(":") == 1:
+		var parts := a.split(":")
+		if parts[1].is_valid_int():
+			a = parts[0]
+			port = int(parts[1])
+	if a == "":
+		a = "127.0.0.1"
+	_finish_linger()
 	var p := ENetMultiplayerPeer.new()
-	var err := p.create_client(address, port)
+	var err := p.create_client(a, port)
 	if err != OK:
 		return err
 	multiplayer.multiplayer_peer = p
 	online = true
+	_reset_session()
+	_is_client = true
+	_joining = true
+	_join_started = Time.get_ticks_msec()
+	_join_address = a
 	return OK
 
 
+## Ends the session. A host tells everyone first ("The host closed the
+## game") and keeps the connection alive a moment so the message gets out.
 func leave() -> void:
-	if multiplayer.multiplayer_peer:
-		multiplayer.multiplayer_peer.close()
+	var p := multiplayer.multiplayer_peer
+	if p and online and p is ENetMultiplayerPeer:
+		if is_hosting() and not _peer_names.is_empty():
+			for id in _peer_names:
+				_s_bye.rpc_id(id, "closed", "The host closed the game.")
+			_finish_linger()
+			_linger_peer = p
+			_linger_until = Time.get_ticks_msec() + int(LINGER * 1000.0)
+		else:
+			p.close()
+	elif p:
+		p.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	online = false
-	_last_buttons.clear()
+	_reset_session()
 
+
+## Host: removes a connected player from the game, telling them why.
+func kick(peer: int, reason := "The host removed you from the game.") -> bool:
+	if not is_hosting() or not (peer in multiplayer.get_peers()):
+		return false
+	var pname := peer_name(peer)
+	_remove_peer_players(peer)
+	_reject(peer, reason, "kicked")
+	Events.notify("%s was removed from the game" % (pname if pname != "" else "A player"), &"info")
+	return true
+
+
+## Host: the peers that passed the handshake.
+func ready_peers() -> Array:
+	return _peer_names.keys()
+
+
+func peer_name(peer: int) -> String:
+	return String(_peer_names.get(peer, ""))
+
+
+func _reset_session() -> void:
+	_last_buttons.clear()
+	_motion_t.clear()
+	_peer_names.clear()
+	_peer_extra.clear()
+	_pending.clear()
+	_kicking.clear()
+	_budget.clear()
+	_moves.clear()
+	_is_client = false
+	_joining = false
+	_got_world = false
+	_bye_reason = ""
+	_extra_waiting.clear()
+
+
+func _finish_linger() -> void:
+	if _linger_peer:
+		_linger_peer.close()
+		_linger_peer = null
+
+
+func _process(_delta: float) -> void:
+	_req_from = 0
+	var now := Time.get_ticks_msec()
+	if _linger_peer:
+		_linger_peer.poll()
+		if now >= _linger_until:
+			_finish_linger()
+	if not online:
+		return
+	if _joining and not _got_world and now - _join_started > int(CONNECT_TIMEOUT * 1000.0):
+		var connected := multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+		_end_client("The host didn't answer. They may be on a different version of the game." if connected
+			else "Could not reach a game at %s. Check the address and that the host is hosting." % _join_address)
+		return
+	if is_hosting():
+		for id in _pending.keys():
+			if now - int(_pending[id]) > int(HELLO_TIMEOUT * 1000.0):
+				_pending.erase(id)
+				_reject(id, "The host didn't hear from your game in time.")
+	elif not _extra_waiting.is_empty():
+		_check_extra_waiting(now)
+
+
+# -----------------------------------------------------------------------------
+# Connection events
+# -----------------------------------------------------------------------------
 
 func _on_peer_connected(id: int) -> void:
+	if multiplayer.is_server():
+		_pending[id] = Time.get_ticks_msec()
+		_set_peer_timeout(id)
 	peer_connected.emit(id)
 
 
+func _set_peer_timeout(id: int) -> void:
+	var ep := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if ep == null:
+		return
+	var pp := ep.get_peer(id)
+	if pp:
+		pp.set_timeout(32, mini(5000, PEER_TIMEOUT_MS), PEER_TIMEOUT_MS)
+
+
 func _on_peer_disconnected(id: int) -> void:
+	var pname := String(_peer_names.get(id, ""))
+	var was_ready := _peer_names.has(id)
 	_peer_names.erase(id)
+	_peer_extra.erase(id)
+	_pending.erase(id)
+	_kicking.erase(id)
+	_budget.erase(id)
 	peer_disconnected.emit(id)
+	if is_authority():
+		var n := _remove_peer_players(id)
+		if was_ready or n > 0:
+			Events.notify("%s left" % pname if pname != "" else "A player left", &"info")
+
+
+## Host: takes every player of `peer` out of the world (dropping what they
+## hold). Returns how many there were.
+func _remove_peer_players(peer: int) -> int:
 	var w := GameWorld.current
-	if w and is_authority():
-		for p in w.players():
-			if p.peer_id == id:
-				if p.held():
-					var it: Item = p.take_held()
-					it.place_on_floor(p.global_position)
-				if p.carried_fixture:
-					w.build.drop_carried(p)
-				w.despawn(p)
-				Events.notify("A player left", &"info")
+	if w == null:
+		return 0
+	var n := 0
+	for p in w.players():
+		if p.peer_id == peer:
+			_remove_player(w, p)
+			n += 1
+	return n
+
+
+func _remove_player(w: GameWorld, p: PlayerCharacter) -> void:
+	if p.held():
+		var it: Item = p.take_held()
+		it.place_on_floor(p.global_position)
+	if p.carried_fixture:
+		w.build.drop_carried(p)
+	_moves.erase(p.net_id)
+	w.despawn(p)
 
 
 func _on_connected() -> void:
+	_set_peer_timeout(1)
 	joined.emit()
-	_c_hello.rpc_id(1, player_name)
+	_c_hello.rpc_id(1, hello_info())
 
 
 func _on_failed() -> void:
-	online = false
-	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
-	join_failed.emit("Could not connect")
+	_end_client("Could not reach a game at %s. Check the address and that the host is hosting." % _join_address)
 
 
 func _on_server_gone() -> void:
-	online = false
+	_end_client(_bye_reason if _bye_reason != "" else "Lost the connection to the host.")
+
+
+## Client: the session is over, for `reason` (shown to the player).
+func _end_client(reason: String) -> void:
+	# (The peer may already be inactive here: don't ask it anything.)
+	if not online or not _is_client:
+		return
+	var had_world := _got_world
+	var p := multiplayer.multiplayer_peer
+	if p:
+		p.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
-	disconnected.emit("The host closed the game")
+	online = false
+	_reset_session()
+	if had_world:
+		disconnected.emit(reason)
+	else:
+		join_failed.emit(reason)
+
+
+## Host: tells `id` why it can't stay, then disconnects it shortly after (so
+## the message arrives first). Its requests are ignored from now on.
+func _reject(id: int, reason: String, kind := "rejected") -> void:
+	_pending.erase(id)
+	_peer_names.erase(id)
+	_peer_extra.erase(id)
+	_kicking[id] = true
+	_s_bye.rpc_id(id, kind, reason)
+	var mp := multiplayer.multiplayer_peer
+	get_tree().create_timer(KICK_DELAY).timeout.connect(func():
+		if multiplayer.multiplayer_peer == mp and _kicking.has(id) and id in multiplayer.get_peers():
+			mp.disconnect_peer(id))
+
+
+## Server -> client: why the session ends ("closed", "kicked", "rejected").
+@rpc("authority", "reliable")
+func _s_bye(kind: String, reason: String) -> void:
+	_bye_reason = reason
+	if kind != "closed":
+		_end_client.call_deferred(reason)
 
 
 # -----------------------------------------------------------------------------
-# Client -> server
+# Handshake
 # -----------------------------------------------------------------------------
+
+func build_version() -> String:
+	if version_override != "":
+		return version_override
+	return String(ProjectSettings.get_setting("application/config/version", "0"))
+
+
+## A fingerprint of every content id this game has loaded: two games with
+## different items, recipes or places must not play together.
+func content_hash() -> String:
+	if _content_hash == "":
+		var parts := PackedStringArray()
+		for dict_name in ["items", "supplies", "recipes", "fixtures", "archetypes", "expansions", "room_types", "staff", "upgrades", "events", "formats", "locations"]:
+			var d = Content.get(dict_name)
+			if not (d is Dictionary):
+				continue
+			var ids := PackedStringArray()
+			for k in d:
+				ids.push_back(String(k))
+			ids.sort()
+			parts.push_back("%s:%s" % [dict_name, ",".join(ids)])
+		_content_hash = "|".join(parts).md5_text()
+	return _content_hash
+
+
+func hello_info() -> Dictionary:
+	return {"v": build_version(), "proto": PROTOCOL, "content": content_hash(), "name": sanitize_name(player_name)}
+
+
+## Player names: printable characters only, single spaces, at most 16.
+static func sanitize_name(raw: Variant) -> String:
+	if not (raw is String or raw is StringName):
+		return ""
+	var s := String(raw)
+	var out := ""
+	var space := false
+	for i in s.length():
+		var c := s.unicode_at(i)
+		if c < 32 or (c >= 127 and c < 160) or c == 0x2028 or c == 0x2029 or (c >= 0x200B and c <= 0x200F) or c == 0xFEFF:
+			continue
+		if c == 32:
+			space = out != ""
+			continue
+		if space:
+			out += " "
+			space = false
+		out += String.chr(c)
+		if out.length() >= NAME_MAX:
+			break
+	return out.left(NAME_MAX).strip_edges()
+
+
+## Why a hello can't be accepted, in words for the joining player ("" = ok).
+## `mine` is this host's own hello_info(); `players` how many play now.
+static func hello_problem(info: Dictionary, mine: Dictionary, players: int) -> String:
+	var proto = info.get("proto")
+	if not (proto is int) or int(proto) != int(mine["proto"]):
+		return "The host's game speaks a different network version (%s, yours %s). Both players need the same version of the game." % [mine["proto"], proto if proto is int else "?"]
+	var v = info.get("v")
+	if not (v is String) or String(v) != String(mine["v"]):
+		return "The host is on version %s, you are on %s. Both players need the same version." % [mine["v"], String(v) if v is String else "?"]
+	var c = info.get("content")
+	if not (c is String) or String(c) != String(mine["content"]):
+		return "Your game's content doesn't match the host's. Make sure both games are fully updated."
+	var n = info.get("name")
+	if not (n is String) or String(n).length() > NAME_HARD_MAX:
+		return "Your player name isn't valid. Pick a shorter name and try again."
+	if players >= GameConst.MAX_PLAYERS:
+		return "The game is full (%d players)." % GameConst.MAX_PLAYERS
+	return ""
+
 
 @rpc("any_peer", "reliable")
-func _c_hello(pname: String) -> void:
+func _c_hello(info: Dictionary) -> void:
 	if not multiplayer.is_server():
 		return
 	var id := multiplayer.get_remote_sender_id()
-	_peer_names[id] = pname
-	var w := GameWorld.current
-	if w == null:
+	if _peer_names.has(id) or _kicking.has(id):
+		_warn("hello%d" % id, "Net: ignored a second hello from peer %d" % id)
 		return
+	var w := GameWorld.current
+	var why := hello_problem(info, hello_info(), w.players().size() if w else 0)
+	if why == "" and w == null:
+		why = "The host isn't ready yet. Try again in a moment."
+	if why != "":
+		print("Net: refused peer %d: %s" % [id, why])
+		_reject(id, why)
+		return
+	var pname := sanitize_name(info.get("name", ""))
+	if pname == "":
+		pname = "Chef"
+	_pending.erase(id)
+	_peer_names[id] = pname
+	_peer_extra[id] = []
 	_s_world_init.rpc_id(id, w.client_init_meta(), w.grid.save_layout())
+	_builtin.refresh_shared(w)
 	w.replicator.send_snapshot(id)
 	w.add_remote_player(id, pname)
+	peer_ready.emit(id)
 	Events.notify("%s joined!" % pname, &"info")
 
 
+# -----------------------------------------------------------------------------
+# More than one player on a joining machine
+# -----------------------------------------------------------------------------
+
+## Client: asks the host for one more player on this machine, to be played
+## with `device`. Answered by `extra_player_ready(tag, player)`. Returns the
+## tag (0 when this machine is the host: use GameWorld.add_local_player).
+func request_extra_player(device := -1) -> int:
+	if is_authority() or not online:
+		return 0
+	_extra_tag += 1
+	_extra_device[_extra_tag] = device
+	_c_extra_player.rpc_id(1, _extra_tag)
+	return _extra_tag
+
+
+## Client: gives one of this machine's extra players back.
+func release_player(net_id: int) -> void:
+	if is_authority():
+		var w := GameWorld.current
+		var p := w.get_entity(net_id) as PlayerCharacter if w else null
+		if p and _peer_count(w, p.peer_id) > 1:
+			_remove_player(w, p)
+		return
+	_c_release_player.rpc_id(1, net_id)
+
+
+func _peer_count(w: GameWorld, peer: int) -> int:
+	var n := 0
+	for p in w.players():
+		if p.peer_id == peer:
+			n += 1
+	return n
+
+
+@rpc("any_peer", "reliable")
+func _c_extra_player(tag: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var id := multiplayer.get_remote_sender_id()
+	var w := GameWorld.current
+	if not _peer_names.has(id) or w == null:
+		return
+	var p: PlayerCharacter = null
+	if w.players().size() < GameConst.MAX_PLAYERS:
+		p = w.add_remote_player(id, "")
+	if p == null:
+		notify_peer(id, "The game is full (%d players)." % GameConst.MAX_PLAYERS, &"error")
+		_s_extra_player.rpc_id(id, tag, 0)
+		return
+	(_peer_extra[id] as Array).push_back(tag)
+	_s_extra_player.rpc_id(id, tag, p.net_id)
+	Events.notify("%s joined!" % p.player_name, &"info")
+
+
+@rpc("any_peer", "reliable")
+func _c_release_player(net_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var id := multiplayer.get_remote_sender_id()
+	var w := GameWorld.current
+	var p := _owned_player(net_id)
+	if w == null or p == null or _peer_count(w, id) <= 1:
+		return
+	var tags: Array = _peer_extra.get(id, [])
+	if not tags.is_empty():
+		tags.pop_back()
+	_remove_player(w, p)
+
+
+@rpc("authority", "reliable")
+func _s_extra_player(tag: int, net_id: int) -> void:
+	if net_id == 0:
+		_extra_device.erase(tag)
+		extra_player_ready.emit(tag, null)
+		return
+	# The spawn itself arrives with the next replication flush.
+	_extra_waiting[tag] = [net_id, Time.get_ticks_msec()]
+	_check_extra_waiting(Time.get_ticks_msec())
+
+
+func _check_extra_waiting(now: int) -> void:
+	var w := GameWorld.current
+	for tag in _extra_waiting.keys():
+		var e: Array = _extra_waiting[tag]
+		var p := w.get_entity(int(e[0])) as PlayerCharacter if w else null
+		if p:
+			_extra_waiting.erase(tag)
+			var dev := int(_extra_device.get(tag, -1))
+			if dev >= 0:
+				p.device = dev
+			extra_player_ready.emit(tag, p)
+		elif now - int(e[1]) > 5000:
+			_extra_waiting.erase(tag)
+			extra_player_ready.emit(tag, null)
+
+
+# -----------------------------------------------------------------------------
+# Client -> server: movement and buttons
+# -----------------------------------------------------------------------------
+
 ## Called every physics frame for local players on a client.
 func send_player_state(p: Node) -> void:
-	_motion_t += get_physics_process_delta_time()
-	if _motion_t >= 1.0 / 30.0:
-		_motion_t = 0.0
+	var t: float = _motion_t.get(p.net_id, 1.0) + get_physics_process_delta_time()
+	if t >= 1.0 / 30.0:
+		t = 0.0
 		_c_motion.rpc_id(1, p.net_id, p.global_position.x, p.global_position.z, p.rotation.y, p.input_move.x, p.input_move.y)
+	_motion_t[p.net_id] = t
 
 
 func send_buttons(p: Node) -> void:
@@ -156,8 +613,11 @@ func _owned_player(net_id: int) -> PlayerCharacter:
 	var w := GameWorld.current
 	if w == null:
 		return null
+	var sender := multiplayer.get_remote_sender_id()
+	if not _peer_names.has(sender):
+		return null
 	var p := w.get_entity(net_id) as PlayerCharacter
-	if p == null or p.peer_id != multiplayer.get_remote_sender_id():
+	if p == null or p.peer_id != sender:
 		return null
 	return p
 
@@ -167,8 +627,56 @@ func _c_motion(net_id: int, x: float, z: float, yaw: float, mx: float, my: float
 	var p := _owned_player(net_id)
 	if p == null:
 		return
-	p.apply_remote_motion(Vector3(x, 0, z), yaw)
-	p.input_move = Vector2(mx, my)
+	if not (is_finite(x) and is_finite(z) and is_finite(yaw) and is_finite(mx) and is_finite(my)):
+		_warn("nan%d" % p.peer_id, "Net: dropped a non-finite position from peer %d" % p.peer_id)
+		return
+	p.apply_remote_motion(vet_motion(p, Vector3(x, 0, z)), wrapf(yaw, -PI, PI))
+	p.input_move = Vector2(mx, my).limit_length(1.0)
+
+
+## Host: how far a client's player may really have moved. Movement is paid
+## from a budget that refills at `move_speed_limit` and holds `move_burst`;
+## anything beyond is clamped, positions outside the lot are put back, and
+## when the client's own idea is clearly off it is snapped to the host's.
+func vet_motion(p: PlayerCharacter, want: Vector3) -> Vector3:
+	var now := Time.get_ticks_msec()
+	var m: Dictionary = _moves.get(p.net_id, {})
+	if m.is_empty():
+		m = {"pos": p.global_position, "t": now, "budget": move_burst, "hold": 0}
+		_moves[p.net_id] = m
+	var dt := float(now - int(m["t"])) / 1000.0
+	m["t"] = now
+	var budget := minf(float(m["budget"]) + dt * move_speed_limit, move_burst)
+	var from: Vector3 = m["pos"]
+	var step := want - from
+	var d := step.length()
+	var ok := want
+	if d > budget:
+		ok = from + step * (budget / d)
+		budget = 0.0
+	else:
+		budget -= d
+	var w := GameWorld.current
+	if w and w.grid:
+		var r := Rect2(Vector2(w.grid.lot.position), Vector2(w.grid.lot.size)).grow(bounds_margin)
+		ok = Vector3(clampf(ok.x, r.position.x, r.end.x), 0.0, clampf(ok.z, r.position.y, r.end.y))
+	m["pos"] = ok
+	m["budget"] = budget
+	if online and now >= int(m["hold"]) and want.distance_to(ok) > snap_distance:
+		# Give the client a moment to apply it before judging again.
+		m["hold"] = now + 400
+		_s_snap.rpc_id(p.peer_id, p.net_id, ok.x, ok.z)
+	return ok
+
+
+@rpc("authority", "reliable")
+func _s_snap(net_id: int, x: float, z: float) -> void:
+	var w := GameWorld.current
+	var p := w.get_entity(net_id) as PlayerCharacter if w else null
+	if p and p.is_local():
+		p.global_position = Vector3(x, 0.0, z)
+		p.velocity = Vector3.ZERO
+		position_corrected.emit(net_id)
 
 
 @rpc("any_peer", "reliable")
@@ -179,50 +687,193 @@ func _c_buttons(net_id: int, grab: bool, use: bool, alt: bool, sprint: bool) -> 
 	p.set_input(p.input_move, grab, use, alt, sprint)
 
 
+# -----------------------------------------------------------------------------
+# Requests (UI actions): registry and validation
+# -----------------------------------------------------------------------------
+
+## Registers a UI action. `handler(args: Array, from_peer: int)` runs on the
+## host only, after these checks (`opts`):
+##   "args":      Array of TYPE_* the arguments must match, in order (exact
+##                arity; ints are accepted for TYPE_FLOAT, StringNames for
+##                TYPE_STRING; strings longer than STRING_MAX are refused)
+##   "extra":     how many further plain values (numbers, strings, bools) may follow
+##   "host_only": only the hosting player may send it
+##   "phases":    the GameConst.Phase values it is allowed in
+## Clamp every number in the handler. Registering again replaces the action.
+func register_request(action: String, handler: Callable, opts := {}) -> void:
+	_requests[action] = {
+		"handler": handler,
+		"args": opts.get("args", []),
+		"extra": int(opts.get("extra", 0)),
+		"host_only": bool(opts.get("host_only", false)),
+		"phases": opts.get("phases", []),
+	}
+
+
+func has_request(action: String) -> bool:
+	return _requests.has(action)
+
+
 ## UI actions (catalog purchases, supply orders, results continue...).
 func request(action: String, args: Array = []) -> void:
 	if is_authority():
-		_do_request(action, args, my_id())
+		_dispatch(action, args, my_id())
 	else:
 		_c_request.rpc_id(1, action, args)
 
 
 @rpc("any_peer", "reliable")
 func _c_request(action: String, args: Array) -> void:
-	if multiplayer.is_server():
-		_do_request(action, args, multiplayer.get_remote_sender_id())
-
-
-func _do_request(action: String, args: Array, _from: int) -> void:
-	var w := GameWorld.current
-	if w == null:
+	if not multiplayer.is_server():
 		return
-	match action:
-		"buy_fixture": w.build.buy_fixture(StringName(args[0]))
-		"call_rep": w.build.call_rep()
-		"buy_upgrade": w.build.buy_upgrade(StringName(args[0]))
-		"buy_expansion": w.build.buy_expansion(StringName(args[0]))
-		"hire": w.staff.hire(StringName(args[0]))
-		"dismiss":
-			var wk := w.get_entity(int(args[0])) as Worker
-			if wk:
-				w.staff.dismiss(wk)
-		"rush_order": w.deliveries.rush_order(StringName(args[0]), int(args[1]) if args.size() > 1 else 1)
-		"standing": w.deliveries.adjust_order(StringName(args[0]), clampi(int(args[1]), -9, 9))
-		"auto_order": w.deliveries.set_auto(StringName(args[0]), bool(args[1]))
-		"strike": w.orders.set_struck(StringName(args[0]), bool(args[1]))
-		"continue_results": w.day.continue_from_results()
-		"headline": w.day.choose_headline(int(args[0]))
-		# Franchise Tour: on to the next place, or back to the title.
-		"tour_next": get_tree().call_group.call_deferred(&"main", "start_next_leg")
-		"tour_end": get_tree().call_group.call_deferred(&"main", "end_tour")
-		"save": Saves.save_game(w)
-		"debug": w.debug_command(String(args[0]), args.slice(1))
+	var from := multiplayer.get_remote_sender_id()
+	if not _peer_names.has(from):
+		_warn("early%d" % from, "Net: ignored a request from peer %d before its hello" % from)
+		return
+	if not _take_budget(from):
+		_warn("flood%d" % from, "Net: peer %d is sending too many requests" % from)
+		return
+	_dispatch(action, args, from)
+
+
+func _take_budget(peer: int) -> bool:
+	var now := Time.get_ticks_msec()
+	var b: Array = _budget.get(peer, [REQ_BURST, now])
+	var tokens := minf(float(b[0]) + float(now - int(b[1])) / 1000.0 * REQ_RATE, REQ_BURST)
+	if tokens < 1.0:
+		_budget[peer] = [tokens, now]
+		return false
+	_budget[peer] = [tokens - 1.0, now]
+	return true
+
+
+## Checks and runs a request. Returns true if the handler ran.
+func _dispatch(action: String, args: Array, from: int) -> bool:
+	var r: Dictionary = _requests.get(action, {})
+	if r.is_empty():
+		_warn("unknown%d" % from, "Net: unknown request '%s' from peer %d" % [action.left(32), from])
+		return false
+	if r["host_only"] and from != 1:
+		_warn("host_only%d" % from, "Net: '%s' from peer %d is for the host only" % [action, from])
+		notify_peer(from, "Only the host can do that.", &"error")
+		return false
+	var phases: Array = r["phases"]
+	if not phases.is_empty():
+		var w := GameWorld.current
+		if w == null or w.day == null or not (w.day.phase in phases):
+			_warn("phase%d" % from, "Net: '%s' from peer %d isn't allowed right now" % [action, from])
+			return false
+	var conv = check_args(args, r["args"], r["extra"])
+	if conv == null:
+		_warn("args%d" % from, "Net: bad arguments for '%s' from peer %d" % [action, from])
+		return false
+	var h: Callable = r["handler"]
+	if not h.is_valid():
+		_warn("dead" + action, "Net: the handler for '%s' is gone" % action)
+		return false
+	_req_from = from
+	h.call(conv, from)
+	_req_from = 0
+	return true
+
+
+## Validates request arguments against a type list; returns them converted
+## (StringName -> String, int -> float where a float is wanted), or null.
+static func check_args(args: Variant, spec: Array, extra := 0) -> Variant:
+	if not (args is Array):
+		return null
+	var a: Array = args
+	if a.size() < spec.size() or a.size() > spec.size() + extra:
+		return null
+	var out := []
+	for i in a.size():
+		var v = a[i]
+		var want: int = int(spec[i]) if i < spec.size() else -1
+		var t := typeof(v)
+		if want == -1:
+			# An extra value: anything plain.
+			if t == TYPE_FLOAT and not is_finite(v):
+				return null
+			if t == TYPE_STRING_NAME:
+				v = String(v)
+				t = TYPE_STRING
+			if t == TYPE_STRING and String(v).length() > STRING_MAX:
+				return null
+			if not (t in [TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_BOOL]):
+				return null
+			out.push_back(v)
+			continue
+		match want:
+			TYPE_INT:
+				if t != TYPE_INT:
+					return null
+			TYPE_FLOAT:
+				if t == TYPE_INT:
+					v = float(v)
+				elif t != TYPE_FLOAT or not is_finite(v):
+					return null
+			TYPE_STRING:
+				if t == TYPE_STRING_NAME:
+					v = String(v)
+				elif t != TYPE_STRING:
+					return null
+				if String(v).length() > STRING_MAX:
+					return null
+			TYPE_BOOL:
+				if t != TYPE_BOOL:
+					return null
+			_:
+				if t != want:
+					return null
+		out.push_back(v)
+	return out
+
+
+## The peer whose request is being handled right now (0 outside requests).
+func request_sender() -> int:
+	return _req_from
+
+
+## A toast for one peer only (errors caused by that player's own action).
+func notify_peer(peer: int, text: String, kind: StringName = &"error", color := Color(0, 0, 0, 0)) -> void:
+	if peer == my_id() or peer <= 0:
+		Events.toast.emit(text, kind, color)
+	elif is_hosting() and _peer_names.has(peer):
+		_s_toast.rpc_id(peer, text, String(kind), color)
+
+
+## Called by Events.notify: an error raised while handling one player's
+## request goes to that player only. True when it has been delivered.
+func route_toast(text: String, kind: StringName, color: Color) -> bool:
+	if _req_from == 0 or kind != &"error":
+		return false
+	notify_peer(_req_from, text, kind, color)
+	return true
+
+
+## One warning per key every few seconds, never a flood of them.
+func _warn(key: String, msg: String) -> void:
+	var now := Time.get_ticks_msec()
+	var e: Array = _warned.get(key, [-WARN_EVERY_MS, 0])
+	if now - int(e[0]) < WARN_EVERY_MS:
+		e[1] = int(e[1]) + 1
+		_warned[key] = e
+		return
+	push_warning(msg + (" (and %d more like it)" % int(e[1]) if int(e[1]) > 0 else ""))
+	_warned[key] = [now, 0]
 
 
 # -----------------------------------------------------------------------------
 # Server -> clients
 # -----------------------------------------------------------------------------
+
+## Sends an RPC of this node to every peer that passed the handshake.
+func send_all(method: StringName, args: Array) -> void:
+	if not is_hosting():
+		return
+	for id in _peer_names:
+		callv(&"rpc_id", [id, method] + args)
+
 
 ## Opens the catalog on the screen of whoever `actor` is (optionally on a
 ## given tab, e.g. "menu" from the menu board).
@@ -247,19 +898,26 @@ func _s_open_catalog(net_id: int, tab: String) -> void:
 
 @rpc("authority", "reliable")
 func _s_world_init(meta: Dictionary, layout: Dictionary) -> void:
+	_got_world = true
+	_joining = false
 	world_init_received.emit(meta, layout)
 
 
 ## Host: the restaurant was replaced (the next Franchise Tour leg). Everyone
-## connected gets the new one and their player back.
+## connected gets the new one and their players back.
 func reinit_peers() -> void:
 	var w := GameWorld.current
 	if w == null or not multiplayer.is_server():
 		return
+	_moves.clear()
+	_builtin.refresh_shared(w)
 	for id in _peer_names:
 		_s_world_reinit.rpc_id(id, w.client_init_meta(), w.grid.save_layout())
 		w.replicator.send_snapshot(id)
 		w.add_remote_player(id, _peer_names[id])
+		for tag in _peer_extra.get(id, []):
+			var p := w.add_remote_player(id, "")
+			_s_extra_player.rpc_id(id, int(tag), p.net_id if p else 0)
 
 
 @rpc("authority", "reliable")
@@ -268,7 +926,7 @@ func _s_world_reinit(meta: Dictionary, layout: Dictionary) -> void:
 
 
 func relay_fx(method: StringName, args: Array) -> void:
-	_s_fx.rpc(String(method), args)
+	send_all(&"_s_fx", [String(method), args])
 
 
 @rpc("authority", "unreliable")
@@ -281,7 +939,7 @@ func _s_fx(method: String, args: Array) -> void:
 
 
 func relay_sfx(name: StringName, pos: Vector3, vol: float, pitch: float) -> void:
-	_s_sfx.rpc(String(name), pos, vol, pitch)
+	send_all(&"_s_sfx", [String(name), pos, vol, pitch])
 
 
 @rpc("authority", "unreliable")
@@ -296,7 +954,29 @@ func _s_toast(text: String, kind: String, color: Color) -> void:
 
 func relay_toast(text: String, kind: StringName, color: Color) -> void:
 	if online and is_authority():
-		_s_toast.rpc(text, String(kind), color)
+		send_all(&"_s_toast", [text, String(kind), color])
+
+
+## Host: alerts (low stock...) are raised by host-only code; keep the set
+## that is showing in a shared channel so every screen (and late joiners)
+## shows the same ones.
+func _on_alert(id: StringName, text: String, active: bool) -> void:
+	if not (online and is_authority()):
+		return
+	var w := GameWorld.current
+	if w == null or w.replicator == null:
+		return
+	var cur: Dictionary = (w.replicator.shared.get(&"alerts", {}) as Dictionary).duplicate()
+	var k := String(id)
+	if active:
+		if cur.get(k) == text:
+			return
+		cur[k] = text
+	else:
+		if not cur.has(k):
+			return
+		cur.erase(k)
+	w.replicator.publish(&"alerts", cur)
 
 
 # Replication channels (called by Replicator) -------------------------------------

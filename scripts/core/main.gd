@@ -13,14 +13,8 @@ func _ready() -> void:
 	add_to_group(&"main")
 	Net.world_init_received.connect(_on_world_init)
 	Net.world_reinit_received.connect(_on_world_reinit)
-	Net.join_failed.connect(func(reason):
-		_pending_client = false
-		show_menu()
-		menu.set_status(reason))
-	Net.disconnected.connect(func(reason):
-		_teardown_world()
-		show_menu()
-		menu.set_status(reason))
+	Net.join_failed.connect(_on_session_ended)
+	Net.disconnected.connect(_on_session_ended)
 	var args := OS.get_cmdline_user_args()
 	if "--autostart" in args:
 		start_offline(false, setup_from_args())
@@ -83,14 +77,15 @@ func start_offline(continue_save: bool, setup := {}) -> void:
 
 
 func start_host(setup := {}) -> void:
-	var err := Net.host()
+	var port := Net.default_port()
+	var err := Net.host(port)
 	if err != OK:
 		show_menu()
-		menu.set_status("Could not host (port %d busy?)" % Net.DEFAULT_PORT)
+		menu.set_status("Could not host: port %d is in use. Is another game already hosting?" % port)
 		return
 	_hide_menu()
 	_launch(setup.is_empty() and Saves.has_save(), setup)
-	Events.notify("Hosting on port %d — friends can join with your IP" % Net.DEFAULT_PORT, &"info")
+	Events.notify("Hosting on port %d — friends can join with your IP" % port, &"info")
 
 
 func start_join(address: String) -> void:
@@ -102,6 +97,15 @@ func start_join(address: String) -> void:
 	_pending_client = true
 	if menu:
 		menu.set_status("Connecting to %s…" % address)
+
+
+## The online session ended (refused, kicked, host gone, connection lost):
+## back to the title, saying why in plain words.
+func _on_session_ended(reason: String) -> void:
+	_pending_client = false
+	_teardown_world()
+	show_menu()
+	menu.set_status(reason)
 
 
 ## The host moved on (the next tour leg): rebuild from its new restaurant.

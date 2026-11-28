@@ -171,8 +171,9 @@ func morning_delivery(first_day: bool) -> void:
 
 func rush_order(supply_id: StringName, crates := 1) -> bool:
 	var s := Content.supply(supply_id)
-	if s == null:
+	if s == null or crates < 1:  # hook: F2 (a negative order would pay the sender)
 		return false
+	crates = mini(crates, 9)  # hook: F2
 	var cost := s.price * crates * RUSH_MARKUP
 	if not world.economy.spend(cost, "Rush order: %s" % s.display_name):
 		return false

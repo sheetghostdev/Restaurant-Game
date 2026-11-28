@@ -1,6 +1,8 @@
 class_name DebugPanel
 extends PanelContainer
 ## Developer tools (F1). Every command runs on the authority via Net.request.
+## Only in debug builds or with `--dev` (Net.dev_tools_enabled), and only for
+## the host: in a release build the panel is an empty, inert node.
 
 var hud: HUD
 var _info: Label
@@ -14,6 +16,10 @@ const DISASTERS := ["grease_fire", "dishwasher_breakdown", "fridge_failure", "ma
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
+	if not Net.dev_tools_enabled():
+		set_process(false)
+		set_process_unhandled_input(false)
+		return
 	add_theme_stylebox_override("panel", UITheme.card(Color(0.12, 0.11, 0.13, 0.92), Pal.MUSTARD, 10, 2))
 	set_anchors_preset(Control.PRESET_CENTER_LEFT)
 	position = Vector2(18, -260)
@@ -63,13 +69,15 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("debug_toggle"):
-		visible = not visible
+		visible = not visible and Net.is_authority()
 		get_viewport().set_input_as_handled()
 
 
 func _process(_delta: float) -> void:
 	if hud and hud.world:
 		hud.world.show_ai_states = show_states and visible
+	if visible and not Net.is_authority():
+		visible = false
 	if not visible or hud == null or hud.world == null:
 		return
 	var w := hud.world

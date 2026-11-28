@@ -24,5 +24,7 @@ signal build_changed()
 
 
 func notify(text: String, kind: StringName = &"info", color := Color(0, 0, 0, 0)) -> void:
+	if Net.route_toast(text, kind, color):  # hook: F2 (an error from one player's request goes to that player only)
+		return
 	toast.emit(text, kind, color)
 	Net.relay_toast(text, kind, color)

@@ -186,7 +186,7 @@ func _build_ui() -> void:
 	settings_card.grow_vertical = Control.GROW_DIRECTION_BOTH
 	root.add_child(settings_card)
 	_settings.set_meta(&"card", settings_card)
-	var foot := UITheme.label("v%s · Godot %s · F1 in game for debug tools" % [ProjectSettings.get_setting("application/config/version"), Engine.get_version_info()["string"]], 14, "regular", Color(1, 1, 1, 0.75))
+	var foot := UITheme.label("v%s · Godot %s%s" % [ProjectSettings.get_setting("application/config/version"), Engine.get_version_info()["string"], " · F1 in game for debug tools" if Net.dev_tools_enabled() else ""], 14, "regular", Color(1, 1, 1, 0.75))  # hook: F2
 	foot.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	foot.position = Vector2(20, -34)
 	root.add_child(foot)
