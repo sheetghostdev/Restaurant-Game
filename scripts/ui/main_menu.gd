@@ -28,6 +28,7 @@ var _logo: GameLogo
 var _hints: Control
 var _nav: UINav
 var _name_card: Control
+var _foot: Control
 
 
 func _ready() -> void:
@@ -233,6 +234,7 @@ func _build_ui() -> void:
 	# Version, bottom right; button hints, bottom left.
 	var foot := UITheme.over_scene(UITheme.label("v%s%s" % [ProjectSettings.get_setting("application/config/version"), " · Godot %s · F1 in game for debug tools" % Engine.get_version_info()["string"] if Net.dev_tools_enabled() else ""], UITheme.CAPTION, "bold", Color(UITheme.CARD, 0.9)), 5)  # hook: F2
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_foot = foot
 	root.add_child(foot)
 	foot.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 18)
 	foot.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -617,6 +619,7 @@ func clear_rejoin() -> void:
 func _process(delta: float) -> void:
 	if _name_card:
 		_name_card.visible = _left.visible
+		_foot.visible = _left.visible   # (the bigger screens reach the corner)
 	if _cam == null:
 		return
 	_angle += delta * 0.05

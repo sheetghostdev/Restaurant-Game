@@ -100,7 +100,8 @@ a 7-inch 1280 × 800 screen. The test fails a visible label below it.
 
 - Every screen works with a gamepad alone and a keyboard alone. When a panel
   opens it gives focus to its first useful control; when it closes, focus
-  goes back to the button that opened it.
+  goes back to the button that opened it (Settings, Profile) or to the
+  screen's main button.
 - `UINav` (one on the HUD, one on the title screen) draws a gold focus ring
   and a pointer around whatever has focus (hidden while the mouse is in use,
   steady with reduced flashing), remembers the device used last

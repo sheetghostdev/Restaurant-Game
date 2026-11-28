@@ -371,6 +371,7 @@ func _run_scenario() -> void:
 				w.hud.open_today(false)   # hook: V3
 				Events.notify("The fridge door is open.", &"warning")   # hook: V3
 		"pause":   # hook: V3 (the pause menu, with whoever is playing)
+			await get_tree().create_timer(0.5).timeout   # hook: V3 (the player cards first)
 			w.hud.pause_menu.open()   # hook: V3
 		"guide", "tipslog", "checklist", "kitchen_tools":   # hook: T1
 			await _teaching_scenario(w)   # hook: T1

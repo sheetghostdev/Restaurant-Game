@@ -123,8 +123,6 @@ func _build_look() -> void:
 	tag.text = player_name
 	tag.modulate = col
 	tag.font = load("res://art/fonts/Rubik-Bold.ttf")
-	tag.outline_size = 18   # hook: V3 (a name over the scene always reads: a thick ink edge)
-	tag.outline_modulate = Color(0.12, 0.1, 0.09, 1.0)   # hook: V3
 
 
 ## The classic look for a player slot (cosmetics are added in _build_look).
