@@ -46,7 +46,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await get_tree().process_frame
-	var tests := [t_diner_service, t_gaps, t_many_tickets, t_partial, t_dessert, t_train, t_station]
+	var tests := [t_diner_service, t_gaps, t_many_tickets, t_partial, t_dessert, t_train, t_station, t_throughput]
 	for t in tests:
 		if _only == "" or String(t.get_method()).contains(_only):
 			await t.call()
@@ -302,6 +302,11 @@ func t_diner_service() -> void:
 	open_service()
 	var r := await run_service(built, DINER_GUESTS)
 	check_service(r, "burgers")
+	var mins := 0.0
+	for gid in r["left"]:
+		mins += (float(r["left"][gid]) - float(r["seated"].get(gid, r["left"][gid]))) / 60.0
+	if not r["left"].is_empty():
+		_visit = {"dishes": float(r["ledger"].seen.size()) / r["groups"].size(), "minutes": mins / r["left"].size()}
 	check(r["ledger"].codes.size() >= 3, "guests asked for different burgers, with and without the extras: %s" % [r["ledger"].codes])
 	_tables_clean(built["tables"])
 
@@ -317,7 +322,7 @@ func run_service(built: Dictionary, guests: Array, opts := {}) -> Dictionary:
 	var disp := mach(parts[opts.get("plates", "dispenser")]) as DishDispenser
 	var r := {
 		"plates0": disp.count if disp else 0, "ware0": dishware(), "food0": food_units(), "money0": w.economy.money,
-		"ledger": Ledger.new(), "groups": [], "touched": false, "ware_bad": 0, "parts": parts, "disp": disp,
+		"ledger": Ledger.new(), "groups": [], "seated": {}, "left": {}, "touched": false, "ware_bad": 0, "parts": parts, "disp": disp,
 	}
 	var homes0 := {}
 	for role in parts:
@@ -341,6 +346,12 @@ func run_service(built: Dictionary, guests: Array, opts := {}) -> Dictionary:
 			next += 1
 		_step(dt)
 		t += dt
+		for g in r["groups"]:
+			var gid: int = (g as CustomerGroup).id
+			if not r["seated"].has(gid) and (g as CustomerGroup).state >= CustomerGroup.State.BROWSING:
+				r["seated"][gid] = t
+			if not r["left"].has(gid) and (g as CustomerGroup).is_leaving():
+				r["left"][gid] = t
 		if player.is_valid():
 			player.call(t)
 		if opts.has("watch"):
@@ -832,3 +843,59 @@ func t_station() -> void:
 				print("    a cup: %s on %s" % [Automation.kind_key(e), (e as DishItem).holder()])
 	check(home(cups) == cups0, "station: every cup came back to the cup dispenser through the sorter (%d of %d)" % [home(cups), cups0])
 	_tables_clean(built["tables"])
+
+
+# -----------------------------------------------------------------------------
+# Throughput: how fast the Main Street line makes burgers
+# -----------------------------------------------------------------------------
+
+const RUSH := ["burger+lettuce_chopped+tomato_sliced", "burger", "burger+lettuce_chopped", "burger+tomato_sliced",
+	"burger", "burger+lettuce_chopped+tomato_sliced", "burger+tomato_sliced", "burger+lettuce_chopped",
+	"burger", "burger+lettuce_chopped", "burger+lettuce_chopped+tomato_sliced", "burger+tomato_sliced",
+	"burger+lettuce_chopped", "burger", "burger+tomato_sliced", "burger+lettuce_chopped+tomato_sliced"]
+
+## What one table asks of the kitchen, from the whole-service run: dishes a
+## visit and minutes a visit (sat down to gone).
+var _visit := {"dishes": 0.0, "minutes": 0.0}
+
+
+## Max out every upgrade that speeds up `stats`, straight from the upgrade
+## definitions (tests don't depend on prices or gates).
+func max_upgrades(stats: Array) -> Array:
+	var got := []
+	for u in Content.upgrades.values():
+		var ud := u as UpgradeDef
+		for st in stats:
+			if ud.effects.has(st) and not got.has(ud.id):
+				w.build.upgrades[ud.id] = ud.max_level
+				got.push_back(ud.id)
+	w.build._refresh_stats()
+	return got
+
+
+func t_throughput() -> void:
+	print("[throughput]")
+	var rows := []
+	for setup in [[], [&"belt_speed", &"arm_speed"], [&"belt_speed", &"arm_speed", &"cook_speed", &"auto_chop_speed"]]:
+		await start_place("main_street", "diner", [&"burger"])
+		var built := AD.build_diner(w, 12)
+		if built.is_empty():
+			check(false, "the diner fits")
+			return
+		var ups := max_upgrades(setup)
+		open_service()
+		# Enough stock for a long rush.
+		for role in ["beef_hopper", "beef_hopper2", "bun_hopper", "lettuce_hopper", "tomato_hopper"]:
+			var cr := (built["parts"][role] as Fixture).primary_slot().item as CrateItem
+			cr.count = cr.capacity
+		var r := await _rush(built, RUSH, 600.0)
+		var n: int = r["codes"].size()
+		var span: float = r["t"] - r["first"]
+		var rate := (n - 1) * 60.0 / maxf(span, 0.1)
+		var label := "base speeds" if setup.is_empty() else "maxed: %s" % ", ".join(setup.map(func(s): return "%s x%.2f" % [s, w.stats.mul(s)]))
+		check(n == RUSH.size(), "%s: all %d queued burgers made (%.0fs)" % [label, RUSH.size(), r["t"]])
+		rows.push_back([label, rate, r["first"]])
+	for row in rows:
+		var tables: float = row[1] * _visit["minutes"] / maxf(_visit["dishes"], 0.1) if _visit["dishes"] > 0.0 else 0.0
+		_numbers.push_back("%s: %.1f burgers a minute once running (first after %.0f s); keeps up with about %.0f tables (a table: %.1f dishes a visit, %.1f min a visit)" % [row[0], row[1], row[2], tables, _visit["dishes"], _visit["minutes"]])
+	check(rows.size() == 3 and rows[1][1] > rows[0][1], "the belt and arm upgrades make it faster (%.1f -> %.1f a minute)" % [rows[0][1], rows[1][1]] if rows.size() >= 2 else "three runs")
