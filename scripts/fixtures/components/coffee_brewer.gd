@@ -143,7 +143,9 @@ func status_text() -> String:
 
 func auto_refuse(it: Item) -> String:
 	if it is FoodItem and it.def_id == refill:
-		return "is full" if beans + servings_per_bag > capacity + servings_per_bag / 2 else ""
+		# A hopper of refills behind it waits (amber) until there's room
+		# (hook: X1: it read "is full", in red).
+		return "still has plenty in it" if beans + servings_per_bag > capacity + servings_per_bag / 2 else ""
 	if it is FoodItem:
 		return "only takes %s and clean cups" % Content.display_name(refill).to_lower()
 	return ""

@@ -107,6 +107,14 @@ func wanted(id: StringName) -> int:
 	var d := Content.item(id)
 	if d and d.melt_seconds > 0.0:
 		codes = codes.slice(0, 1)
+		# ...and only once the rest of that dish is here: a scoop taken while
+		# the fudge was still on its way melted on the tray (hook: X1).
+		if dish() == null or codes[0] != current_code():
+			return 0
+		for left in MakingRules.minus(remaining(), staged_ids()):
+			var ld := Content.item(left)
+			if ld == null or ld.melt_seconds <= 0.0:
+				return 0
 	for k in codes.size():
 		var n := MakingRules.count_in(MakingRules.needs(codes[k]), id)
 		if k == 0 and dish():
@@ -298,6 +306,11 @@ func _food_refusal(f: FoodItem) -> String:
 	if wanted(f.def_id) <= 0:
 		for c in intake_codes():
 			if MakingRules.needs(c).has(f.def_id):
+				# Say what it is waiting for instead, so a belt stuck behind
+				# this shows the real problem (hook: X1).
+				var m := missing()
+				if not m.is_empty() and _key_for(f.def_id) != m[0]:
+					return "already has enough %s and is waiting for %s" % [name, _words(m[0])]
 				return "already has enough %s" % name
 		return "doesn't need %s" % Automation.with_article(Automation.kind_key(f))
 	if _free_tray() == null:
@@ -377,15 +390,30 @@ func machine_tick(delta: float) -> void:
 	refresh_job(delta)
 	var out := out_slot()
 	if out.item:
+		var held := true
 		if neighbour(fixture.front_dir()) == null:
 			set_status(Lamp.WAIT, "Done: take %s" % out.item.display_name().to_lower())
-			return
-		var what := out.item.display_name().to_lower()
-		if pass_slot(out, fixture.front_dir()):
-			set_status(Lamp.GO, "Handed on %s" % what)
-			fixture.mark_dirty()
 		else:
+			var what := out.item.display_name().to_lower()
+			if pass_slot(out, fixture.front_dir()):
+				set_status(Lamp.GO, "Handed on %s" % what)
+				fixture.mark_dirty()
+				held = false
+		if held:
+			# The finished dish waits in the out spot; meanwhile the next one
+			# is built (taking its plate and food) and waits on the work spot
+			# (hook: X1). The lamp keeps saying why the first can't leave.
+			var l0 := lamp
+			var w0 := why
+			_build(delta)
+			if lamp != Lamp.STOP or l0 == Lamp.STOP:
+				set_status(l0, w0)
 			return
+	_build(delta)
+
+
+## One step of putting the dish on the work spot together.
+func _build(delta: float) -> void:
 	var code := current_code()
 	if code == "":
 		set_status(Lamp.WAIT, idle_text())

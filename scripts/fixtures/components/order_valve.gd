@@ -28,6 +28,7 @@ var have := 0
 var _read_t := 0.0
 var _gate: Node3D
 var _lift := 0.0
+var _end_asm: Assembler
 
 
 func _ready() -> void:
@@ -60,6 +61,12 @@ func machine_tick(delta: float) -> void:
 		return
 	if t < travel_time:
 		set_status(Lamp.GO, "Letting %s through (%d wanted)" % [what, want])
+		return
+	# The station in front is still busy with the last one (a patty on the
+	# grill): waiting, not stuck (hook: X1: it showed red all service).
+	var front := neighbour(fixture.front_dir())
+	if front and Automation.machine_of(front) == null and front.is_working() and not Automation.has_room(front, fixture.cell):
+		set_status(Lamp.WAIT, "Waiting: %s" % Automation.refusal(front, s.item, "in front", fixture.cell).to_lower())
 		return
 	if pass_slot(s, fixture.front_dir()):
 		t = 0.0
@@ -96,9 +103,24 @@ func decide(it: Item) -> void:
 			for comp in MakingRules.needs(o["code"]):
 				if MakingRules.relates(it.def_id, comp):
 					want += 1
+	# Valve Look-ahead lets a few through ahead of the tickets (hook: U1), but
+	# never more than the assembler at the end will take (hook: X1).
+	var allow := want + slack() if want > 0 else 0
 	if want > 0:
 		have = downstream(it)
-	_set_open(want > 0 and want + slack() > have)   # hook: U1
+		# An assembler at the end of the line takes only so much at a time
+		# (its dish and the next few on its tray): let through no more than
+		# it will take, or the rest waits at its door and blocks the belt for
+		# everything else (hook: X1).
+		if _end_asm and it is FoodItem:
+			var cap := 0
+			for code in _end_asm.intake_codes():
+				for comp in MakingRules.needs(code):
+					if MakingRules.station_kind(comp) == "" and MakingRules.relates(it.def_id, comp):
+						cap += 1
+			want = mini(want, cap)
+			allow = mini(allow, cap)
+	_set_open(allow > have)
 
 
 ## Units it lets through ahead of the tickets (Valve Look-ahead), so the
@@ -108,8 +130,10 @@ func slack() -> int:
 
 
 ## How many of `it` (or what it becomes) the line in front already holds.
+## Also notes the first assembler the line reaches (`_end_asm`).
 func downstream(it: Item) -> int:
 	var w := world()
+	_end_asm = null
 	var seen := {fixture.cell: true}
 	var queue: Array[Vector2i] = [fixture.front_cell()]
 	var n := 0
@@ -127,6 +151,8 @@ func downstream(it: Item) -> int:
 			n += _count(s.item, it)
 		var is_machine := false
 		for comp in f.components:
+			if comp is Assembler and _end_asm == null:
+				_end_asm = comp
 			if comp is Machine:
 				is_machine = true
 				for oc in (comp as Machine).output_cells():
@@ -145,18 +171,38 @@ func downstream(it: Item) -> int:
 func _count(x: Item, like: Item) -> int:
 	if x == null or x == like:
 		return 0
+	# A finished dish already covers its ticket (MakingRules.uncovered leaves
+	# that ticket out), so it isn't counted again as on the way: only empty
+	# dishes, ones a drink machine is still pouring, and the dish an assembler
+	# is building (hook: X1: counted twice, the line only ran one or two
+	# dishes ahead of the guests).
 	if like is DishItem:
 		return 1 if x is DishItem and not (x as DishItem).dirty and (x as DishItem).is_single() \
-			and RecipeManager.container_of(x as DishItem) == RecipeManager.container_of(like as DishItem) else 0
+			and RecipeManager.container_of(x as DishItem) == RecipeManager.container_of(like as DishItem) \
+			and (x.contents.is_empty() or _being_made(x)) else 0
 	if x is FoodItem:
 		return 1 if MakingRules.relates(like.def_id, x.def_id) else 0
-	if x is DishItem:
+	if x is DishItem and _being_made(x):
 		var k := 0
 		for id in (x as DishItem).content_ids():
 			if MakingRules.relates(like.def_id, id):
 				k += 1
 		return k
 	return 0
+
+
+## Is this dish still being put together: on an assembler's work spot, or
+## in a drink machine?
+static func _being_made(x: Item) -> bool:
+	var h := x.holder() as Fixture
+	if h == null:
+		return false
+	if h.get_component("CoffeeBrewer"):
+		return true
+	for c in h.components:
+		if c is Assembler:
+			return (c as Assembler).work_slot().item == x
+	return false
 
 
 func machine_insert(it: Item, from: Vector2i) -> bool:

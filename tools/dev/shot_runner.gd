@@ -223,6 +223,8 @@ func _run_scenario() -> void:
 			Engine.time_scale = 1.0   # hook: A2
 		"serving":   # hook: A3
 			await _stage_serving(w)   # hook: A3
+		"autodiner":   # hook: X1 (the Main Street restaurant that runs itself)
+			await _stage_autodiner(w)   # hook: X1
 		"train_stop":
 			# Service, fast-forwarded to the first station with the market open.
 			Engine.time_scale = 4.0
@@ -995,6 +997,59 @@ func _stage_menu2(w: GameWorld) -> void:
 		w.spawn_item(&"calzone_open", {"ch": 0.8}, {"slot": [(fx[&"dough_board"] as Fixture).net_id, 1]})
 		w.spawn_item(&"dishware", {"p": 1, "m": 0, "c": tira}, {"slot": [(fx[&"chiller"] as Fixture).net_id, 0]})
 		w.spawn_item(&"lemonade_jug", {"ck": 0.3}, {"slot": [(fx[&"cocktail_shaker"] as Fixture).net_id, 1]})
+
+
+## hook: X1. The Main Street self-running diner (tests/autodiner_layout.gd)
+## in service: guests order on pads, the ticket assembler builds their
+## burgers, the dining belt carries them out, the busser and the dish return
+## bring the plates home. Grow the kitchen first with --expand=... for the
+## fully grown look.
+func _stage_autodiner(w: GameWorld) -> void:
+	var AD = load("res://tests/autodiner_layout.gd")
+	w.economy.earn(5000.0, "shot")
+	RecipeManager.menu = [&"burger"] as Array[StringName]
+	var built: Dictionary = AD.build_diner(w)
+	if built.is_empty():
+		print("autodiner: the line doesn't fit")
+		return
+	w.staff.hire(&"busser")
+	w.debug_command("start_service", [])
+	w.customers.schedule.clear()
+	w.customers.clear_all()
+	w.disasters.set_physics_process(false)
+	var fr: Dictionary = built["frame"]
+	var k: Vector2i = fr["k"]
+	var f: Vector2i = fr["f"]
+	w.players()[0].global_position = GameConst.cell_center(w.grid.delivery_zone[0])
+	Engine.time_scale = 3.0
+	for a in ["regular_folks", "date", "business", "regular_folks", "date", "traveler", "regular_folks"]:
+		w.customers.spawn_group(Content.archetype(StringName(a)), true, Vector2i(-99999, 0), 2)
+		await get_tree().create_timer(2.0).timeout
+	await get_tree().create_timer(24.0).timeout
+	Engine.time_scale = 1.0
+	# Frame the line and the dining belt together.
+	var p: PlayerCharacter = w.players()[0]
+	p.input_override = true
+	var aim := k + f * 2
+	var best := aim
+	var best_d := 1 << 20
+	for dx in range(-4, 5):
+		for dz in range(-4, 5):
+			var c := aim + Vector2i(dx, dz)
+			if w.grid.fixture_at(c) == null and w.grid.walkable(c) and not w.grid.is_customer_area(c) and dx * dx + dz * dz < best_d:
+				best_d = dx * dx + dz * dz
+				best = c
+	p.global_position = GameConst.cell_center(best)
+	w.camera.zoom_bias = -0.3
+	var lit := [0, 0, 0, 0]
+	for role in built["parts"]:
+		for c in (built["parts"][role] as Fixture).components:
+			if c is Machine:
+				lit[int((c as Machine).lamp)] += 1
+				if (c as Machine).lamp == Machine.Lamp.STOP:
+					print("autodiner: red %s: %s" % [role, (c as Machine).why])
+	print("autodiner: lamps %d green, %d amber, %d red" % [lit[1], lit[2], lit[3]])
+	await get_tree().create_timer(0.5).timeout
 
 
 func _report_bad_transforms(n: Node) -> void:

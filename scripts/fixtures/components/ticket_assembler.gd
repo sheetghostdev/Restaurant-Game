@@ -130,10 +130,58 @@ func read_tickets() -> void:
 			claim_id = pick["id"]
 			claim_code = pick["code"]
 			fixture.mark_dirty()
+	# Gather for the next tickets only as far as the tray can hold them next
+	# to what the claimed dish still needs (hook: X1). Taking more than fits
+	# filled the tray with later tickets' food while the claimed one's last
+	# ingredient waited behind them on the same belt: a jam.
 	_ahead.clear()
+	var pool := MakingRules.minus(staged_ids(), remaining())
+	var budget := tray().size() - staged_ids().size() - MakingRules.minus(remaining(), staged_ids()).size()
 	for o in cands:
-		if o["id"] != claim_id and _ahead.size() < look_ahead():   # hook: U1
-			_ahead.push_back(o["code"])
+		if o["id"] == claim_id or _ahead.size() >= look_ahead() or budget < 0:
+			continue
+		# What is already on the tray for it needs no more room.
+		var need := tray_needs(o["code"])
+		var k := MakingRules.minus(need, pool).size()
+		if k > budget:
+			budget = -1   # oldest first: nothing younger jumps the queue
+			continue
+		budget -= k
+		pool = MakingRules.minus(pool, need)
+		_ahead.push_back(o["code"])
+
+
+## How many more of `id` it takes now. Besides the tickets it gathers for, it
+## takes one thing at a time that a dish on today's menu uses while the tray
+## has room to spare beyond the claimed dish: something let through for a
+## ticket that has since gone (the guests gave up on dessert) or moved back
+## in the queue would otherwise block its belt for good. It waits on the tray
+## for the next ticket that wants it (hook: X1).
+func wanted(id: StringName) -> int:
+	var n := super.wanted(id)
+	if n > 0 or claim_code == "":
+		return n
+	var d := Content.item(id)
+	if d == null or d.melt_seconds > 0.0 or MakingRules.station_kind(id) != "":
+		return n
+	var used := false
+	for r in RecipeManager.menu_recipes():
+		if r.required.has(id) or r.optional.has(id):
+			used = true
+	if not used:
+		return n
+	var free := tray().size() - staged_ids().size()
+	return 1 if free - 1 >= MakingRules.minus(remaining(), staged_ids()).size() else n
+
+
+## What a dish for `code` puts on the tray on its way (everything the
+## assembler adds itself).
+static func tray_needs(code: String) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for id in MakingRules.needs(code):
+		if MakingRules.station_kind(id) == "":
+			out.push_back(id)
+	return out
 
 
 ## Tickets beyond the one it builds whose food it gathers (Wider Ticket

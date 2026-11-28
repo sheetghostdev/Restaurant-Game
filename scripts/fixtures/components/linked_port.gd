@@ -25,6 +25,8 @@ var channel := 0
 var t := 0.0
 var _band: ProceduralModel
 var _shown := -1
+var _seen := 0
+var _seen_t := 0.0
 
 
 func _ready() -> void:
@@ -207,10 +209,18 @@ func _process(_delta: float) -> void:
 	if _band and _shown != channel:
 		_shown = channel
 		_band.model_key = StringName("%s%d" % [band_prefix, channel])
-	# Inside the tube while it travels: only seen as it goes in.
+	# Inside the tube while it travels: only seen as it goes in. Timed here
+	# on every screen (`t` only runs on the host, so clients saw everything
+	# sitting in the tube: hook: X1).
 	var s := in_slot()
 	if s:
-		s.visible = s.item == null or t < 0.2
+		var id := s.item.get_instance_id() if s.item else 0
+		if id != _seen:
+			_seen = id
+			_seen_t = 0.0
+		elif s.item:
+			_seen_t += _delta
+		s.visible = s.item == null or _seen_t < 0.2
 
 
 func get_state() -> Dictionary:
