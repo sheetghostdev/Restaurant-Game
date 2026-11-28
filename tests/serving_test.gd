@@ -47,7 +47,7 @@ func _ready() -> void:
 	t_pad_fitting()
 	await open_service()
 	var tests := [t_pass, t_dish_drop, t_washer, t_sink_and_bin, t_board, t_pad_orders, t_fairness,
-		t_wrong_dishes, t_unwanted, t_placement, t_waiter, t_e2e_belt, t_e2e_waiter, t_dessert,
+		t_wrong_dishes, t_unwanted, t_placement, t_waiter, t_waiter_clears, t_e2e_belt, t_e2e_waiter, t_dessert,
 		t_conservation, t_online_state]
 	for t in tests:
 		if _only == "" or String(t.get_method()).contains(_only):
@@ -1168,6 +1168,30 @@ func t_waiter() -> void:
 	gc.serve(p, d, gc.members[0].seat_table)
 	check(order_of(gc).is_empty(), "and serves it")
 	park_player()
+	cleanup()
+
+
+## A dish nobody wants stuck at the end of a dining belt with nowhere to
+## park: the waiter takes it back to the pass, and the line moves again.
+func t_waiter_clears() -> void:
+	print("[waiter: clearing the dining belt]")
+	var lane := find_lane()
+	var row := find_row([&"kitchen"], 1)
+	if lane.is_empty() or row.is_empty():
+		check(false, "room for a lane and a pass")
+		return
+	var built := build_lane(lane)
+	w.despawn(built["src"])
+	var end: Fixture = built["belts"][1]
+	var pas := place(&"heated_pass", row["cells"][0], 0)
+	var stale := dish(&"salad")
+	put_on(end, stale)
+	sim(1.5)
+	check(not (end.get_component("DiningBelt") as DiningBelt).is_stale(), "a fresh unwanted dish isn't taken off yet")
+	stale.set_meta(&"ride", DiningBelt.PARK_AFTER)
+	hire(&"waiter", end.global_position + Vector3(1.5, 0, 1.5))
+	var t := sim_until(func(): return stale.holder() == pas, 40.0)
+	check(stale.holder() == pas, "the waiter took it off and put it back on the pass (%.0fs)" % t)
 	cleanup()
 
 

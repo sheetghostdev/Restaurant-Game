@@ -264,8 +264,11 @@ of a line, where they wait (amber: "Nobody here ordered fries: take it
 off"). After `PARK_AFTER` (40 s) with nobody along the line wanting it, a
 dish turns off onto the first part beside the line that takes it (a buffer
 shelf, a dish drop, a plain belt back to the kitchen). Dirty and empty dishes
-turn off straight away. Nothing is ever thrown away by a machine. Food on a
-belt melts and spoils as it would anywhere.
+turn off straight away. With nowhere to park, the Waiter takes such a dish
+off and puts it back on a pass (a dirty one goes to the dish drop), or a
+player does. Nothing is ever thrown away by a machine. Food on a belt melts
+and spoils as it would anywhere. Dishes queued behind another on a dining
+belt show amber ("Queued behind another dish"), not red: that is normal.
 
 **Belts and guest paths.** Every machine part in a dining room blocks
 walking like furniture. A part may not go where it would cut any table off

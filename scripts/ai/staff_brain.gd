@@ -160,6 +160,11 @@ static func _server(w: Worker) -> Dictionary:
 	var pick := _pass_pickup(w)
 	if not pick.is_empty():
 		return pick
+	# A dish stuck on a dining belt that nobody along it wants (and with
+	# nowhere to park): take it off so the line moves again.
+	for f in _fixtures(w, "DiningBelt"):
+		if (f.get_component("DiningBelt") as DiningBelt).is_stale() and not _taken(w, f) and not Serving.player_ahead(w.world, w, f):
+			return _t(f, GameConst.Verb.GRAB, "Clearing the dining belt", true)
 	return _busser(w)
 
 

@@ -61,6 +61,10 @@ func machine_tick(delta: float) -> void:
 		# take them off). Waiting, not broken.
 		set_status(Lamp.WAIT, _end_text(it))
 		return
+	if front.get_component("DiningBelt") != null and front.slot(0).item != null:
+		# Dishes queue along a dining belt while guests take theirs: amber.
+		set_status(Lamp.WAIT, "Queued behind another dish")
+		return
 	if pass_slot(s, fixture.front_dir()):
 		t = 0.0
 		_stuck_t = 0.0
@@ -164,6 +168,18 @@ func _park(it: Item) -> bool:
 			fixture.mark_dirty()
 			return true
 	return false
+
+
+## A dish here that should come off by hand: nobody along the line wants
+## it and it has nowhere to park (dirty or empty dishes at once, finished
+## ones after PARK_AFTER). The Waiter takes these back.
+func is_stale() -> bool:
+	var it := fixture.primary_slot().item
+	if it == null or t < travel_time:
+		return false
+	if not Serving.is_finished(it):
+		return true
+	return _for == "" and float(it.get_meta(&"ride", 0.0)) >= PARK_AFTER
 
 
 ## The dining belts after this one, in the order a dish meets them (stops at

@@ -63,9 +63,11 @@ static func find_lane(w: GameWorld, skip_tables: Array = []) -> Dictionary:
 
 
 ## A straight run of `n` free cells inside one of `rooms`, with free floor
-## behind and beside its first cell.
-static func find_row(w: GameWorld, rooms: Array, n: int, def_id := &"conveyor") -> Dictionary:
+## behind and beside its first cell (the one nearest `near`, if given).
+static func find_row(w: GameWorld, rooms: Array, n: int, def_id := &"conveyor", near := Vector2i(-99999, -99999)) -> Dictionary:
 	var fd := Content.fixture(def_id)
+	var best := {}
+	var best_d := INF
 	for id in rooms:
 		var r := TU.room_rect(w.grid, id)
 		var ri := w.grid.room_by_id(id)
@@ -85,9 +87,15 @@ static func find_row(w: GameWorld, rooms: Array, n: int, def_id := &"conveyor") 
 						cells.push_back(c)
 					if ok and not (TU.is_free(w.grid, cells[0] - f) and TU.is_free(w.grid, cells[0] + Vector2i(f.y, -f.x))):
 						ok = false
-					if ok:
+					if not ok:
+						continue
+					if near.x <= -99999:
 						return {"cells": cells, "f": f}
-	return {}
+					var d := Vector2(cells[n / 2] - near).length()
+					if d < best_d:
+						best_d = d
+						best = {"cells": cells, "f": f}
+	return best
 
 
 ## Kitchen-side rooms (back of house, not cold), the kitchen first.
@@ -120,8 +128,8 @@ static func build_lane(w: GameWorld, lane: Dictionary, kitchen := &"buffer_shelf
 
 
 ## Dish drop, belt, dishwasher, belt, plate rack in a row in the kitchen.
-static func build_return(w: GameWorld) -> Dictionary:
-	var row := find_row(w, kitchen_rooms(w), 5)
+static func build_return(w: GameWorld, near := Vector2i(-99999, -99999)) -> Dictionary:
+	var row := find_row(w, kitchen_rooms(w), 5, &"conveyor", near)
 	if row.is_empty():
 		return {}
 	var c: Array = row["cells"]
@@ -198,3 +206,42 @@ static func cook_tickets(w: GameWorld, src: Fixture, made: Dictionary) -> int:
 		free.put(dish(w, o["recipe"], o.get("extras", [])))
 		n += 1
 	return n
+
+
+## The straight run of `n` free dining cells (no chairs on it) that passes
+## the most chairs, every cell buildable: {"cells", "f", "chairs": [{table,
+## side, k}]} or {}.
+static func find_run(w: GameWorld, n: int) -> Dictionary:
+	var conv := Content.fixture(&"dining_belt")
+	var best := {}
+	var best_n := 0
+	var bounds := w.grid.building_bounds()
+	for z in range(bounds.position.y, bounds.end.y):
+		for x in range(bounds.position.x, bounds.end.x):
+			for f in DIRS:
+				var cells: Array[Vector2i] = []
+				var ok := true
+				for k in n:
+					var c := Vector2i(x, z) + f * k
+					if not dining(w, c) or is_chair(w, c) or (k > 0 and w.grid.wall_between(c - f, c)) or Serving.placement_refusal(w, c, conv) != "":
+						ok = false
+						break
+					cells.push_back(c)
+				if not ok:
+					continue
+				var chairs := []
+				var used := {}
+				for k in cells.size():
+					for t in tables(w):
+						var st := t.get_component("SeatingTable") as SeatingTable
+						for side in st.seated_sides():
+							var chair: Vector2i = t.cell + SeatingTable.SIDES[side]
+							if used.has(chair):
+								continue
+							if absi(chair.x - cells[k].x) + absi(chair.y - cells[k].y) == 1 and not w.grid.wall_between(chair, cells[k]):
+								used[chair] = true
+								chairs.push_back({"table": t, "side": side, "k": k})
+				if chairs.size() > best_n:
+					best_n = chairs.size()
+					best = {"cells": cells, "f": f, "chairs": chairs}
+	return best
