@@ -566,13 +566,7 @@ func _update_chips() -> void:
 			if is_instance_valid(_chip_rows[p]):
 				_chip_rows[p].queue_free()
 			_chip_rows.erase(p)
-	var n := world.players().size()
-	var hints := ["R: recipe book"]
-	if n < GameConst.MAX_PLAYERS and Net.is_authority():
-		if not Inputs.is_claimed(Inputs.KB_B) and Inputs.is_claimed(Inputs.KB_A):
-			hints.push_back("Enter: 2nd keyboard player")
-		hints.push_back("Gamepad (A): join")
-	_join_hint.text = "  ·  ".join(hints)
+	_join_hint.text = Inputs.hud_hint_line(world.players().size(), Net.is_authority())   # hook: F3 (real bindings)
 
 
 func is_modal_open() -> bool:

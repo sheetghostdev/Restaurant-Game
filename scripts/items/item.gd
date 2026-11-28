@@ -113,17 +113,49 @@ func bump() -> void:
 	set_process(true)
 
 
+# hook: F3 — a tossed item: it is already where it landed (host decides at
+# once); only the model flies there from the thrower's hands, on every screen.
+const TOSS_TIME := 0.3
+var _toss_seq := 0
+var _toss_from := Vector3.ZERO
+var _toss_t := -1.0
+var _toss_ms := 0
+
+
+func start_toss(from: Vector3) -> void:   # hook: F3
+	_toss_seq += 1
+	_toss_from = from
+	_toss_ms = Time.get_ticks_msec()
+	_play_toss.call_deferred()
+	mark_dirty()
+
+
+func _play_toss() -> void:   # hook: F3
+	_toss_t = 0.0
+	set_process(true)
+
+
 func _process(delta: float) -> void:
 	if visual == null:
 		set_process(false)
 		return
+	if _toss_t >= 0.0 and is_inside_tree():   # hook: F3
+		_toss_t += delta
+		var k := clampf(_toss_t / TOSS_TIME, 0.0, 1.0)
+		var to := global_position
+		var arc := 4.0 * maxf(0.6, _toss_from.distance_to(to) * 0.18) * k * (1.0 - k)
+		visual.global_position = _toss_from.lerp(to, k) + Vector3(0, arc, 0)
+		if k >= 1.0:
+			_toss_t = -1.0
+			visual.position = Vector3.ZERO
 	if _bump > 0.0:
 		_bump = maxf(_bump - delta * 4.0, 0.0)
 		var s := 1.0 + sin(_bump * PI) * 0.18
 		visual.scale = Vector3(s, 2.0 - s, s) * visual_scale()
 	else:
 		visual.scale = Vector3.ONE * visual_scale()
-		set_process(false)
+		if _toss_t < 0.0:
+			set_process(false)
 
 
 # -----------------------------------------------------------------------------
@@ -268,6 +300,8 @@ func get_state() -> Dictionary:
 		d["sp"] = snappedf(spoil_time, 0.1)
 	if spoiled:
 		d["sd"] = true
+	if _toss_seq > 0 and Time.get_ticks_msec() - _toss_ms < 1000:   # hook: F3
+		d["tz"] = [_toss_seq, _toss_from.x, _toss_from.y, _toss_from.z]
 	return d
 
 
@@ -277,3 +311,8 @@ func set_state(d: Dictionary) -> void:
 	spoiled = d.get("sd", false)
 	if was != spoiled:
 		rebuild_visual()
+	var tz: Array = d.get("tz", [])   # hook: F3: a toss seen on a client
+	if tz.size() == 4 and int(tz[0]) != _toss_seq and not Net.is_authority():
+		_toss_seq = int(tz[0])
+		_toss_from = Vector3(tz[1], tz[2], tz[3])
+		_play_toss.call_deferred()

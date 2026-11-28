@@ -1,7 +1,11 @@
 class_name PlayerChip
 extends PanelContainer
 ## Bottom-of-screen card for one local player: identity colour, what they're
-## holding, and the context actions available right now.
+## holding, and what GRAB / USE / ALT will do right now, each with the real
+## button for their device. Never an empty box: with nothing to do it shows
+## the always-available moves (dash, ping).
+
+const GLYPH_H := 22.0
 
 var player: PlayerCharacter
 var _name: Label
@@ -30,8 +34,40 @@ func _ready() -> void:
 	_held.custom_minimum_size = Vector2(120, 0)
 	row.add_child(_held)
 	_hints = HBoxContainer.new()
-	_hints.add_theme_constant_override("separation", 10)
+	_hints.add_theme_constant_override("separation", 12)
 	v.add_child(_hints)
+	Inputs.bindings_changed.connect(func(): _last = "")
+
+
+## The prompts to show: [action, label, flags] with flags "hold", "danger",
+## "off" (shown greyed: not possible right now).
+static func parts_for(h: Dictionary, toggle: bool) -> Array:
+	var parts := []
+	if h.has("grab") and String(h["grab"]) != "":
+		var flags := []
+		if h.get("grab_hold", false):
+			flags.push_back("hold")
+		if h.get("grab_twice", false):
+			flags.push_back("twice")
+		if h.get("grab_danger", false):
+			flags.push_back("danger")
+		if h.get("grab_blocked", false):
+			flags.push_back("off")
+		parts.push_back(["grab", String(h["grab"]), flags])
+	if h.has("use") and String(h["use"]) != "":
+		var uf := []
+		if h.get("use_hold", false) and not toggle:
+			uf.push_back("hold")
+		if h.get("use_blocked", false):
+			uf.push_back("off")
+		parts.push_back(["use", String(h["use"]), uf])
+	if h.get("lift", false) and String(h.get("grab", "")) != "Move":
+		parts.push_back(["grab", "Move", ["hold"]])
+	if h.has("alt") and String(h["alt"]) != "":
+		parts.push_back(["alt", String(h["alt"]), []])
+	if h.get("idle", false) or parts.size() <= 1:
+		parts.push_back(["dash", "Dash", []])
+	return parts
 
 
 func update_hint(h: Dictionary) -> void:
@@ -43,37 +79,53 @@ func update_hint(h: Dictionary) -> void:
 		held_text = player.carried_fixture.display_name()
 	elif held:
 		held_text = held.display_name()
-	var parts := []
-	var dev := player.device
-	if h.has("grab") and h["grab"] != "":
-		parts.push_back([Inputs.grab_hint(dev), h["grab"]])
-	if h.has("use") and h["use"] != "":
-		parts.push_back([Inputs.use_hint(dev), h["use"]])
-	if h.has("alt"):
-		parts.push_back([Inputs.alt_hint(dev), h["alt"]])
-	elif h.get("lift", false) and held == null:
-		parts.push_back(["Hold " + Inputs.grab_hint(dev), "Move"])
-	var key := held_text + "|" + str(parts)
+	var leaving := Inputs.leave_progress(player.device)
+	var parts := parts_for(h, Inputs.toggle_hold())
+	if h.get("idle", false) and player.device != Inputs.p1_device:
+		parts.push_back(["back", "Leave", ["hold"]])
+	var extra := ""
+	if h.get("idle", false) and String(h.get("name", "")) != "":
+		extra = String(h["name"])
+	var key := "%s|%s|%s|%d|%s|%s" % [held_text, str(parts), extra, player.device, str(h.get("reminder", false)), "L" if leaving > 0.0 else ""]
 	if key == _last:
 		return
 	_last = key
 	_held.text = ("· " + held_text) if held_text != "" else ""
+	if leaving > 0.0:
+		_held.text = "· hold to leave…"
 	for c in _hints.get_children():
+		_hints.remove_child(c)
 		c.queue_free()
-	if parts.is_empty():
-		_hints.add_child(UITheme.label(String(h.get("name", "")), 15, "regular", Pal.UI_INK_SOFT))
+	if extra != "":
+		_hints.add_child(UITheme.label(extra, 15, "regular", Pal.UI_INK_SOFT))
 	for p in parts:
-		var box := HBoxContainer.new()
-		box.add_theme_constant_override("separation", 4)
-		var keycap := PanelContainer.new()
-		var ks := UITheme.card(Pal.UI_INK, Pal.UI_INK, 6, 0, false)
-		ks.content_margin_left = 6
-		ks.content_margin_right = 6
-		ks.content_margin_top = 0
-		ks.content_margin_bottom = 1
-		keycap.add_theme_stylebox_override("panel", ks)
-		keycap.add_child(UITheme.label(p[0], 13, "bold", Pal.UI_PAPER))
-		box.add_child(keycap)
-		var t := UITheme.label(String(p[1]), 15, "bold")
-		box.add_child(t)
-		_hints.add_child(box)
+		_hints.add_child(_prompt(p, h.get("reminder", false)))
+
+
+func _prompt(p: Array, reminder: bool) -> Control:
+	var flags: Array = p[2]
+	var box := HBoxContainer.new()
+	box.add_theme_constant_override("separation", 5)
+	var danger := "danger" in flags
+	var off := "off" in flags
+	if "hold" in flags:
+		var hl := UITheme.label("Hold", 14, "bold", Pal.UI_BAD if danger else Pal.UI_INK_SOFT)
+		if reminder and danger:
+			hl.add_theme_font_size_override("font_size", 17)
+		box.add_child(hl)
+	elif "twice" in flags:
+		box.add_child(UITheme.label("Twice", 14, "bold", Pal.UI_BAD if danger else Pal.UI_INK_SOFT))
+	var g := Inputs.glyph_control(player.device, String(p[0]), GLYPH_H) as InputGlyph
+	g.dim = off
+	box.add_child(g)
+	var col := Pal.UI_BAD if danger else (Pal.UI_INK_SOFT if off else Pal.UI_INK)
+	var text := String(p[1])
+	var t := UITheme.label(text, 15, "bold", col)
+	# Long labels ("Take clean dishes (10)") are cut with an ellipsis rather
+	# than stretching the card across the screen.
+	var wpx := UITheme.font("bold").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	t.clip_text = true
+	t.custom_minimum_size = Vector2(minf(ceilf(wpx) + 2.0, 210.0), 0)
+	box.add_child(t)
+	return box
