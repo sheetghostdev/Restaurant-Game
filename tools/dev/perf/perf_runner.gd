@@ -39,6 +39,12 @@ var warm := 8.0
 var seconds := 20.0
 var fps := 60
 var slow_ms := 0.0
+var slow_client_ms := 0.0      ## --slow-client=MS: only the online client is slow
+var walk_test := false         ## --walk: the first bot walks to and fro at full stick (speed check)
+var _walk_dist := 0.0
+var _walk_last := Vector3.INF
+var _walk_dir := 1.0
+var _walk_t := 0.0
 var probe := false
 var attribute := false
 var quality := ""
@@ -73,6 +79,9 @@ func _ready() -> void:
 			"--seconds": seconds = float(v)
 			"--fps": fps = int(v)
 			"--slow": slow_ms = float(v)
+			"--slow-client": slow_client_ms = float(v)
+			"--walk": walk_test = true
+			"--no-catchup": GameClock.enabled = false
 			"--probe": probe = true
 			"--attribute": attribute = true
 			"--quality": quality = v
@@ -320,6 +329,20 @@ func _drive(delta: float) -> void:
 			pl["stuck"] = float(pl["stuck"]) + delta
 			if float(pl["stuck"]) > 12.0:
 				pl["path"] = []
+		if walk_test and i == 0:
+			# To and fro along the street at full stick, turning every 0.5 s.
+			_walk_t += delta
+			if _walk_t > 0.5:
+				_walk_t = 0.0
+				_walk_dir = -_walk_dir
+			mv = Vector2(_walk_dir, 0.0)
+			if _measuring and _walk_last != Vector3.INF:
+				var d: Vector3 = p.global_position - _walk_last
+				d.y = 0.0
+				_walk_dist += d.length()
+			_walk_last = p.global_position
+			p.set_input(mv, false, false, false, false)
+			continue
 		p.set_input(mv, false, false, false, mv != Vector2.ZERO and _rng.randf() < 0.004)
 	if scenario in ["rush", "train", "station"] or (scenario == "net" and is_host):
 		_spawn_t -= delta
@@ -370,8 +393,9 @@ func _begin_measure() -> void:
 
 ## Called by _FrameEnd at the end of every frame.
 func on_frame(busy_us: int, proc_us: int, phys_us: int, phys_scripts_us: int, steps: int) -> void:
-	if slow_ms > 0.0:
-		OS.delay_usec(int(slow_ms * 1000.0))
+	var sl := slow_ms if slow_client_ms <= 0.0 or not is_client else slow_client_ms
+	if sl > 0.0:
+		OS.delay_usec(int(sl * 1000.0))
 	if not _measuring:
 		PerfProbe.frame_reset()
 		return
@@ -434,6 +458,7 @@ func _report() -> void:
 		"players": w.players().size() if w else 0,
 		"guests": _guests(),
 		"info": _info,
+		"walk_speed_ratio": (_walk_dist / maxf(seconds, 0.001) / PlayerCharacter.WALK_SPEED) if walk_test else -1.0,
 		"hazard": ("%s phase %d" % [w.disasters.hazards.id, w.disasters.hazards.phase]) if w and w.disasters and w.disasters.hazards else "",
 		"train": (TrainLine.State.keys()[(w.theme_node as TrainLine).state]) if w and w.theme_node is TrainLine else "",
 		"events": _events,

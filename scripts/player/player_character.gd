@@ -237,7 +237,9 @@ func leave_game() -> void:
 func _physics_process(delta: float) -> void:
 	if is_local():
 		_read_local_input()
-		_move(delta)
+		# An online client too slow for the engine's step cap moves its own
+		# player in real time, like the host's guests and food (GameClock).
+		_move(delta if Net.is_authority() else delta * GameClock.catchup())
 		if not Net.is_authority():
 			Net.send_player_state(self)
 	elif _has_remote:
@@ -344,6 +346,9 @@ func _move(delta: float) -> void:
 	velocity = horiz + _separation() + _contact
 	PerfProbe.add(&"player.separation", _pt)
 	var start := global_position
+	var pd := get_physics_process_delta_time()
+	if pd > 0.0 and delta > pd * 1.0001:
+		velocity *= delta / pd   # a catch-up step (GameClock): the same move, longer
 	_pt = PerfProbe.t0()
 	move_and_slide()
 	PerfProbe.add(&"player.move_and_slide", _pt)
