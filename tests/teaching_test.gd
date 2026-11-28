@@ -884,7 +884,7 @@ func t_kitchen() -> void:
 		if w.build.upgrade_offered(u) and not u.is_maxed(w.build.upgrade_level(u.id)) and w.build.upgrade_lock_reason(u) != "" and not w.build.upgrade_lock_reason(u).begins_with("Needs"):
 			up_ok = false
 	check(up_ok, "no upgrade is locked by day or stars")
-	var fx_locked := Content.fixtures.values().filter(func(fd): return fd.purchasable and (fd.unlock_day > w.day.day or fd.unlock_reputation > w.economy.reputation or not w.build.fixture_unlocked(fd)))
+	var fx_locked := Content.fixtures.values().filter(func(fd): return fd.purchasable and (fd.only_theme == "" or fd.only_theme == w.location.theme) and (fd.unlock_day > w.day.day or fd.unlock_reputation > w.economy.reputation or not w.build.fixture_unlocked(fd)))
 	check(fx_locked.is_empty(), "every part and appliance is in the catalog (%d locked)" % fx_locked.size())
 	var u0: UpgradeDef = null
 	for u in Content.sorted_values(Content.upgrades):
