@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/automation/auto_stirrer.tscn" id="1_86xbv"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_lr617"]
+
+[resource]
+script = ExtResource("2_lr617")
+id = &"auto_stirrer"
+display_name = "Auto-Stirrer"
+scene = ExtResource("1_86xbv")
+category = "automation"
+price = 150.0
+model = &"part_auto_stirrer"
+powered = true
+collision_height = 0.5
+description = "Stands facing a soup pot or milk pan and stirs it, holding it at a simmer so it never boils over."

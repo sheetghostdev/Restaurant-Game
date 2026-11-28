@@ -121,6 +121,14 @@ func auto_insert(it: Item) -> bool:
 	return false
 
 
+## What auto_extract would hand an arm: a flipped, golden waffle. # hook: A2
+func auto_peek() -> String:
+	var w := waffle()
+	if w and flipped and w.stage() >= w.def.cook_profile.perfect_stage:
+		return Automation.kind_key(w)
+	return ""
+
+
 func auto_extract() -> Item:
 	var w := waffle()
 	if w and flipped and w.stage() >= w.def.cook_profile.perfect_stage:

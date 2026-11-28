@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BlueprintDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/blueprint_def.gd" id="1_bgq8m"]
+
+[resource]
+script = ExtResource("1_bgq8m")
+id = &"bp_cellar_chute"
+display_name = "Cellar Chute"
+price = 180.0
+requires = Array[StringName]([&"bp_hopper"])
+unlock_stars = 2.5
+unlock_day = 4
+only_theme = "street"
+unlocks = Array[StringName]([&"cellar_chute"])
+description = "Chutes through Main Street's cellar: drop crates in at the loading dock and they come up in the kitchen."

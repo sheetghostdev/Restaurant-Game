@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/automation/pneumatic_tube.tscn" id="1_oja2i"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_68ngf"]
+
+[resource]
+script = ExtResource("2_68ngf")
+id = &"pneumatic_tube"
+display_name = "Pneumatic Tube"
+scene = ExtResource("1_oja2i")
+category = "automation"
+price = 180.0
+only_theme = "space"
+model = &"part_pneumatic_tube"
+powered = true
+collision_height = 2.4
+description = "Shoots one thing at a time to the other tube with the same colour band, anywhere on the station, through any wall. USE to change the band."

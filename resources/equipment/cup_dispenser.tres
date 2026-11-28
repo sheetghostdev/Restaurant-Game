@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/automation/cup_dispenser.tscn" id="1_5xrb7"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_sbbca"]
+
+[resource]
+script = ExtResource("2_sbbca")
+id = &"cup_dispenser"
+display_name = "Cup Dispenser"
+scene = ExtResource("1_5xrb7")
+category = "automation"
+price = 140.0
+model = &"part_cup_dispenser"
+powered = true
+collision_height = 0.95
+description = "Holds clean cups and glasses and hands one to the line in front only when the machine at the end wants one."

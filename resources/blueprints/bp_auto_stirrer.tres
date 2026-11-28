@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BlueprintDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/blueprint_def.gd" id="1_warum"]
+
+[resource]
+script = ExtResource("1_warum")
+id = &"bp_auto_stirrer"
+display_name = "Auto-Stirrer"
+price = 110.0
+requires = Array[StringName]([&"bp_grabber"])
+unlock_stars = 2.0
+unlock_day = 3
+unlocks = Array[StringName]([&"auto_stirrer"])
+description = "A paddle that stirs a soup pot or a milk pan for you, so a machine line can ladle from it without it boiling over."

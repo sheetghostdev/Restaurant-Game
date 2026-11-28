@@ -535,7 +535,7 @@ func blueprint_lock_reason(b: BlueprintDef) -> String:
 		return "Owned"
 	if b.unlock_day > world.day.day:
 		return "From day %d" % b.unlock_day
-	if b.unlock_stars > world.economy.reputation + 0.001:
+	if b.unlock_stars > (world.career.stars_reached() if world.career else world.economy.reputation) + 0.001:   # hook: A2 (best rating reached)
 		return "Needs %s" % stars_text(b.unlock_stars)
 	for r in b.requires:
 		if not has_blueprint(r):

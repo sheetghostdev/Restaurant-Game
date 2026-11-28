@@ -1,0 +1,26 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/fixtures/fixture.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/art/procedural_model.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/interaction/item_slot.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/fixtures/components/tractor_pad.gd" id="4"]
+
+[node name="TractorPad" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Model" type="MeshInstance3D" parent="."]
+script = ExtResource("2")
+model_key = &"tractor_pad"
+
+[node name="Rings" type="MeshInstance3D" parent="."]
+script = ExtResource("2")
+model_key = &"tractor_rings"
+
+[node name="Slot" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.16, 0)
+script = ExtResource("3")
+
+[node name="TractorPad" type="Node" parent="."]
+script = ExtResource("4")
+rings_path = NodePath("../Rings")
+lamp_pos = Vector3(0.36, 0.08, -0.36)

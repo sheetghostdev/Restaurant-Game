@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/automation/ticket_assembler.tscn" id="1_og40e"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_dm3v8"]
+
+[resource]
+script = ExtResource("2_dm3v8")
+id = &"ticket_assembler"
+display_name = "Ticket Assembler"
+scene = ExtResource("1_og40e")
+category = "automation"
+price = 650.0
+model = &"part_ticket_assembler"
+can_break = true
+powered = true
+collision_height = 1.0
+description = "Reads the open order tickets and builds exactly what each guest is waiting for, oldest first, from whatever its belts bring."

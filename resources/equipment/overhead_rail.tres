@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/automation/overhead_rail.tscn" id="1_o0h2d"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_4n7ul"]
+
+[resource]
+script = ExtResource("2_4n7ul")
+id = &"overhead_rail"
+display_name = "Overhead Rail"
+scene = ExtResource("1_o0h2d")
+category = "automation"
+price = 110.0
+only_theme = "train"
+model = &"part_overhead_rail"
+powered = true
+blocks_movement = false
+description = "A belt hung from the carriage roof: it carries things like a belt, and people walk underneath it."

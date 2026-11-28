@@ -2,7 +2,8 @@
 
 How machine parts work, the rules they all keep, and how to build a new
 one. Package A1 (Machines I) built the kit for moving, feeding and deciding;
-later machines (assemblers, serving, dish return) build on the same pieces.
+package A2 (Machines II, "Making" below) the machines that put dishes
+together; serving and dish return build on the same pieces.
 
 ## The rules
 
@@ -206,18 +207,206 @@ these parts and their plans); run `tools/dev/gd.sh seed`.
 replicated with it; `set_hatch`, `has_hatch`). `BuildManager.toggle_hatch(a,
 b)` and `can_fit_hatch(a, b)` build them; the registry draws them.
 
+## Making (Machines II)
+
+Package A2 added the machines that put a dish together, the attachments
+that do a step that used to need hands, and two parts that only exist in
+each place. A line stops at "a finished, correct dish sits on a belt or a
+counter"; serving it and bringing plates back belong to the serving package.
+
+### The parts
+
+| Part | Fixture id | Price | Plans | Plans price | Gate | Speed |
+|---|---|---|---|---|---|---|
+| Plate Dispenser, Cup Dispenser | `plate_dispenser`, `cup_dispenser` | $140 each | `bp_dish_dispenser` (hopper) | $120 | day 3, 2★ | `arm_speed`, a dish every 1.2 s |
+| Auto-Stirrer | `auto_stirrer` | $150 | `bp_auto_stirrer` (arm) | $110 | day 3, 2★ | holds a pot at a simmer |
+| Scoop Arm | `scoop_arm` | $200 | `bp_scoop_arm` (arm) | $160 | day 4, 2.5★ | `arm_speed`, a scoop every 2.6 s |
+| Assembler | `assembler` | $380 | `bp_assembler` (arm + dispensers) | $300 | day 5, 3★ | `arm_speed`, 0.6 s a layer |
+| Order Valve | `order_valve` | $220 | `bp_order_valve` (assembler + sorter) | $340 | day 6, 3.5★ | `belt_speed`, 0.8 s |
+| Ticket Assembler | `ticket_assembler` | $650 | `bp_ticket_assembler` (assembler + valve) | $600 | day 8, 4.5★ | as the assembler |
+| Clockwork Arm (Main Street) | `clockwork_arm` | $150 | `bp_clockwork_arm` (arm) | $120 | day 3, 2★ | 2.1 s, no power |
+| Cellar Chute (Main Street) | `cellar_chute` | $160 | `bp_cellar_chute` (hopper) | $180 | day 4, 2.5★ | 3 s + 0.12 s a cell |
+| Overhead Rail (train) | `overhead_rail` | $110 | `bp_overhead_rail` (belt) | $140 | day 3, 2★ | `belt_speed`, 1.1 s |
+| Ice-Box Larder (train) | `larder_hopper` | $240 | `bp_larder_hopper` (hopper) | $200 | day 4, 2.5★ | `arm_speed`, 1.4 s |
+| Pneumatic Tube (station) | `pneumatic_tube` | $180 | `bp_pneumatic_tube` (belt) | $200 | day 3, 2★ | 0.5 s + 0.03 s a cell |
+| Tractor Pad (station) | `tractor_pad` | $170 | `bp_tractor_pad` (arm) | $160 | day 4, 2.5★ | pulls within 2.6 m |
+
+Star gates compare with the best rating the restaurant has ever reached
+(`Career.stars_reached()`), so a bad day never takes plans away
+(`BuildManager.blueprint_lock_reason`). Content:
+`tools/dev/seed/74_machines_making.gd`.
+
+- **Plate / Cup Dispenser** (`DishDispenser`) holds up to 12 clean dishes of
+  one kind. It looks along the line in front (belts, an arm's reach) to the
+  machine at the end and hands out a dish only when that machine wants one
+  and none is already on its way: an assembler ready for a new dish, an empty
+  counter, a drink machine with its cup spot free, a station with something
+  ready to serve. It is filled like a rack (GRAB a pile; a belt or arm brings
+  them), and it pulls single plates from a rack standing behind it when it
+  runs low, so the racks work as a dispenser's store.
+- **Assembler** builds one chosen dish again and again. USE holding a
+  finished example copies that exact dish, extras included; USE with empty
+  hands clears it. It takes a container and ingredients from behind and the
+  sides (never its front), waits them on a six-spot tray, lays them on in the
+  right order, and puts the dish out of its front onto a belt, a counter or
+  into a station. It takes ingredients for the dish it is building and the
+  next one, so one belt carrying two kinds of thing doesn't jam. A board
+  above it shows the dish, and the shelf under the board shows what it is
+  still waiting for. Refusals read like "The assembler in front won't plate
+  beef patty that isn't done yet (rare)", "... doesn't need chopped lettuce",
+  "... already has enough burger bun", "... needs a plate". GRAB with empty
+  hands takes out the finished dish, then anything spoiled or unwanted on the
+  tray, then the dish being built.
+- **Ticket Assembler** is an assembler that reads the open tickets (below)
+  instead of being set.
+- **Order Valve** holds what comes down a line and lets it through only
+  while open tickets need it and the line ahead isn't already holding enough
+  of it: "Holding tomato: no ticket needs it", "Holding tomato: 1 wanted, 1
+  already on the way", "Letting tomato through (2 wanted)". A raw thing counts
+  once for every part of a dish it goes into (a tomato for tomato slices,
+  batter for a waffle, flour and an egg for a muffin). "On the way" is every
+  unit of it, or of what it becomes, on the line ahead: each belt, arm,
+  station and assembler the line reaches, following arms that take from a
+  station (up to 24 parts).
+- **Auto-Stirrer**, **Scoop Arm** and the self-running appliances: see the
+  table below.
+- **Clockwork Arm** (Main Street) is a grabber that needs no power, so it
+  keeps moving through the street's power dips; a little slower (2.1 s).
+- **Cellar Chute** (Main Street) and **Pneumatic Tube** (Orbital Galley)
+  are linked ends (`LinkedPort`): something handed to an end (from behind or
+  a side) goes to the nearest other end of the same part with the same
+  coloured band and comes out of that end's front. USE with empty hands
+  changes the band (red, blue, green, yellow); ends work both ways. The chute
+  takes only crates, sacks and cartons, slowly and without power (loading
+  dock to kitchen hoppers, through the storeroom wall); the tube takes
+  anything but a crate, fast, with power, anywhere on the station. These are
+  the one way besides a hatch that things cross a wall: the link is built
+  into the walls and floor.
+- **Overhead Rail** (Dining Car Express) is a belt hung from the roof at
+  1.95 m: it carries like a belt and hands down onto whatever stands in
+  front, and its cell stays walkable, so a line crosses the narrow galley's
+  aisle without closing it. It doesn't bend into corners.
+- **Ice-Box Larder** (Dining Car Express) is a chilled hopper for three
+  crates of the same food, fed oldest first: stock bought at a stop waits
+  cold in one cell until the next station.
+- **Tractor Pad** (Orbital Galley) is a walk-over floor plate that pulls
+  loose things within 2.6 m in the same room onto itself and hands them on;
+  it gathers up what a gravity hiccup scatters. Never rubbish or boxed
+  equipment.
+
+### The rules for making a dish (`MakingRules`)
+
+- **Nothing raw, burnt or spoiled goes on a dish.** Cooked food must have
+  reached its perfect stage and not be burnt (quality above 0). The one
+  exception is food cooked whole on its dish after assembly: an oven item the
+  oven only takes on a plate (pizza dough, no `ovenable` tag) goes on raw,
+  and the assembler hands the dish on to an oven line.
+- **Layered dishes** (club sandwich, parfait) go on in their order; anything
+  arriving early waits on the tray.
+- **"After" items** (anything tagged `drink`: coffee, soda, beer) are poured
+  by a drink machine once the rest is in. The assembler builds the rest and
+  hands the dish on: a latte assembler puts milk in a cup and passes it to the
+  coffee machine in front. **"Before" items** (portions a station serves onto
+  a dish: soup, hot chocolate, shakes, smoothies, slices off the dessert
+  stand) must already be on the dish it is given (a plate with a slice of pie
+  for "apple pie with ice cream"). A baked **batch** that no station serves
+  (a tray of muffins) can be given to the assembler, which takes one portion
+  per dish.
+- **Melting** food (ice cream) goes on last, just before the dish leaves.
+
+### The ticket assembler and double-booking
+
+A ticket assembler claims one open ticket at a time and builds exactly that
+order, extras included. The rule against double-booking
+(`MakingRules.uncovered`), as far as machines can know:
+
+1. A ticket is **covered** when a dish in the kitchen will already satisfy
+   it: on a counter or a belt, in someone's hands, in an assembler's out
+   spot, or on its way to its last step (a cup of milk heading for the coffee
+   machine covers a latte). Each such dish covers one ticket, the oldest that
+   asks for it. Dishes already with guests don't count. A plate a player is
+   still building by hand can't be known about and is not counted.
+2. A ticket **claimed** by another ticket assembler is taken.
+3. A ticket assembler takes the **oldest** uncovered, unclaimed ticket it
+   can work on (it has something to add, and no station portion is missing).
+   One exception keeps a kitchen moving: if everything for a younger ticket
+   is already on its tray and the oldest one's food isn't, the younger one
+   goes ahead.
+4. It lets go of its claim the moment the dish is made (the dish then covers
+   the ticket), or when the ticket goes away (served by hand, guests left).
+   A half-built dish whose ticket went away is held until another ticket
+   wants it, or a player takes it out (GRAB).
+5. It gathers ingredients for its ticket and the next three uncovered ones,
+   and refuses anything no open ticket needs ("has no open ticket that needs
+   it"). With no tickets it takes nothing and builds nothing.
+
+The order valve counts the same way but ignores claims (a claimed dish isn't
+made yet, and the valve is what feeds it).
+
+### Every dish by machine
+
+What a full line looks like for each dish, and which step used to need
+hands. "Dispenser" is a plate or cup dispenser; "hopper" can be a cold
+hopper or (train) the ice-box larder; an assembler's inputs are belts or arms
+into its back or sides.
+
+| Dish | A full line | Hands-only step, and how it is automated |
+|---|---|---|
+| Classic Burger | buns and plates: hopper, dispenser, one belt into the assembler; patties: cold hopper onto a grill, arm into the assembler; lettuce or tomato: hopper, auto-chopper, belt into the assembler | none |
+| Crispy Fries | potatoes: hopper, auto-chopper, belt, fryer, smart arm (crispy) into an assembler; dispenser into the assembler | none |
+| Garden Salad | lettuce and tomatoes: hoppers, auto-choppers, belts into an assembler; dispenser into the assembler | none |
+| Coffee | beans: hopper, belt into the coffee machine; cup dispenser into the machine; arm out | pouring to full: the machine keeps the cup until the pour is right (A1) |
+| Tomato Soup | tomatoes and milk: hoppers, belt into the soup pot; dispenser into the pot; auto-stirrer facing the pot; arm out | stirring: the **Auto-Stirrer** holds it at a simmer (costs a cell and power; can't save a pot that has boiled over) |
+| Club Sandwich | bread: hopper, toaster, arm into the assembler; cheese, tomato slices, chopped lettuce on any belts into it (layers wait on the tray) | popping the toaster: it pops itself golden, and now refuses more bread while popped toast waits, so toast is never pushed back down to burn |
+| Waffles (+ syrup) | batter: cold hopper, belt, waffle iron, arm into an assembler; syrup: hopper into it; dispenser into it | flipping: a machine-fed iron flips itself, 2.5 s late (by hand is faster) |
+| Ice Cream Sundae | tubs: cold hopper, belt into the freezer; **scoop arm** (freezer behind it) into an assembler; fudge: hopper into it; dispenser into it | scooping: the **Scoop Arm**, 2.6 s a scoop, only when the machine in front wants one |
+| Apple Pie (+ ice cream) | shells and sliced apples on one belt to a counter (the shell fills there); smart arm set to an unbaked pie into the oven; arm into a dessert stand; dispenser into the stand; arm out (into an assembler with a scoop arm for the ice cream) | cutting: the stand cuts a pie a machine delivers, slowly (C1) |
+| Milkshake | scoop arm into the blender; milk: hopper into it; cup dispenser into it; arm out | holding the lid: a machine-fed blender runs on low with the lid clamped (C1); scooping: Scoop Arm |
+| Latte | milk: cold hopper into an assembler; cup dispenser into it; the coffee machine in front of it; arm out | none (the assembler builds up to the pour) |
+| Croissant (+ jam) | raw croissants: hopper, belt, oven, arm into an assembler; jam: hopper into it; dispenser into it | none |
+| Muffin | flour and eggs: hoppers, belt into the mixing bowl; arm into the oven; arm into an assembler (it takes the whole tray, one muffin per plate); dispenser into it | whisking: a machine-fed **mixing bowl whisks by itself** at 0.4 times hand speed; taking muffins off the tray: the **assembler** serves portions from a baked tray |
+| Hot Chocolate | milk and cocoa: hoppers into the milk pan; auto-stirrer; cup dispenser into the pan; arm out | stirring: Auto-Stirrer |
+| Berry Smoothie | bananas, berries, yogurt: hoppers into the blender; cup dispenser into it; arm out | holding the lid (C1) |
+| Toasted Bagel | bagels: hopper, toaster, arm into an assembler; cream cheese: cold hopper into it; dispenser into it | popping (as the club sandwich) |
+| Yogurt Parfait | yogurt, berries, granola: hoppers onto any belts into an assembler (it layers them in order); cup dispenser into it | layering in order: the assembler's tray |
+| Cheesecake (+ berries) | biscuits, cream cheese, eggs: hoppers into the mixing bowl (it whisks itself); arm into the oven; arm into a dessert stand; dispenser into the stand; arm out (into an assembler for berries) | whisking: self-whisking bowl; cutting (C1) |
+| Affogato | tubs into the freezer; cup dispenser into the freezer (it scoops into a parked cup); arm into the coffee machine; arm out | scooping: the freezer scoops for a parked cup (C1) |
+| Pizza (Pizza Parlor) | dough: hopper into an assembler; sauce, cheese, toppings into it; dispenser into it; belt from its front into the oven; arm out | baking whole: the assembler builds it raw and hands it on to the oven line |
+| Soda, Beer (Pizza Parlor, Bar) | syrup or kegs: hopper, belt into the fountain or tap; cup dispenser into it; arm out | pouring to full (A1) |
+| Chicken Wings (+ dip) | wings: cold hopper, belt, fryer, smart arm (crispy) into an assembler; dip: hopper into it; dispenser into it | none |
+
+`tests/making_test` runs one machine-made dish of every course for the Diner
+(burger, soup, sundae, coffee) and the Coffee Shop (muffin, parfait,
+affogato, latte) from crates to a counter, plus the club sandwich, a pizza
+and the three-ticket run.
+
+### Hooks into the appliances
+
+The appliances keep their hand play; these were added for machines
+(`# hook: A2`): `SimmerPot.machine_stir`, `IceCreamFreezer.auto_scoop` and
+`auto_unscoop`, `Mixer.machine_fed` with its own slow whisk,
+`Toaster.auto_peek` (arms couldn't see popped toast) and its refusal while
+popped toast waits, `WaffleIron.auto_peek`.
+
 ## Saves
 
 Machine state is saved with each fixture: lamp and status (`l`, `w`), filter
 (`f`), a belt's jam (`j`) and entry side (`e`), a splitter's next output
-(`n`), a bridge's crossing direction (`h`). Every key is optional, so saves
+(`n`), a bridge's crossing direction (`h`); Machines II adds an assembler's
+dish (`j`), a ticket assembler's claim (`c`, `cc`), a valve's gate (`o`), a
+dispenser's count (`n`), a linked end's band (`ch`), a stirrer's paddle
+(`s`) and a mixing bowl's self-whisk (`m`). Every key is optional, so saves
 from before Machines I (belt, arm and auto-chopper with only `{"j": true}`)
 load and run. A layout without `hatches` has none.
 
 ## Known limits
 
-- Machines don't serve guests, plate dishes or return dishes yet (Machines
-  II). Bins are never fed by machines.
+- Machines plate dishes but don't serve guests or return dishes (the
+  serving package). Bins are never fed by machines.
+- The ticket assembler can't know about a dish a player is building by hand
+  until it is finished.
+- An assembler only finishes a dish whose station portion (a slice, a ladle
+  of soup) arrives already on the dish; it can't fetch one.
 - A hatch stays in the layout if its wall is later knocked through; it does
   nothing there and is drawn only while the wall stands.
 - Lamps rely on colour plus the status words; there is no shape cue for

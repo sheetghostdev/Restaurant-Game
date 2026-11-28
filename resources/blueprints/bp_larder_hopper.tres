@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BlueprintDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/blueprint_def.gd" id="1_6238o"]
+
+[resource]
+script = ExtResource("1_6238o")
+id = &"bp_larder_hopper"
+display_name = "Ice-Box Larder"
+price = 200.0
+requires = Array[StringName]([&"bp_hopper"])
+unlock_stars = 2.5
+unlock_day = 4
+only_theme = "train"
+unlocks = Array[StringName]([&"larder_hopper"])
+description = "A chilled hopper for three crates: buy at the stop, load it, and the line is fed until the next station."

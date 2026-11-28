@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BlueprintDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/blueprint_def.gd" id="1_klkkq"]
+
+[resource]
+script = ExtResource("1_klkkq")
+id = &"bp_dish_dispenser"
+display_name = "Plate & Cup Dispensers"
+price = 120.0
+requires = Array[StringName]([&"bp_hopper"])
+unlock_stars = 2.0
+unlock_day = 3
+unlocks = Array[StringName]([&"plate_dispenser", &"cup_dispenser"])
+description = "Dispensers hold clean dishes and hand one to a line only when it is wanted, so belts never fill up with plates."

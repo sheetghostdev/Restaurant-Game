@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/automation/cellar_chute.tscn" id="1_jp2mu"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_3h2rn"]
+
+[resource]
+script = ExtResource("2_3h2rn")
+id = &"cellar_chute"
+display_name = "Cellar Chute"
+scene = ExtResource("1_jp2mu")
+category = "automation"
+price = 160.0
+only_theme = "street"
+model = &"part_cellar_chute"
+collision_height = 0.45
+description = "Crates dropped in one chute roll through the cellar and come up out of the chute with the same colour band, wherever it is. USE to change the band."

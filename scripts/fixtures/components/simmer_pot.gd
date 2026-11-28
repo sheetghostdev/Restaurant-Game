@@ -5,7 +5,7 @@ extends MenuStation
 ## it boils over, spilling on the floor and ruining the pot. Hold USE to stir:
 ## that calms it back down to a simmer. Ladle (or pour) it out with a bowl or
 ## a mug while it simmers. Machines can feed it ingredients and empty dishes;
-## nothing stirs it for them, so the dishes have to keep coming.
+## an auto-stirrer (AutoStirrer) facing it holds it at a simmer.
 
 ## How fast stirring brings a boiling pot back (cook units per second).
 const STIR_RATE := 0.45
@@ -159,6 +159,29 @@ func status_text() -> String:
 			lines.push_back("%s → %s" % [names_of(d.made_of), Content.display_name(d.portion_item).to_lower()])
 		return " · ".join(lines)
 	return "Has %s · add %s" % [names_of(added), names_of(missing())]
+
+
+## Automation (# hook: A2): an auto-stirrer facing the pot calls this every
+## tick. It holds the pot near the top of "just right", never lower, and
+## can't save a pot that has already boiled over. Returns what it did:
+## "none" (nothing in it), "heating", "simmering", "stirring" or "over".
+const AUTO_STIR_RATE := 0.3
+const AUTO_STIR_BELOW := 0.25
+
+func machine_stir(delta: float) -> String:
+	var b := batch()
+	if b == null or b.def.cook_profile == null:
+		return "none"
+	var p := b.def.cook_profile
+	if _boiled or b.quality() <= 0.0:
+		return "over"
+	if b.stage() < p.perfect_stage:
+		return "heating"
+	var hold: float = p.stage_ends[p.perfect_stage] - AUTO_STIR_BELOW
+	if b.cook <= hold:
+		return "simmering"
+	b.cook = maxf(b.cook - AUTO_STIR_RATE * delta, hold)
+	return "stirring"
 
 
 func get_state() -> Dictionary:

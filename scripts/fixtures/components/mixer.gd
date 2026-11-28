@@ -9,6 +9,10 @@ extends FixtureComponent
 
 var added: Array[StringName] = []
 var work := 0.0
+## True when a machine put the last ingredient in: it then whisks by itself,
+## slowly (# hook: A2).
+var machine_fed := false
+const AUTO_SPEED := 0.4
 var _fill: Node3D
 var _fill_key := ""
 var _clink := 0.0
@@ -107,12 +111,20 @@ func perform(actor: Node, verb: int, delta: float) -> bool:
 		added.push_back(it.def_id)
 		world().despawn(it)
 		work = 0.0
+		machine_fed = false   # hook: A2
 		Audio.play_at(&"crate_take", fixture.global_position, -2.0, 0.8)
 		fixture.mark_dirty()
 		return true
 	var r := result_for(added)
 	if r == null:
 		return false
+	machine_fed = false   # hook: A2 (a person took over the whisk)
+	_whisk(delta, r)
+	return true
+
+
+## Whisking work (by hand, or by itself when a machine filled it).
+func _whisk(delta: float, r: ItemDef) -> void:
 	work += delta
 	_clink -= delta
 	if _clink <= 0.0:
@@ -124,8 +136,18 @@ func perform(actor: Node, verb: int, delta: float) -> bool:
 		world().spawn_item(r.id, {}, {"slot": [fixture.net_id, _out().index]})
 		Audio.play_at(&"ding", fixture.global_position)
 		world().fx.sparkle(fixture.global_position + Vector3(0, 1.0, 0), Color("f6e3a8"))
+		machine_fed = false
 	fixture.mark_dirty()
-	return true
+
+
+## Loaded by a machine, the bowl whisks by itself at AUTO_SPEED (hand
+## whisking is about two and a half times faster). # hook: A2
+func server_tick(delta: float) -> void:
+	if not machine_fed or _out().item != null or not fixture.is_working():
+		return
+	var r := result_for(added)
+	if r:
+		_whisk(delta * AUTO_SPEED, r)
 
 
 func status_text() -> String:
@@ -144,6 +166,8 @@ func status_text() -> String:
 		have.push_back(Content.display_name(id).to_lower())
 	var need := _missing()
 	if need.is_empty():
+		if machine_fed:   # hook: A2
+			return "Whisking by itself %d%%" % roundi(100.0 * work / maxf(result_for(added).mix_work, 0.1))
 		return "%s: hold USE to whisk" % " + ".join(have)
 	var want := []
 	for id in need:
@@ -172,6 +196,7 @@ func auto_insert(it: Item) -> bool:
 	added.push_back(it.def_id)
 	world().despawn(it)
 	work = 0.0
+	machine_fed = true   # hook: A2
 	Audio.play_at(&"crate_take", fixture.global_position, -2.0, 0.8)
 	fixture.mark_dirty()
 	return true
@@ -204,7 +229,10 @@ func _tint(c: Color) -> void:
 func get_state() -> Dictionary:
 	if added.is_empty():
 		return {}
-	return {"a": added.map(func(x): return String(x)), "w": snappedf(work, 0.05)}
+	var d := {"a": added.map(func(x): return String(x)), "w": snappedf(work, 0.05)}
+	if machine_fed:
+		d["m"] = true   # hook: A2
+	return d
 
 
 func set_state(d: Dictionary) -> void:
@@ -212,3 +240,4 @@ func set_state(d: Dictionary) -> void:
 	for x in d.get("a", []):
 		added.push_back(StringName(x))
 	work = float(d.get("w", 0.0))
+	machine_fed = bool(d.get("m", false))   # hook: A2
