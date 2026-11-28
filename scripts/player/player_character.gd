@@ -449,20 +449,50 @@ func _corner_assist(start: Vector3, wanted: Vector3, delta: float) -> void:
 		return
 	var side := Vector3(-dir.z, 0, dir.x)
 	var probe := dir * maxf(want_len, 0.06)
+	# A sideways sweep that is blocked stays blocked for every longer shift
+	# the same way (the longer sweep passes through the same contact), so
+	# that side is not tested again: the same answer for fewer physics
+	# queries (Q1).
+	var blocked_l := false
+	var blocked_r := false
 	for k in CORNER_NUDGE:
 		for s in [1.0, -1.0]:
+			if (blocked_l if s > 0.0 else blocked_r):
+				continue
 			var off: Vector3 = side * s * k
+			if test_move(global_transform, off):
+				if s > 0.0:
+					blocked_l = true
+				else:
+					blocked_r = true
+				continue
 			var from := global_transform.translated(off)
-			if test_move(global_transform, off) or test_move(from, probe):
+			if test_move(from, probe):
 				continue
 			move_and_collide(off.normalized() * minf(k, NUDGE_SPEED * delta) + dir * minf(want_len, 0.04))
 			return
 
 
+## Everyone in the "actors" group, looked up once per physics step for all
+## players instead of once per player (Q1).
+static var _actors: Array = []
+static var _actors_step := -1
+
+
+func _actors_now() -> Array:
+	var f := Engine.get_physics_frames()
+	if f != _actors_step:
+		_actors_step = f
+		_actors = get_tree().get_nodes_in_group(&"actors")
+	return _actors
+
+
 func _separation() -> Vector3:
 	var push := Vector3.ZERO
 	var anchored := is_anchored()
-	for a in get_tree().get_nodes_in_group(&"actors"):
+	for a in _actors_now():
+		if not is_instance_valid(a):
+			continue
 		if a == self:
 			continue
 		var n := a as Node3D
