@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_sslco"]
+
+[resource]
+script = ExtResource("1_sslco")
+id = &"ice_cream_tub"
+display_name = "Ice Cream Tub"
+model = &"ice_cream_tub_fill"
+color = Color(0.9647059, 0.90588236, 0.78431374, 1)
+tags = PackedStringArray("tub", "batch")
+unit_cost = 4.0
+portions = 8
+portion_item = &"ice_cream"
+base_model = &"ice_cream_tub"
+portion_style = "level"
+portion_work = 0.7
+perishable = true
+spoil_seconds = 90.0
+description = "Eight scoops. Load it into the ice cream freezer: out of the cold it goes soft."

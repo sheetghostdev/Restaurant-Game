@@ -1,29 +1,119 @@
 extends RefCounted
-## Seed module: dishes and drinks.
+## Seed module: dishes and drinks (docs/dev/MENUS.md).
 ## Run in name order by tools/dev/content_seed.gd; `s` is the seed tool,
 ## which offers the helpers (_item, _fixture, _recipe, ...).
+##
+## Every dish names its course. A restaurant's starter menu and cookbook
+## (what it can learn, for how much) are in 55_formats.gd.
 
 
 static func run(s) -> void:
-	s._recipe("burger", "Classic Burger", "plate", ["bun", "patty"], ["lettuce_chopped", "tomato_sliced"], 11.0, 1.3, 12.0, "burger", Pal.BUN,
-		["Grill a patty until medium", "Put a bun on a plate", "Add the patty", "(Optional) add lettuce or tomato"], 1, "Burger")
-	s._recipe("fries", "Crispy Fries", "plate", ["fries"], [], 5.0, 1.0, 8.0, "fries", Pal.FRIES,
-		["Cut a potato on the cutting board", "Fry until crispy", "Plate it"], 1, "Fries")
-	s._recipe("salad", "Garden Salad", "plate", ["lettuce_chopped", "tomato_sliced"], [], 8.0, 0.6, 9.0, "salad", Pal.LETTUCE,
-		["Chop lettuce", "Slice a tomato", "Plate both"], 1, "Salad")
-	s._recipe("coffee", "Coffee", "mug", ["coffee"], [], 4.0, 1.0, 6.0, "drink", Pal.COFFEE,
-		["Put a clean mug under the coffee machine", "Take it when it's just right"])
-	s._recipe("latte", "Latte", "mug", ["coffee", "milk"], [], 5.0, 0.9, 7.0, "drink", Color("e0c39a"),
-		["Pour milk into a clean mug", "Put it under the coffee machine", "Take it when it's just right"])
-	s._recipe("croissant", "Croissant", "plate", ["croissant"], ["jam"], 4.0, 1.0, 6.0, "generic", Color("e0a050"),
+	# --- Starter menus -------------------------------------------------------
+	_dish(s, "burger", "Classic Burger", "plate", ["bun", "patty"], ["lettuce_chopped", "tomato_sliced"], 11.0, 1.3, 12.0, Pal.BUN,
+		["Grill a patty until medium", "Put a bun on a plate", "Add the patty", "(Optional) add lettuce or tomato"], {"short_name": "Burger"})
+	_dish(s, "fries", "Crispy Fries", "plate", ["fries"], [], 5.0, 1.0, 8.0, Pal.FRIES,
+		["Cut a potato on the cutting board", "Fry until crispy", "Plate it"], {"short_name": "Fries", "course": "starter"})
+	_dish(s, "salad", "Garden Salad", "plate", ["lettuce_chopped", "tomato_sliced"], [], 8.0, 0.6, 9.0, Pal.LETTUCE,
+		["Chop lettuce", "Slice a tomato", "Plate both"], {"short_name": "Salad", "course": "starter"})
+	# The coffee shop used to earn about half as much per dish as the others
+	# for the same work: its prices are up (coffee 4 -> 5, latte 5 -> 7,
+	# croissant 4 -> 7, muffin 4 -> 6).
+	_dish(s, "coffee", "Coffee", "mug", ["coffee"], [], 5.0, 1.0, 6.0, Pal.COFFEE,
+		["Put a clean mug under the coffee machine", "Take it when it's just right"], {"course": "drink"})
+	_dish(s, "latte", "Latte", "mug", ["coffee", "milk"], [], 7.0, 0.9, 7.0, Color("e0c39a"),
+		["Pour milk into a clean mug", "Put it under the coffee machine", "Take it when it's just right"], {"course": "drink", "fill_model": &"latte_fill"})
+	_dish(s, "croissant", "Croissant", "plate", ["croissant"], ["jam"], 7.0, 1.0, 6.0, Color("e0a050"),
 		["Bake a croissant in the oven until golden", "Plate it", "(Optional) add jam"])
-	s._recipe("muffin", "Muffin", "plate", ["muffin"], [], 4.0, 0.8, 5.0, "generic", Color("b07440"),
+	_dish(s, "muffin", "Muffin", "plate", ["muffin"], [], 6.0, 0.8, 5.0, Color("b07440"),
 		["Put flour and an egg in the mixing bowl", "Hold USE to whisk a tray of batter", "Bake the tray in the oven until golden", "USE the tray to take a muffin onto a plate"])
-	s._recipe("pizza", "Pizza", "plate", ["dough", "sauce", "cheese"], ["pepperoni", "mushroom_sliced"], 13.0, 1.4, 13.0, "generic", Color("e2604a"),
+	_dish(s, "pizza", "Pizza", "plate", ["dough", "sauce", "cheese"], ["pepperoni", "mushroom_sliced"], 13.0, 1.4, 13.0, Color("e2604a"),
 		["Put dough on a plate", "Add sauce and cheese", "(Optional) pepperoni or sliced mushrooms", "Bake the plate in the oven until golden"])
-	s._recipe("soda", "Soda", "mug", ["soda"], [], 3.0, 1.0, 5.0, "drink", Color("7a3a2a"),
-		["Put a clean glass under the soda fountain", "Take it when it's full"])
-	s._recipe("beer", "Beer", "mug", ["beer"], [], 6.0, 1.2, 8.0, "drink", Color("e8b04a"),
-		["Put a clean glass under the beer tap", "Take it when it's full (not foaming over)"])
-	s._recipe("wings", "Chicken Wings", "plate", ["wings"], ["dip"], 10.0, 1.3, 11.0, "generic", Color("d06a32"),
-		["Fry wings until crispy", "Plate them", "(Optional) add dip"], 1, "Wings")
+	_dish(s, "soda", "Soda", "mug", ["soda"], [], 3.0, 1.0, 5.0, Color("7a3a2a"),
+		["Put a clean glass under the soda fountain", "Take it when it's full"], {"course": "drink"})
+	_dish(s, "beer", "Beer", "mug", ["beer"], [], 6.0, 1.2, 8.0, Color("e8b04a"),
+		["Put a clean glass under the beer tap", "Take it when it's full (not foaming over)"], {"course": "drink"})
+	_dish(s, "wings", "Chicken Wings", "plate", ["wings"], ["dip"], 10.0, 1.3, 11.0, Color("d06a32"),
+		["Fry wings until crispy", "Plate them", "(Optional) add dip"], {"short_name": "Wings"})
+
+	# --- Diner cookbook ------------------------------------------------------
+	_dish(s, "tomato_soup", "Tomato Soup", "plate", ["tomato_soup"], [], 8.0, 1.0, 9.0, Color("d24a30"),
+		["Put two tomatoes and a milk in the soup pot", "It heats by itself: hold USE to stir when it bubbles", "Ladle it into a bowl while it simmers"],
+		{"short_name": "Soup", "course": "starter", "learn_price": 60.0, "needs": [&"soup_pot"],
+		"description": "A pot makes four bowls. Leave it boiling and it goes over the side."})
+	_dish(s, "club_sandwich", "Club Sandwich", "plate", ["bread", "cheese", "tomato_sliced", "lettuce_chopped", "bread"], [], 14.0, 1.1, 12.0, Color("e8c078"),
+		["Toast two slices of bread", "Stack in order on a plate: toast, cheese, tomato, lettuce, toast"],
+		{"short_name": "Club", "layered": true, "learn_price": 100.0, "unlock_day": 2, "needs": [&"toaster"],
+		"description": "Built in layers, in the right order."})
+	_dish(s, "waffles", "Waffles", "plate", ["waffle"], ["maple_syrup"], 10.0, 1.0, 10.0, Color("e0a24a"),
+		["Pour batter into the waffle iron", "When it beeps, press USE to flip it", "Take it out golden", "(Optional) maple syrup"],
+		{"learn_price": 90.0, "learn_stars": 1.5, "needs": [&"waffle_iron"], "extra_price": 1.5,
+		"description": "Flip the iron when it beeps or the bottom burns."})
+	_dish(s, "sundae", "Ice Cream Sundae", "plate", ["ice_cream", "fudge"], [], 8.0, 1.0, 8.0, Color("f6e7c8"),
+		["Hold USE at the ice cream freezer to scoop onto a plate", "Add fudge sauce", "Serve it before it melts"],
+		{"short_name": "Sundae", "course": "dessert", "learn_price": 80.0, "needs": [&"ice_cream_freezer"],
+		"description": "Ice cream melts in under a minute out of the freezer."})
+	_dish(s, "apple_pie", "Apple Pie", "plate", ["pie_slice"], ["ice_cream"], 7.0, 1.1, 9.0, Color("d99a55"),
+		["Slice apples on a cutting board", "Fill a pie shell with two portions of apple", "Bake the whole pie until golden", "Cut it into six on a dessert stand", "Serve a slice (optional scoop of ice cream)"],
+		{"short_name": "Pie", "course": "dessert", "learn_price": 140.0, "unlock_day": 3, "needs": [&"oven", &"dessert_stand"], "extra_price": 2.0,
+		"description": "One pie makes six slices. Add a scoop of ice cream if they ask."})
+	_dish(s, "milkshake", "Milkshake", "mug", ["milkshake"], [], 7.0, 1.0, 8.0, Color("f4c6d0"),
+		["Scoop ice cream into the blender and add milk", "Hold USE to blend: let go and the lid flies off", "Pour it into a clean glass"],
+		{"short_name": "Shake", "course": "drink", "learn_price": 80.0, "unlock_day": 2, "needs": [&"blender", &"ice_cream_freezer"],
+		"description": "A blender jug pours two."})
+
+	# --- Coffee shop cookbook ------------------------------------------------
+	_dish(s, "hot_chocolate", "Hot Chocolate", "mug", ["hot_chocolate"], [], 7.0, 1.0, 7.0, Color("6a3a24"),
+		["Put milk and cocoa in the milk pan", "Stir it when it starts to bubble", "Pour it into a clean mug"],
+		{"short_name": "Cocoa", "course": "drink", "learn_price": 50.0, "needs": [&"milk_pan"],
+		"description": "A pan pours two mugs, and boils over if you leave it."})
+	_dish(s, "smoothie", "Berry Smoothie", "mug", ["smoothie"], [], 8.0, 1.0, 7.0, Color("c8507a"),
+		["Put a banana, berries and yogurt in the blender", "Hold USE to blend: let go and the lid flies off", "Pour it into a clean glass"],
+		{"course": "drink", "learn_price": 80.0, "needs": [&"blender"],
+		"description": "A blender jug pours two."})
+	_dish(s, "bagel", "Toasted Bagel", "plate", ["bagel", "cream_cheese"], [], 7.0, 1.0, 7.0, Color("e0b070"),
+		["Toast a bagel: drop it in and press the lever", "It pops up golden", "Plate it with cream cheese"],
+		{"short_name": "Bagel", "course": "starter", "learn_price": 60.0, "needs": [&"toaster"]})
+	_dish(s, "parfait", "Yogurt Parfait", "mug", ["yogurt", "berries", "granola"], [], 8.0, 0.9, 7.0, Color("f3e8ef"),
+		["Layer it in a clean glass, in order: yogurt, berries, granola"],
+		{"short_name": "Parfait", "course": "starter", "layered": true, "learn_price": 70.0, "unlock_day": 2,
+		"description": "Built in layers, in the right order."})
+	_dish(s, "cheesecake", "Cheesecake", "plate", ["cheesecake_slice"], ["berries"], 8.0, 1.0, 8.0, Color("fff0d0"),
+		["Whisk biscuits, cream cheese and an egg in the mixing bowl", "Bake it until set", "Cut it into six on a dessert stand", "Serve a slice (optional berries)"],
+		{"short_name": "Cheesecake", "course": "dessert", "learn_price": 140.0, "learn_stars": 1.5, "needs": [&"dessert_stand"], "extra_price": 1.5,
+		"description": "One cake makes six slices."})
+	_dish(s, "affogato", "Affogato", "mug", ["ice_cream", "coffee"], [], 8.0, 1.0, 6.0, Color("8a5a3c"),
+		["Scoop ice cream into a clean mug", "Put it under the coffee machine", "Serve it before it melts"],
+		{"course": "dessert", "learn_price": 90.0, "unlock_day": 3, "needs": [&"ice_cream_freezer"], "fill_model": &"affogato_fill",
+		"description": "Hot coffee over cold ice cream: be quick."})
+
+
+## A RecipeDef. opts: short_name, course, learn_price, learn_stars,
+## unlock_day, needs (fixture ids), layered, fill_model, plating,
+## extra_price, description.
+static func _dish(s, id: String, name: String, cont: String, req: Array, opt: Array, price: float, weight: float, eat: float, color: Color, steps: Array, opts := {}) -> void:
+	var r := RecipeDef.new()
+	r.id = StringName(id)
+	r.display_name = name
+	r.container = cont
+	var rq: Array[StringName] = []
+	for x in req:
+		rq.push_back(StringName(x))
+	var op: Array[StringName] = []
+	for x in opt:
+		op.push_back(StringName(x))
+	r.required = rq
+	r.optional = op
+	r.price = price
+	r.menu_weight = weight
+	r.eat_time = eat
+	r.icon_color = color
+	r.prep_steps = PackedStringArray(steps)
+	for k in opts:
+		var v = opts[k]
+		if k == "needs":
+			var nd: Array[StringName] = []
+			for x in v:
+				nd.push_back(StringName(x))
+			v = nd
+		r.set(k, v)
+	s._save(r, "res://resources/recipes/%s.tres" % id)

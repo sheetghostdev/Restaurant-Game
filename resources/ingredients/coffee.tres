@@ -25,3 +25,6 @@ tags = PackedStringArray("drink")
 unit_cost = 0.8
 made_from = &"coffee_beans"
 cook_profile = SubResource("Resource_7k1aj")
+mug_fill = &"coffee_fill"
+mug_rank = 20
+mug_tint = true

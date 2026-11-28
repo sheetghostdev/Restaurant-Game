@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/cook_profile.gd" id="1_22g0l"]
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="2_rre5j"]
+
+[sub_resource type="Resource" id="Resource_xsor4"]
+script = ExtResource("1_22g0l")
+heat = &"simmer"
+rate = 0.1111111111111111
+stage_names = PackedStringArray("Cold", "Warming", "Simmering", "Boiling", "Boiled Over")
+stage_ends = PackedFloat32Array(0.2, 0.5, 1.3, 1.6, 99)
+stage_quality = PackedFloat32Array(0, 0.3, 1, 0.6, 0)
+stage_colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.9490196, 0.8862745, 0.8392157, 1, 0.5411765, 0.41568628, 0.34509805, 1)
+smoke_from = 99.0
+fire_at = 1.6
+
+[resource]
+script = ExtResource("2_rre5j")
+id = &"tomato_soup"
+display_name = "Tomato Soup"
+model = &"soup_in_bowl"
+color = Color(0.8235294, 0.2901961, 0.1882353, 1)
+tags = PackedStringArray("plateable", "prepared")
+unit_cost = 0.5
+cook_profile = SubResource("Resource_xsor4")
+plate_style = &"bowl"
+plate_rank = 20
+plating = {
+"bowl": {
+"base": "soup_bowl"
+}
+}

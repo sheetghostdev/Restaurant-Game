@@ -41,6 +41,8 @@ the same numbers. Stats are never saved.
 | `staff_wage` | mul | `StaffDef.daily_wage` | `StaffManager.pay_wages`, catalog | Staff Canteen (−10%/level) |
 | `belt_speed` | mul | `Conveyor.travel_time` 1.1 s | `Conveyor.travel_time` getter | Belt Gearbox (+25%/level) |
 | `arm_speed` | mul | `Grabber.interval` 1.4 s | `Grabber.interval` getter | Servo Motors (+20%/level) |
+| `menu_appeal` | mul | `CustomerManager.expected_groups` (the day's guests) | `expected_groups` (`# hook: C1`) | the menu: +6% per dish on it beyond the starters (`OrderManager`, source `menu:cookbook`; see `docs/dev/MENUS.md`) |
+| `menu_spend` | mul | every dish's price × archetype spend | `CustomerGroup.serve` | the menu: +3% per dish beyond the starters (same source) |
 | `player_speed` | mul | player move speed | **defined, not yet read** (`scripts/player/` is being rewritten by F3) | nothing yet |
 
 Not routed through stats yet: the Morning Paper's day effects

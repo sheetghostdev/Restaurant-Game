@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/appliances/toaster.tscn" id="1_fpk7h"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_abvmx"]
+
+[resource]
+script = ExtResource("2_abvmx")
+id = &"toaster"
+display_name = "Toaster"
+scene = ExtResource("1_fpk7h")
+price = 60.0
+model = &"toaster"
+can_break = true
+powered = true
+collision_height = 1.05
+description = "Two slots. Drop bread or bagels in and press the lever: it pops up golden."

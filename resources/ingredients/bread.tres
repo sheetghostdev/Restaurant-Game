@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/cook_profile.gd" id="1_max72"]
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="2_ob31r"]
+
+[sub_resource type="Resource" id="Resource_max72"]
+script = ExtResource("1_max72")
+heat = &"toast"
+rate = 0.16666666666666666
+stage_names = PackedStringArray("Bread", "Pale", "Golden", "Dark", "Burnt")
+stage_ends = PackedFloat32Array(0.3, 0.6, 1.05, 1.4, 99)
+stage_quality = PackedFloat32Array(0, 0.5, 1, 0.5, 0)
+stage_colors = PackedColorArray(1, 1, 1, 1, 0.972549, 0.91764706, 0.8156863, 1, 0.8784314, 0.65882355, 0.34509805, 1, 0.6039216, 0.3529412, 0.16470589, 1, 0.22745098, 0.14901961, 0.09411765, 1)
+smoke_from = 1.2
+fire_at = 99.0
+
+[resource]
+script = ExtResource("2_ob31r")
+id = &"bread"
+display_name = "Bread Slice"
+model = &"bread_slice"
+color = Color(0.9411765, 0.84705883, 0.65882355, 1)
+tags = PackedStringArray("toastable", "plateable", "bread")
+unit_cost = 0.2
+cook_profile = SubResource("Resource_max72")
+plate_style = &"sandwich"
+plate_rank = 30
+plating = {
+"sandwich": {
+"height": 0.028,
+"order": 0
+}
+}
+description = "Toast it, then build a club sandwich on a plate: toast, cheese, tomato, lettuce, toast."

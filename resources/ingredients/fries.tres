@@ -23,3 +23,14 @@ color = Color(0.9490196, 0.75686276, 0.30588236, 1)
 tags = PackedStringArray("fryable", "plateable", "prepared")
 unit_cost = 0.5
 cook_profile = SubResource("Resource_it1jd")
+plate_style = &"fries"
+plate_rank = 20
+plating = {
+"fries": {
+"base": "fry_boat",
+"model": "potato_cut",
+"pos": Vector3(0, 0.015, 0),
+"scale": 1.1,
+"yaw": 0.2
+}
+}

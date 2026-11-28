@@ -25,6 +25,13 @@ var satisfaction_n := 0
 var revenue := 0.0
 var upset := false
 var queue_index := -1
+## 1: mains (and starters, drinks); 2: the dessert round some tables order
+## after their mains when a dessert is on the menu.
+var meal_round := 1
+var _dessert_for: Array[Customer] = []
+
+## The dessert round's patience is shorter than the first round's.
+const DESSERT_PATIENCE := 0.7
 
 
 func world() -> GameWorld:
@@ -44,6 +51,12 @@ func state_waiting_food() -> bool:
 
 
 func status_text() -> String:
+	if meal_round == 2:
+		match state:
+			State.BROWSING: return "Thinking about dessert"
+			State.READY: return "Ready to order dessert!"
+			State.WAITING_FOOD: return "Waiting for dessert"
+			State.EATING: return "Eating dessert"
 	match state:
 		State.SEATING: return "Being seated"
 		State.BROWSING: return "Reading the menu"
@@ -162,11 +175,12 @@ func _member_seated(m: Customer, table: Fixture, side: int) -> void:
 
 func _become_ready() -> void:
 	state = State.READY
-	_set_wait(manager.ORDER_PATIENCE)
+	_set_wait(manager.ORDER_PATIENCE * (DESSERT_PATIENCE if meal_round == 2 else 1.0))
+	var caller: Customer = _dessert_for[0] if meal_round == 2 and not _dessert_for.is_empty() else members[0]
 	for i in members.size():
 		var m := members[i]
-		m.bubble = "order" if i == 0 else ""
-		m.anim = CharacterRig.Anim.WAVE if i == 0 else CharacterRig.Anim.SIT
+		m.bubble = "order" if m == caller else ""
+		m.anim = CharacterRig.Anim.WAVE if m == caller else CharacterRig.Anim.SIT
 		m.mark_dirty()
 	Audio.play_at(&"order_ready", members[0].global_position)
 
@@ -175,6 +189,9 @@ func _become_ready() -> void:
 
 func take_order(actor: Node) -> void:
 	if state != State.READY:
+		return
+	if meal_round == 2:
+		_take_dessert_order()
 		return
 	state = State.WAITING_FOOD
 	var total_dishes := 0
@@ -201,6 +218,59 @@ func take_order(actor: Node) -> void:
 	world().fx.popup_text(members[0].global_position + Vector3(0, 2.0, 0), "Order up!", Pal.UI_ACCENT)
 
 
+## Second round: each guest who fancied dessert orders one.
+func _take_dessert_order() -> void:
+	state = State.WAITING_FOOD
+	var n := 0
+	for m in _dessert_for:
+		if not is_instance_valid(m) or not members.has(m):
+			continue
+		var o := manager.choose_dessert(archetype)
+		if o.is_empty():
+			continue
+		m.orders.push_back(o)
+		world().orders.add_order(self, m, o)
+		m.done_eating = false
+		m.anim = CharacterRig.Anim.SIT
+		_refresh_bubble(m)
+		n += 1
+	if n == 0:
+		# Nothing they'd have: they settle up happily instead.
+		for m in members:
+			_finish_eating(m)
+		_pay()
+		return
+	_set_wait((manager.FOOD_PATIENCE + n * 9.0) * DESSERT_PATIENCE)
+	_order_time = world().day.elapsed
+	world().stats_add(&"dessert_rounds", 1)
+	Audio.play_at(&"ui_confirm", members[0].global_position)
+	world().fx.popup_text(members[0].global_position + Vector3(0, 2.0, 0), "Dessert, please!", Pal.UI_ACCENT)
+
+
+## After the mains: does anyone at the table want dessert? Only while
+## service is on and a dessert is on the menu. Starts the second round.
+func _start_dessert_round() -> bool:
+	if meal_round != 1 or not RecipeManager.has_course("dessert"):
+		return false
+	if world().day.phase != GameConst.Phase.SERVICE:
+		return false
+	_dessert_for.clear()
+	var p := manager.dessert_chance(archetype)
+	for m in members:
+		if randf() < minf(p + (0.15 if m.is_child else 0.0), 1.0):
+			_dessert_for.push_back(m)
+	if _dessert_for.is_empty():
+		return false
+	meal_round = 2
+	state = State.BROWSING
+	_timer = randf_range(2.0, 3.5)
+	for m in _dessert_for:
+		m.bubble = "think"
+		m.anim = CharacterRig.Anim.THINK
+		m.mark_dirty()
+	return true
+
+
 func _anyone_waiting() -> bool:
 	for m in members:
 		for o in m.orders:
@@ -223,7 +293,7 @@ func find_member_for(dish: DishItem, near_table: Fixture) -> Customer:
 		var o := _order_for(m, dish)
 		if o.is_empty():
 			continue
-		var score := (2 if RecipeManager.is_exact(o, dish) else 0) + (1 if m.seat_table == near_table else 0)
+		var score := (2 if RecipeManager.is_exact(o, dish) else 0) + (1 if m.seat_table == near_table else 0) + (4 if _slot_free(m, dish) else 0)
 		if score > best_score:
 			best_score = score
 			best = m
@@ -246,6 +316,9 @@ func _order_for(m: Customer, dish: DishItem) -> Dictionary:
 	return fallback
 
 
+## Where `dish` goes in front of `m`: a free place setting, or (in the
+## dessert round) one holding their finished dish, which the server takes
+## away in the same move.
 func _slot_for(m: Customer, dish: DishItem) -> ItemSlot:
 	if m.seat_table == null:
 		return null
@@ -256,7 +329,15 @@ func _slot_for(m: Customer, dish: DishItem) -> ItemSlot:
 	var second := st.side_slot(m.seat_side, 0 if dish.is_mug() else 1)
 	if second and second.item == null:
 		return second
+	for s in [first, second]:
+		if s and s.item is DishItem and (s.item as DishItem).dirty:
+			return s
 	return null
+
+
+func _slot_free(m: Customer, dish: DishItem) -> bool:
+	var s := _slot_for(m, dish)
+	return s != null and s.item == null
 
 
 func serve(actor: Node, dish: DishItem, near_table: Fixture) -> bool:
@@ -270,6 +351,9 @@ func serve(actor: Node, dish: DishItem, near_table: Fixture) -> bool:
 	if order.is_empty():
 		return false
 	actor.take_held()
+	if slot.item:
+		# Dessert round: swap their empty plate for the dessert.
+		actor.hold(slot.take())
 	slot.put(dish)
 	dish.bump()
 	dish.mark_dirty()
@@ -290,6 +374,8 @@ func serve(actor: Node, dish: DishItem, near_table: Fixture) -> bool:
 	order["quality"] = q
 	if q >= 0.95:
 		world().stats_add(&"perfect", 1)
+	if int(order.get("round", 1)) == 2:
+		world().stats_add(&"desserts", 1)
 	var sat := q * 0.65 + wait_frac * 0.35 - strict * (1.0 - q)
 	# Wrong extras: they wanted tomato and got none, or got lettuce they didn't ask for.
 	var diff := RecipeManager.extras_diff(order, dish)
@@ -302,7 +388,7 @@ func serve(actor: Node, dish: DishItem, near_table: Fixture) -> bool:
 	order["satisfaction"] = sat
 	satisfaction_sum += sat
 	satisfaction_n += 1
-	var price := RecipeManager.order_price(order) * archetype.spend * world().day.price_mult(r)
+	var price := RecipeManager.order_price(order) * archetype.spend * world().day.price_mult(r) * Stats.mul_of(world(), &"menu_spend")
 	var tip := price * 0.25 * archetype.tip * sat * sat * (1.0 + world().day.tip_bonus() + manager.decor_bonus("tips")) * world().day.tips_mult() * Stats.mul_of(world(), &"tips")   # hook: F4
 	revenue += price + tip
 	order["price"] = price
@@ -354,7 +440,7 @@ func _tick_eating(delta: float) -> void:
 			_finish_eating(m)
 		if not m.done_eating:
 			all_done = false
-	if all_done:
+	if all_done and not _start_dessert_round():
 		_pay()
 
 
@@ -452,6 +538,9 @@ func go_home() -> void:
 func _get_upset() -> void:
 	if upset or is_leaving():
 		return
+	if meal_round == 2:
+		_skip_dessert()
+		return
 	upset = true
 	var was_seated := state in [State.READY, State.WAITING_FOOD, State.EATING]
 	Audio.play_at(&"customer_angry", members[0].global_position)
@@ -470,6 +559,21 @@ func _get_upset() -> void:
 		for m in members:
 			_finish_eating(m)
 	_leave()
+
+
+## Waited too long for dessert: they give up on it, pay for everything they
+## had and leave a little disappointed. Not a walkout: the meal was served.
+func _skip_dessert() -> void:
+	Audio.play_at(&"customer_angry", members[0].global_position, -6.0)
+	world().fx.popup_text(members[0].global_position + Vector3(0, 2.1, 0), "Forget dessert!", Pal.UI_WARN)
+	world().orders.cancel_group(self)
+	world().stats_add(&"desserts_missed", 1)
+	# Counts as one more (unhappy) course in their verdict.
+	satisfaction_n += 1
+	for m in members:
+		m.mood = minf(m.mood, 0.3)
+		_finish_eating(m)
+	_pay()
 
 
 func _leave() -> void:

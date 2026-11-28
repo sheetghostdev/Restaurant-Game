@@ -10,4 +10,14 @@ model = &"bun"
 color = Color(0.9019608, 0.6627451, 0.33333334, 1)
 tags = PackedStringArray("plateable", "bread")
 unit_cost = 0.5
+plate_style = &"burger"
+plate_rank = 30
+plating = {
+"burger": {
+"cap": "bun_top",
+"height": 0.045,
+"model": "bun_bottom",
+"order": 0
+}
+}
 description = "The foundation of every burger."

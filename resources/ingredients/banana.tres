@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_u2at7"]
+
+[resource]
+script = ExtResource("1_u2at7")
+id = &"banana"
+display_name = "Banana"
+model = &"banana"
+color = Color(0.9490196, 0.8156863, 0.2901961, 1)
+tags = PackedStringArray("fruit")
+unit_cost = 0.25
+grow_seconds = 40.0
+description = "Goes in the blender for smoothies."

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_8iesw"]
+
+[resource]
+script = ExtResource("1_8iesw")
+id = &"smoothie"
+display_name = "Berry Smoothie"
+model = &"smoothie"
+color = Color(0.78431374, 0.3137255, 0.47843137, 1)
+tags = PackedStringArray("plateable")
+unit_cost = 0.5
+mug_rank = 30
+vessel = &"smoothie_glass"

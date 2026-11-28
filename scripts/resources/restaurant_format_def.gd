@@ -28,4 +28,11 @@ extends Resource
 @export var default_name := ""                    ## Restaurant name when the player doesn't pick one.
 @export var sign_text := "DINER"                  ## The big word on the street sign.                         ## One line for the new-game screen.
 @export var playable := true
+## The cookbook (docs/dev/MENUS.md): dishes this kind of restaurant can learn
+## on top of its starter `menu`, how many may be on the menu at once, and
+## each guest type's chance (archetype id -> 0..1, "*" for the rest) of
+## coming back for dessert. # hook: C1
+@export var cookbook: Array[StringName] = []      # hook: C1
+@export var menu_cap := 8                         # hook: C1
+@export var dessert_chance := {}                  # hook: C1
 @export_multiline var description := ""

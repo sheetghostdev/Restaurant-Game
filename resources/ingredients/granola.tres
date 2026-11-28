@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_kilgx"]
+
+[resource]
+script = ExtResource("1_kilgx")
+id = &"granola"
+display_name = "Granola"
+model = &"granola_bag"
+color = Color(0.78431374, 0.5882353, 0.2901961, 1)
+tags = PackedStringArray("plateable")
+unit_cost = 0.25
+plating = {
+"glass": {
+"height": 0.022,
+"model": "granola_layer"
+}
+}
+description = "The crunchy top of a parfait."

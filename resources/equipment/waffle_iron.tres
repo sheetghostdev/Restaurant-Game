@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/appliances/waffle_iron.tscn" id="1_n1uo4"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_cbkgj"]
+
+[resource]
+script = ExtResource("2_cbkgj")
+id = &"waffle_iron"
+display_name = "Waffle Iron"
+scene = ExtResource("1_n1uo4")
+price = 130.0
+model = &"waffle_iron"
+can_break = true
+powered = true
+collision_height = 1.05
+description = "Pour in batter; when it beeps, press USE to flip it or the bottom burns."

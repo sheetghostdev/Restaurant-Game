@@ -177,6 +177,40 @@ func add_content(id: StringName, ck := 0.0, sd := false) -> void:
 	contents.push_back(c)
 
 
+# -----------------------------------------------------------------------------
+# Melting: ice cream on a dish out of the cold slumps and is ruined after
+# its ItemDef.melt_seconds. The dish redraws in quarter steps.
+# -----------------------------------------------------------------------------
+
+func server_tick(delta: float) -> void:
+	super.server_tick(delta)
+	if contents.is_empty() or dirty or is_cold():
+		return
+	for c in contents:
+		if c.get("sd", false):
+			continue
+		var d := Content.item(c["id"])
+		if d == null or d.melt_seconds <= 0.0:
+			continue
+		var before := DishPlating.melt_frac(c)
+		c["mt"] = float(c.get("mt", 0.0)) + delta * Stats.mul_of(world, &"spoil_rate")
+		if float(c["mt"]) >= d.melt_seconds:
+			c["sd"] = true
+			Audio.play_at(&"spoil", global_position, -6.0)
+		if DishPlating.melt_frac(c) != before:
+			rebuild_visual()
+			mark_dirty()
+
+
+## True if something on the dish melts (ice cream).
+func is_melting() -> bool:
+	for c in contents:
+		var d := Content.item(c["id"])
+		if d and d.melt_seconds > 0.0 and not c.get("sd", false):
+			return true
+	return false
+
+
 ## Take one dish off a stack.
 func can_take_one() -> bool:
 	return count() > 1
@@ -231,7 +265,7 @@ func _build_model() -> void:
 	if is_mug():
 		var key := DishPlating.vessel_key(contents, dirty, level)
 		visual.add_child(Models.instance(key))
-		if key == &"mug":
+		if not contents.is_empty():
 			DishPlating.fill_mug(contents, visual, _parts, level)
 		return
 	visual.add_child(Models.instance(&"plate_dirty" if dirty else &"plate"))
@@ -290,6 +324,8 @@ func get_state() -> Dictionary:
 			var e := {"id": String(c["id"]), "ck": snappedf(c.get("ck", 0.0), 0.001)}
 			if c.get("sd", false):
 				e["sd"] = true
+			if c.has("mt"):
+				e["mt"] = snappedf(float(c["mt"]), 0.1)
 			arr.push_back(e)
 		d["c"] = arr
 	return d
@@ -306,5 +342,7 @@ func set_state(d: Dictionary) -> void:
 		var c := {"id": StringName(e["id"]), "ck": float(e.get("ck", 0.0))}
 		if e.get("sd", false):
 			c["sd"] = true
+		if e.has("mt"):
+			c["mt"] = float(e["mt"])
 		contents.push_back(c)
 	rebuild_visual()

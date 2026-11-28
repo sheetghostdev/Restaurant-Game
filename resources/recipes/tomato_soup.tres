@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/recipe_def.gd" id="1_urr6v"]
+
+[resource]
+script = ExtResource("1_urr6v")
+id = &"tomato_soup"
+display_name = "Tomato Soup"
+short_name = "Soup"
+required = Array[StringName]([&"tomato_soup"])
+price = 8.0
+eat_time = 9.0
+icon_color = Color(0.8235294, 0.2901961, 0.1882353, 1)
+prep_steps = PackedStringArray("Put two tomatoes and a milk in the soup pot", "It heats by itself: hold USE to stir when it bubbles", "Ladle it into a bowl while it simmers")
+description = "A pot makes four bowls. Leave it boiling and it goes over the side."
+course = "starter"
+learn_price = 60.0
+needs = Array[StringName]([&"soup_pot"])

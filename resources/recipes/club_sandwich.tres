@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/recipe_def.gd" id="1_jsouw"]
+
+[resource]
+script = ExtResource("1_jsouw")
+id = &"club_sandwich"
+display_name = "Club Sandwich"
+short_name = "Club"
+required = Array[StringName]([&"bread", &"cheese", &"tomato_sliced", &"lettuce_chopped", &"bread"])
+price = 14.0
+menu_weight = 1.1
+eat_time = 12.0
+unlock_day = 2
+icon_color = Color(0.9098039, 0.7529412, 0.47058824, 1)
+prep_steps = PackedStringArray("Toast two slices of bread", "Stack in order on a plate: toast, cheese, tomato, lettuce, toast")
+description = "Built in layers, in the right order."
+learn_price = 100.0
+needs = Array[StringName]([&"toaster"])
+layered = true

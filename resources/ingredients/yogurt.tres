@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_j2wwp"]
+
+[resource]
+script = ExtResource("1_j2wwp")
+id = &"yogurt"
+display_name = "Yogurt"
+model = &"yogurt_pot"
+color = Color(0.96862745, 0.9529412, 0.91764706, 1)
+tags = PackedStringArray("plateable", "dairy")
+unit_cost = 0.35
+plating = {
+"glass": {
+"height": 0.034,
+"model": "yogurt_layer"
+}
+}
+mug_rank = 20
+vessel = &"parfait_glass"
+perishable = true
+spoil_seconds = 480.0
+description = "The bottom layer of a parfait, and the creamy part of a smoothie. Keep cold."

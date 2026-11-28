@@ -25,3 +25,7 @@ tags = PackedStringArray("drink")
 unit_cost = 1.2
 made_from = &"keg"
 cook_profile = SubResource("Resource_p37gp")
+mug_fill = &"beer_fill"
+mug_rank = 40
+vessel = &"beer_pint"
+vessel_levels = true

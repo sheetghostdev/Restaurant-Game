@@ -24,4 +24,13 @@ color = Color(0.9647059, 0.9372549, 0.84705883, 1)
 tags = PackedStringArray("plateable", "bread")
 unit_cost = 0.6
 cook_profile = SubResource("Resource_db4id")
+plate_style = &"pizza"
+plate_rank = 50
+plating = {
+"pizza": {
+"height": 0.022,
+"model": "pizza_base",
+"order": 0
+}
+}
 description = "Put it on a plate, add sauce and cheese, then bake the whole plate in the oven."

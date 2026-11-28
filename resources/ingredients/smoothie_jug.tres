@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_mjcvj"]
+
+[resource]
+script = ExtResource("1_mjcvj")
+id = &"smoothie_jug"
+display_name = "Jug of Smoothie"
+model = &"smoothie_fill"
+color = Color(0.78431374, 0.3137255, 0.47843137, 1)
+tags = PackedStringArray("batch")
+unit_cost = 1.05
+portions = 2
+portion_item = &"smoothie"
+portion_style = "level"
+made_of = Array[StringName]([&"banana", &"berries", &"yogurt"])
+made_at = &"blender"
+made_work = 2.6

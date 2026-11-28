@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/recipe_def.gd" id="1_rc55o"]
+
+[resource]
+script = ExtResource("1_rc55o")
+id = &"hot_chocolate"
+display_name = "Hot Chocolate"
+short_name = "Cocoa"
+container = "mug"
+required = Array[StringName]([&"hot_chocolate"])
+price = 7.0
+eat_time = 7.0
+icon_color = Color(0.41568628, 0.22745098, 0.14117648, 1)
+prep_steps = PackedStringArray("Put milk and cocoa in the milk pan", "Stir it when it starts to bubble", "Pour it into a clean mug")
+description = "A pan pours two mugs, and boils over if you leave it."
+course = "drink"
+learn_price = 50.0
+needs = Array[StringName]([&"milk_pan"])

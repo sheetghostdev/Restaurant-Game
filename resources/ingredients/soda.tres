@@ -25,3 +25,7 @@ tags = PackedStringArray("drink")
 unit_cost = 0.4
 made_from = &"soda_syrup"
 cook_profile = SubResource("Resource_p37gp")
+mug_fill = &"soda_fill"
+mug_rank = 40
+vessel = &"soda_glass"
+vessel_levels = true

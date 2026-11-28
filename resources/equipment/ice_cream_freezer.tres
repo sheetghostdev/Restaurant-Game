@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/appliances/ice_cream_freezer.tscn" id="1_ccj55"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_fhfwj"]
+
+[resource]
+script = ExtResource("2_fhfwj")
+id = &"ice_cream_freezer"
+display_name = "Ice Cream Freezer"
+scene = ExtResource("1_ccj55")
+price = 150.0
+model = &"ice_cream_freezer"
+can_break = true
+powered = true
+description = "Keeps a tub of ice cream frozen. Hold USE to scoop. Scoops melt fast once they're out."

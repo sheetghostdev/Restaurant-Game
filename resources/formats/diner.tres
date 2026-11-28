@@ -32,7 +32,7 @@ pantry = Array[Dictionary]([{
 "supply": "supply_tomatoes",
 "units": 4
 }])
-supplies = Array[StringName]([&"supply_beef", &"supply_buns", &"supply_potatoes", &"supply_lettuce", &"supply_tomatoes", &"supply_coffee"])
+supplies = Array[StringName]([&"supply_beef", &"supply_buns", &"supply_potatoes", &"supply_lettuce", &"supply_tomatoes", &"supply_coffee", &"supply_milk", &"supply_cheese", &"supply_bread", &"supply_waffle_batter", &"supply_maple", &"supply_ice_cream", &"supply_fudge", &"supply_apples", &"supply_pie_shells"])
 opening = {
 "supply_beef": 1,
 "supply_buns": 1,
@@ -44,4 +44,17 @@ opening = {
 accent = Color(0.8509804, 0.28235295, 0.23137255, 1)
 tagline = "Burgers off the grill, crispy fries and bottomless coffee."
 default_name = "The Corner Diner"
+cookbook = Array[StringName]([&"tomato_soup", &"club_sandwich", &"waffles", &"sundae", &"apple_pie", &"milkshake"])
+dessert_chance = {
+"*": 0.3,
+"business": 0.35,
+"critic": 0.6,
+"date": 0.75,
+"family": 0.6,
+"regular": 0.25,
+"regular_folks": 0.35,
+"tourists": 0.5,
+"traveler": 0.1,
+"work_crew": 0.15
+}
 description = "Classic table service. Grill patties to medium, fry potatoes, chop salad. Busy at lunch and dinner."

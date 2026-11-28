@@ -12,5 +12,5 @@ price = 8.0
 menu_weight = 0.6
 eat_time = 9.0
 icon_color = Color(0.42352942, 0.7607843, 0.2901961, 1)
-plating = "salad"
 prep_steps = PackedStringArray("Chop lettuce", "Slice a tomato", "Plate both")
+course = "starter"

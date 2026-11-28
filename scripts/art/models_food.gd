@@ -51,7 +51,7 @@ static func build(key: StringName, b: MeshBuilder) -> bool:
 		&"dip": _dip(b)
 		&"soda_syrup": _soda_syrup(b)
 		&"keg": _keg(b)
-		_: return false
+		_: return ModelsFood2.build(key, b)   # the cookbook's dishes
 	return true
 
 

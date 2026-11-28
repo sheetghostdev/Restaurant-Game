@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_wkubh"]
+
+[resource]
+script = ExtResource("1_wkubh")
+id = &"supply_apples"
+display_name = "Apples"
+item_id = &"apple"
+quantity = 8
+price = 4.0
+default_order = 0
+description = "8 crisp apples."

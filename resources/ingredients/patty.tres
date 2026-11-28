@@ -23,6 +23,13 @@ tags = PackedStringArray("grillable", "plateable", "meat")
 unit_cost = 1.5
 cook_profile = SubResource("Resource_a0l6g")
 plate_layer = 1
+plating = {
+"burger": {
+"height": 0.05,
+"order": 1,
+"yaw": 0.3
+}
+}
 perishable = true
 spoil_seconds = 260.0
 description = "Grill until medium. Keep the crate in the fridge."

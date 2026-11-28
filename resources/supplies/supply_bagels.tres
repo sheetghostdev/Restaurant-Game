@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_d7i4d"]
+
+[resource]
+script = ExtResource("1_d7i4d")
+id = &"supply_bagels"
+display_name = "Bagels"
+item_id = &"bagel"
+price = 4.0
+container = "carton"
+default_order = 0
+description = "10 bagels."

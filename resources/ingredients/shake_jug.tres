@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_4wlx0"]
+
+[resource]
+script = ExtResource("1_4wlx0")
+id = &"shake_jug"
+display_name = "Jug of Milkshake"
+model = &"shake_fill"
+color = Color(0.95686275, 0.7764706, 0.8156863, 1)
+tags = PackedStringArray("batch")
+unit_cost = 0.9
+portions = 2
+portion_item = &"milkshake"
+portion_style = "level"
+made_of = Array[StringName]([&"ice_cream", &"milk"])
+made_at = &"blender"
+made_work = 2.4

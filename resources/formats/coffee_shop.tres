@@ -32,7 +32,7 @@ pantry = Array[Dictionary]([{
 "supply": "supply_jam",
 "units": 6
 }])
-supplies = Array[StringName]([&"supply_coffee", &"supply_milk", &"supply_croissants", &"supply_flour", &"supply_eggs", &"supply_jam"])
+supplies = Array[StringName]([&"supply_coffee", &"supply_milk", &"supply_croissants", &"supply_flour", &"supply_eggs", &"supply_jam", &"supply_cocoa", &"supply_bananas", &"supply_berries", &"supply_yogurt", &"supply_granola", &"supply_bagels", &"supply_cream_cheese", &"supply_biscuits", &"supply_ice_cream"])
 opening = {
 "supply_coffee": 2,
 "supply_croissants": 1,
@@ -47,4 +47,15 @@ accent = Color(0.5411765, 0.3529412, 0.23529412, 1)
 tagline = "Early mornings, lattes and warm croissants."
 default_name = "Bean There"
 sign_text = "CAFE"
+cookbook = Array[StringName]([&"hot_chocolate", &"smoothie", &"bagel", &"parfait", &"cheesecake", &"affogato"])
+dessert_chance = {
+"*": 0.3,
+"business": 0.3,
+"commuter": 0.08,
+"critic": 0.5,
+"date": 0.6,
+"regular_folks": 0.35,
+"student": 0.5,
+"tourists": 0.5
+}
 description = "Lots of small, quick orders. Keep the coffee machines loaded, bake croissants golden, whisk and bake trays of muffins, and watch the morning rush."

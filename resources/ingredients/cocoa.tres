@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_l15kv"]
+
+[resource]
+script = ExtResource("1_l15kv")
+id = &"cocoa"
+display_name = "Cocoa Powder"
+model = &"cocoa_tin"
+color = Color(0.41568628, 0.22745098, 0.14117648, 1)
+tags = PackedStringArray("baking")
+unit_cost = 0.25
+description = "Goes in the milk pan with milk for hot chocolate."
