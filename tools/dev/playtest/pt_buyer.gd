@@ -30,6 +30,7 @@ var crew: PlaytestCrew
 var enabled := true
 var bought_today: Array[String] = []
 var _bad_days := 0
+var _last_dish_day := -9
 var _last_used := {}
 
 
@@ -137,14 +138,22 @@ func _shop(tomorrow: Dictionary) -> void:
 				return
 	# 2. A fridge, when the menu has more kinds of food that spoil than there
 	# are cold places to keep them (or food spoiled today for want of one).
+	crew.log_line("evening: spoiled_warm %d cold_short %s spendable %.0f" % [crew.spoiled_warm, _cold_short(), _spendable()])
 	if (crew.spoiled_warm > 0 or _cold_short()) and w.location.supply_mode != "grow":
 		var fd := Content.fixture(&"fridge")
 		if fd and w.build.price_of(fd) <= _spendable() and await _install(&"fridge"):
 			return
-	# 3. A dish.
-	if w.orders.active.size() < w.orders.menu_cap():
+	# A learned dish that kept going wrong comes off the menu for now.
+	for rid in crew.recipe_fails:
+		if int(crew.recipe_fails[rid]) >= 3 and not w.orders.is_starter(rid) and w.orders.is_active(rid):
+			if w.orders.set_on_menu(rid, false):
+				bought_today.push_back("off:%s" % rid)
+	# 3. A dish, after a good day (few walkouts), at most one every other day.
+	var good_day := lost == 0 or float(lost) / maxf(lost + served, 1) < 0.15
+	if good_day and w.day.day - _last_dish_day >= 2 and w.orders.active.size() < w.orders.menu_cap():
 		var dish := await _learn_a_dish()
 		if dish != "":
+			_last_dish_day = w.day.day
 			bought_today.push_back("dish:%s" % dish)
 			return
 	# 4. An upgrade.
@@ -153,6 +162,11 @@ func _shop(tomorrow: Dictionary) -> void:
 	for id in HANDS_FIRST:
 		var u := Content.upgrade(id)
 		if u == null or not w.build.upgrade_offered(u) or w.build.upgrade_lock_reason(u) != "":
+			continue
+		# More dishware only while there is little of it.
+		if id == &"more_plates" and _dishware("plate") >= 16:
+			continue
+		if id == &"more_mugs" and _dishware("mug") >= 12:
 			continue
 		var price := w.build.upgrade_price(u)
 		if price < best_p and price <= _spendable():
@@ -179,13 +193,29 @@ func _cold_short() -> bool:
 	for r in RecipeManager.menu_recipes():
 		for s in PlaytestCook.supplies_for(r, r.optional):
 			var d := Content.item(s)
-			if d and d.perishable and d.spoil_seconds * Difficulty.factor("spoil") < 600.0:
+			if d and d.perishable and d.spoil_seconds * Difficulty.factor("spoil") < 1200.0:
 				kinds[s] = true
 	var cold := 0
 	for f in crew.fixtures():
 		if f.def.category == "storage" and f.primary_slot() and f.primary_slot().is_cold():
 			cold += 1
 	return kinds.size() > cold
+
+
+## Plates (or cups) the restaurant owns: racks, sink, tables, hands.
+func _dishware(kind: String) -> int:
+	var n := 0
+	for f in crew.fixtures():
+		var r := f.get_component("DishRack") as DishRack
+		if r and r.kind == kind:
+			n += r.count
+		var sk := f.get_component("Sink") as Sink
+		if sk:
+			n += (sk.dirty_plates + sk.clean_plates) if kind == "plate" else (sk.dirty_mugs + sk.clean_mugs)
+	for it in w.items_in_world():
+		if it is DishItem:
+			n += (it as DishItem).plates if kind == "plate" else (it as DishItem).mugs
+	return n
 
 
 func _cheapest_dining_room() -> ExpansionDef:
@@ -243,6 +273,7 @@ func _missing_appliances(r: RecipeDef) -> Array:
 ## unpack it against a wall where it blocks nothing.
 func _install(fid: StringName) -> bool:
 	if not w.build.buy_fixture(fid):
+		crew.log_line("can't buy %s" % fid)
 		return false
 	bought_today.push_back("kit:%s" % fid)
 	var bot: PlaytestBot = crew.bots[0]
@@ -263,6 +294,7 @@ func _install(fid: StringName) -> bool:
 	if not await bot.grab(pkg, "Pick up"):
 		return false
 	var spot := _install_spot(Content.fixture(fid))
+	crew.log_line("install %s at %s" % [fid, spot])
 	if spot.is_empty():
 		w.interaction._drop(bot.p)
 		return false

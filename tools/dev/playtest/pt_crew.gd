@@ -91,6 +91,7 @@ func _physics_process(delta: float) -> void:
 
 
 func reset_day() -> void:
+	recipe_fails.clear()
 	spoiled_warm = 0
 	no_room = 0
 	served_orders = 0
@@ -178,10 +179,12 @@ func _run(bot: PlaytestBot) -> void:
 		await run_job(bot, j)
 		log_line("bot%d done %s in %.1fs held=%s" % [bot.idx, j["t"], clock - c0, bot.held().def_id if bot.alive() and bot.held() else &"-"])
 		_release_job(j, bot)
+		release_all(bot)   # nothing stays claimed once a job is over
 		bot.job = {}
 		if not bot.alive():
 			break
 		await bot.wait_s(bot.jitter(float(bot.skill["think"])))
+	print("PLAYTEST bot%d stopped (running=%s alive=%s)" % [bot.idx, _running, bot.alive()])
 	bot.stop()
 
 
@@ -266,6 +269,8 @@ func next_job(bot: PlaytestBot) -> Dictionary:
 			var cp := it.def.cook_profile
 			if it.stage() >= cp.perfect_stage and not claims.has(f):
 				cands.push_back({"t": "unheat", "f": f, "pr": 0.8 if it.quality() > 0.0 else 0.3})
+		elif not claims.has(f) and (f.get_component("Toaster") or f.get_component("WaffleIron") or f.get_component("PastaPot")) and leftover(f):
+			cands.push_back({"t": "unheat", "f": f, "pr": 1.0})
 		var br := f.get_component("Breakable") as Breakable
 		if br and br.broken and _matters(f):
 			cands.push_back({"t": "repair", "f": f, "pr": 2.6})
@@ -290,17 +295,20 @@ func next_job(bot: PlaytestBot) -> Dictionary:
 		var sv := _serve_job(bot)
 		if not sv.is_empty():
 			cands.push_back(sv)
-		if _dirty_table(bot) != null:
-			cands.push_back({"t": "clear", "pr": 1.5 if _queue_waiting() else 2.2})
-		var low_plates := _rack_count("plate") <= 2 or _rack_count("mug") <= 1
-		if (low_plates and _sink_dirty() > 0) or _sink_dirty() >= 8:
-			cands.push_back({"t": "wash", "pr": 1.2 if low_plates else 2.8})
+	# Clearing and washing up, in service and in the morning (last night's
+	# tables are still there when the doors open).
+	if _dirty_table(bot) != null:
+		cands.push_back({"t": "clear", "pr": (1.5 if _queue_waiting() else 2.2) if service else 1.8})
+	var low_plates := _rack_count("plate") <= 2 or _rack_count("mug") <= 1
+	if (low_plates and _sink_dirty() > 0) or _sink_dirty() >= 8 or (not service and _sink_dirty() > 0):
+		cands.push_back({"t": "wash", "pr": 1.2 if low_plates else (2.8 if service else 1.9)})
+	if service:
 		for m in get_tree().get_nodes_in_group(&"messes"):
 			if is_instance_valid(m) and not claims.has(m) and w.grid.is_inside(GameConst.world_to_cell((m as Node3D).global_position)):
 				cands.push_back({"t": "mop", "m": m, "f": m, "pr": 3.0})
 				break
 	for c in w.loose_items():
-		if c is CrateItem and (c as CrateItem).count > 0 and not claims.has(c) and _stockable(c as CrateItem):
+		if c is CrateItem and (c as CrateItem).count > 0 and not c.spoiled and not claims.has(c) and _stockable(c as CrateItem):
 			cands.push_back({"t": "stock", "c": c, "f": c, "pr": 1.5 if not service else 3.3})
 	for f in fixtures():
 		var cb := f.get_component("CoffeeBrewer") as CoffeeBrewer
@@ -362,9 +370,17 @@ func order_open(o: Dictionary) -> bool:
 	return false
 
 
+## Dishes that went wrong today, by recipe (the evening takes a dish that
+## keeps failing off the menu, as a person would cross it off the board).
+var recipe_fails := {}
+
+
 func note_fail(o: Dictionary, why: String) -> void:
 	if o.has("id"):
 		fails[int(o["id"])] = int(fails.get(int(o["id"]), 0)) + 1
+	var rid := StringName(o.get("recipe", ""))
+	if rid != &"":
+		recipe_fails[rid] = int(recipe_fails.get(rid, 0)) + 1
 	log_line("dish %s failed: %s" % [o.get("recipe", "?"), why])
 
 
@@ -703,8 +719,7 @@ func wait_free(bot: PlaytestBot, tag: String, finder: Callable, max_s: float) ->
 		# While waiting for the heat: food somebody left on it comes off.
 		if bot.held() == null and int(t / 0.5) != int((t + bot.dt()) / 0.5):
 			for g in fixtures():
-				var ck := cooker_of(g)
-				if ck and ck.cooking_item() and not claims.has(g) and ck.cooking_item().stage() >= ck.cooking_item().def.cook_profile.perfect_stage:
+				if not claimed_by_other(g, bot) and leftover(g):
 					claim(g, bot)
 					await job_unheat(bot, g)
 					release(g, bot)
@@ -866,7 +881,15 @@ func stock_held(bot: PlaytestBot) -> void:
 		claim(f, bot)
 		await bot.grab(f)
 		release(f, bot)
-		if bot.held() != cr or cr.count > 0:
+		if bot.held() != cr:
+			break
+		if cr.count > 0 and cr.is_perishable():
+			# What didn't fit in the old crate: another cold spot, or a swap.
+			await _swap_into_cold(bot, cr)
+			if bot.held() != cr:
+				return
+			continue
+		if cr.count > 0:
 			break
 	if bot.held() == cr and cr.count <= 0:
 		await dump_held(bot)
@@ -1453,13 +1476,40 @@ func _stir(bot: PlaytestBot, f: Fixture, sp: SimmerPot) -> void:
 
 ## Food left on the heat with nobody minding it: off onto a counter (or into
 ## the bin, if it burnt).
+## Food done (or past it) on the heat that no dish is waiting for: a
+## cooker, a toaster that popped, a waffle iron, a pasta basket.
+func leftover(f: Fixture) -> bool:
+	var ck := cooker_of(f)
+	if ck and ck.cooking_item():
+		var it := ck.cooking_item()
+		return it.stage() >= it.def.cook_profile.perfect_stage
+	var tc := f.get_component("Toaster") as Toaster
+	if tc:
+		return not tc.down and not tc._loaded().is_empty()
+	var wi := f.get_component("WaffleIron") as WaffleIron
+	if wi:
+		return wi.waffle() != null and (wi.flipped or wi.waffle().stage() >= 1)
+	var pp := f.get_component("PastaPot") as PastaPot
+	if pp:
+		for s in pp._slots():
+			var n := s.item as FoodItem
+			if n and n.stage() >= n.def.cook_profile.perfect_stage:
+				return true
+	return false
+
+
 func job_unheat(bot: PlaytestBot, f: Fixture) -> void:
 	await bot.clear_hands()
-	var ck := cooker_of(f)
-	var it := ck.cooking_item() if ck else null
-	if it == null:
+	if not leftover(f):
 		return
-	if not await bot.grab(f, "Pick up"):
+	var wi := f.get_component("WaffleIron") as WaffleIron
+	if wi and not wi.flipped:
+		await bot.use(f, "Flip")
+		return
+	var pp := f.get_component("PastaPot") as PastaPot
+	if pp and pp.drained.is_empty():
+		await bot.use(f, "Lift", 3.0, func(): return not pp.drained.is_empty())
+	if not await bot.grab(f) or bot.held() == null:
 		return
 	if bot.held() is FoodItem and ruined(bot.held() as FoodItem):
 		bot.burnt += 1
@@ -1474,7 +1524,7 @@ func job_unheat(bot: PlaytestBot, f: Fixture) -> void:
 ## takes them back), spoiled crates to the dumpster, and food that spoils
 ## into the cold when a fridge holds something that doesn't.
 func _tidy_job(bot: Node, service: bool) -> Dictionary:
-	var pr := 1.6 if not service else 3.2
+	var pr := 1.3 if not service else 2.6
 	for f in fixtures():
 		if f.def.category != "storage" or claims.has(f):
 			continue

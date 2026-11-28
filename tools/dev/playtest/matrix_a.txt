@@ -1,0 +1,10 @@
+# place type crew skill days seed   (baseline, process A)
+main_street diner 1 average 14 11
+main_street diner 1 novice 8 12
+main_street diner 6 average 3 13
+express diner 2 average 3 21
+express coffee_shop 2 average 3 21
+express pizza_parlor 2 average 3 21
+express bar 2 average 3 21
+main_street diner 2 average 3 31
+main_street diner 2 average 3 32

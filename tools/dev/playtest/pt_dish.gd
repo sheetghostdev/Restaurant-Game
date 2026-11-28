@@ -475,6 +475,16 @@ func add_comp(c: StringName) -> bool:
 		if e["state"] == "cooking":
 			var f: Fixture = e["f"]
 			await b.go_to(f)
+			var tc := f.get_component("Toaster") as Toaster
+			if tc:
+				# A toaster that didn't pop (a power dip): pop it by hand once done.
+				await b.wait_until(func(): return _ready(e) or not is_instance_valid(e["it"]) or (tc.down and (e["it"] as FoodItem).stage() >= (e["it"] as FoodItem).def.cook_profile.perfect_stage), 40.0, String(f.def_id))
+				if tc.down and is_instance_valid(e["it"]):
+					var dspot: Fixture = await b.park()
+					await b.use(f, "Pop")
+					if dspot:
+						await b.grab(dspot, "Pick up")
+						crew.release(dspot, b)
 			if not await b.wait_until(func(): return _ready(e) or not is_instance_valid(e["it"]), 40.0, String(f.def_id)):
 				_dbg = "never ready: %s" % (e["it"].display_name() if is_instance_valid(e["it"]) else "gone")
 				return false
@@ -506,7 +516,7 @@ func add_comp(c: StringName) -> bool:
 		return false
 	if k == "portion":
 		var src: Fixture = await crew.ensure_batch(b, StringName(PlaytestCook.how(c)["batch"]), self)
-		if src == null:
+		if src == null or not is_instance_valid(d) or b.held() != d:
 			return false
 		return await crew.take_portion(b, src, d)
 	# By hand: off a counter it waits on, else straight from a crate.

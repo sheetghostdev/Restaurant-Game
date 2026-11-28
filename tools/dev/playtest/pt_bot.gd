@@ -89,6 +89,10 @@ func wait_until(cond: Callable, max_s: float, at := "") -> bool:
 	while alive() and not cond.call() and t < max_s:
 		await step()
 		t += dt()
+		# Waiting is when a cook looks round the kitchen.
+		if not _watching and int(t) != int(t - dt()):
+			await _fire_watch()
+			_waiting_at = at
 	_waiting_at = ""
 	return alive() and cond.call()
 

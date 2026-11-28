@@ -147,6 +147,23 @@ func _dump_stock(when: String) -> void:
 			var where := "floor" if cr.is_loose() else ("cold" if cr.is_cold() else "shelf")
 			out.push_back("%s:%d%s@%s" % [cr.content_id, cr.count, "(sp)" if cr.spoiled else "", where])
 	print("STOCK %s day %d: %s | order %s" % [when, w.day.day, " ".join(out), w.deliveries.order])
+	var where := {}
+	for it in w.items_in_world():
+		if it is DishItem:
+			var d := it as DishItem
+			var h = d.holder()
+			var k := "floor" if d.is_loose() else (String((h as Fixture).def_id) if h is Fixture else (h.get_class() if h else "?"))
+			k += ":dirty" if d.dirty else (":full" if not d.contents.is_empty() else ":clean")
+			where[k] = int(where.get(k, 0)) + d.count()
+	for f in w.grid.all_fixtures():
+		var r := f.get_component("DishRack") as DishRack
+		if r:
+			where["rack:" + r.kind] = r.count
+		var sk := f.get_component("Sink") as Sink
+		if sk:
+			where["sink dirty"] = sk.dirty_total()
+			where["sink clean"] = sk.clean_total()
+	print("DISHES %s day %d: %s" % [when, w.day.day, where])
 
 
 func _evening() -> void:
@@ -169,6 +186,8 @@ func _row(r: Dictionary, rep0: float, money0: float, info: Dictionary, wall_ms: 
 	var burnt := 0
 	var mistakes := 0
 	for b in crew.bots:
+		if b.t_service < 1.0:
+			print("PLAYTEST bot%d no service time: alive=%s job=%s label=%s" % [b.idx, b.alive(), b.job.get("t", "-"), b.label])
 		var svc := maxf(b.t_service, 1.0)
 		var share := clampf(1.0 - b.t_busy / svc, 0.0, 1.0)
 		idle.push_back("%.2f" % share)
