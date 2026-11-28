@@ -998,6 +998,7 @@ func _upgrade_row(ud: UpgradeDef) -> void:
 	if maxed or why != "":
 		_compact_upgrade_row(ud, icon, lvl, maxed, why)
 		return
+	var opened_today := lvl == 0 and _opened_today(ud.unlock_day, ud.unlock_stars, ud.requires_blueprint)
 	var verb := "Buy" if lvl == 0 or ud.unlimited() else "Level %d" % (lvl + 1)
 	var price := w.build.upgrade_price(ud)
 	var b := _gate_button("%s  %s" % [verb, price_text(price)], func(): Net.request("buy_upgrade", [String(id)]), price)
@@ -1013,7 +1014,28 @@ func _upgrade_row(ud: UpgradeDef) -> void:
 		if ud.max_level > 1:
 			pips = _pips(lvl, ud.max_level)
 		info.add_child(_info_line("%s: %s" % ["Next level" if lvl > 0 else "Buy it", ud.describe_level(lvl + 1).to_lower()], Pal.UI_ACCENT if lvl > 0 else Pal.UI_INK))
+	if opened_today:
+		var tags := HBoxContainer.new()
+		tags.add_theme_constant_override("separation", 8)
+		tags.add_child(UITheme.tag("NEW"))
+		if pips:
+			tags.add_child(pips)
+		pips = tags
 	_upgrade_card(icon, ud.display_name, ud.description, b, info, pips)
+
+
+## Did something open today (its day came, the best rating reached its
+## stars today, or its plans were bought today)?
+func _opened_today(day: int, stars: float, plans: StringName) -> bool:
+	var w := hud.world
+	if w == null or w.day.day <= 1 or is_free():
+		return false
+	_note_open_today()
+	if day > 1 and day == w.day.day:
+		return true
+	if stars > float(_open_at_start.get("best", 0.0)) + 0.001 and stars <= w.build.stars_best() + 0.001:
+		return true
+	return plans != &"" and w.build.has_blueprint(plans) and not (_open_at_start["plans"] as Dictionary).has(plans)
 
 
 ## A row like the other tabs' but tighter, so more upgrades fit on screen.
@@ -1049,8 +1071,7 @@ func _upgrade_card(icon_key: String, title: String, desc: String, right: Control
 	if extra:
 		v.add_child(extra)
 	h.add_child(v)
-	right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(right)
+	h.add_child(_with_note(right))
 	_content.add_child(p)
 
 

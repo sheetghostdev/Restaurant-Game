@@ -11,6 +11,7 @@ var _built_for := ""
 var _hint: Label
 var _pages_label: Label
 var _glyph_box: HBoxContainer
+var _card: PanelContainer
 ## A long menu is shown a few cards at a time; the book key turns the page.
 var page := 0
 
@@ -31,13 +32,15 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
+	get_viewport().size_changed.connect(func():
+		if visible:
+			_fit())
 	var card := UITheme.panel()
+	_card = card
+	# Wrapped step names only know their height once laid out.
+	card.minimum_size_changed.connect(func(): _fit.call_deferred())
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.add_child(card)
+	add_child(card)   # placed and sized by _fit
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	card.add_child(v)
@@ -116,6 +119,8 @@ func _process(_delta: float) -> void:
 	# The menu can change during the day (menu board): keep the cards current.
 	if visible and _key() != _built_for:
 		_rebuild()
+	if visible:
+		_fit()
 
 
 ## Today's menu, course by course (starters, mains, desserts, drinks).
@@ -157,6 +162,30 @@ func _rebuild() -> void:
 	_grid.columns = 3 if menu.size() == 3 else 2
 	for r in menu:
 		_grid.add_child(make_card(r))
+	_fit.call_deferred()
+
+
+## A page with long recipes can be bigger than a small screen: the book is
+## then drawn smaller (never larger), centred, so every step stays in view.
+func _fit() -> void:
+	if not is_inside_tree() or _card == null:
+		return
+	var need := _card.get_combined_minimum_size()
+	if _card.size != need:
+		_card.size = need
+	var vp := get_viewport_rect().size
+	var room := vp - Vector2(24, 24)
+	var k := minf(1.0, minf(room.x / maxf(need.x, 1.0), room.y / maxf(need.y, 1.0)))
+	var at := ((vp - need * k) * 0.5).floor()
+	if not is_equal_approx(_card.scale.x, k) or _card.position != at:
+		_card.pivot_offset = Vector2.ZERO
+		_card.scale = Vector2(k, k)
+		_card.position = at
+
+
+## How much the page is drawn down to fit the screen (1 = full size).
+func fit_scale() -> float:
+	return _card.scale.x if _card else 1.0
 
 
 # -----------------------------------------------------------------------------

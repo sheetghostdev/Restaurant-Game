@@ -161,7 +161,7 @@ func _build_top_left() -> void:
 	hr.add_child(icon)
 	_hazard_label = UITheme.label("", UITheme.SMALL, "bold", UITheme.INK)
 	_hazard_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hazard_label.custom_minimum_size = Vector2(196, 0)
+	_hazard_label.custom_minimum_size = Vector2(170, 0)
 	_hazard_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hr.add_child(_hazard_label)
 	_hazard_bar = ProgressBar.new()

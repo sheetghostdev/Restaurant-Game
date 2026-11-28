@@ -535,6 +535,28 @@ func t_modals() -> void:
 		await press("ui_cancel")
 		check(not w.hud.recipe_book.visible, "Back closes the recipe book")
 	check(w.day.phase == GameConst.Phase.EVENING, "it is evening")
+	# A long menu: every page of the book fits the screen (drawn smaller if
+	# it must be).
+	w.format.menu_cap = 16
+	for id in w.format.cookbook:
+		if not w.orders.learned.has(id):
+			w.orders.learned.push_back(id)
+		if not w.orders.active.has(id):
+			w.orders.active.push_back(id)
+	w.orders._menu_updated()
+	var rb := w.hud.recipe_book
+	rb.open()
+	check(rb.pages() > 1, "a long menu has several pages (%d)" % rb.pages())
+	for pg in rb.pages():
+		rb.page = pg
+		rb._rebuild()
+		for sz in SIZES:
+			await set_window(sz)
+			await frames(3)
+			var box: Rect2 = rb._card.get_global_transform() * Rect2(Vector2.ZERO, rb._card.size)
+			check(get_viewport().get_visible_rect().grow(1.0).encloses(box), "recipe book page %d fits at %dx%d (drawn at %d%%) %s" % [pg + 1, sz.x, sz.y, roundi(rb.fit_scale() * 100.0), str(box)])
+	await set_window(Vector2i(1600, 900))
+	rb.close()
 
 
 # -----------------------------------------------------------------------------
@@ -627,6 +649,12 @@ func t_catalog() -> void:
 	check(cat.fixture_lock_reason(fd) == "", "the best rating so far opens equipment (today's is lower)")
 	w.career.best_stars = 1.2
 	check(cat.fixture_lock_reason(fd).contains("best"), "locked equipment says why (%s)" % cat.fixture_lock_reason(fd))
+	# Things that opened today get a NEW tag.
+	var fresh := FixtureDef.new()
+	fresh.unlock_day = w.day.day
+	check(w.day.day > 1 and cat.is_new_fixture(fresh), "equipment that opened today is marked NEW")
+	fresh.unlock_day = 1
+	check(not cat.is_new_fixture(fresh), "and older equipment is not")
 	await press("ui_cancel")
 	check(not cat.visible, "Back closes the catalog")
 
