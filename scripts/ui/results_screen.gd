@@ -84,6 +84,9 @@ func show_results(r: Dictionary) -> void:
 		_continue = UITheme.button("Back to the title", func(): Net.request("tour_end"), 24)
 	else:
 		_continue = UITheme.button("Continue to the evening  ▸", func(): Net.request("continue_results"), 24)
+	if (v == "franchised" or Tour.is_over(v)) and not Net.is_authority():   # hook: N2 (the host decides where the tour goes)
+		_continue.text = "Waiting for the host…"   # hook: N2
+		_continue.disabled = true   # hook: N2
 	_continue.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_body.add_child(_continue)
 	visible = true

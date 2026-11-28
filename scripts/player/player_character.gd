@@ -582,7 +582,7 @@ func set_state(d: Dictionary) -> void:
 		elif device < 0:
 			# Online: our first player uses this machine's device; extra
 			# couch players get the device that asked to join.
-			device = Inputs.assign_remote_device(Net.local_device)
+			device = Net.device_for_new_player(net_id)
 	else:
 		device = -1
 	if is_node_ready():

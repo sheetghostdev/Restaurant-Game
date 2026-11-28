@@ -316,11 +316,14 @@ func add_local_player(device: int, pname := "") -> PlayerCharacter:
 
 
 ## Host: a player for another machine (`pname` "" = the player colour's name,
-## for a joining machine's second, third... player).
-func add_remote_player(peer_id: int, pname: String) -> PlayerCharacter:
+## for a joining machine's second, third... player). `prefer`: the colour
+## slot someone coming back had before, if it is still free.
+func add_remote_player(peer_id: int, pname: String, prefer := -1) -> PlayerCharacter:
 	var index := _free_index()
 	if index < 0:
 		return null
+	if prefer >= 0 and prefer < GameConst.MAX_PLAYERS and players().all(func(q): return q.player_index != prefer):
+		index = prefer
 	if pname == "":
 		pname = Pal.PLAYER_COLOR_NAMES[index]
 	var pos := _player_spawn(index)

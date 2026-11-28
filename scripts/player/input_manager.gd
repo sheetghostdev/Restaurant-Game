@@ -582,9 +582,25 @@ func _player_for(w: GameWorld, dev: int) -> PlayerCharacter:
 func request_online_join(device: int) -> void:
 	if device in _pending_joins or _claimed.has(device):
 		return
-	if Net.has_method("request_extra_player"):
-		_pending_joins.push_back(device)
-		Net.call("request_extra_player")
+	_pending_joins.push_back(device)
+	if Net.request_extra_player(device) == 0:
+		_pending_joins.erase(device)
+
+
+## Online client: the host said no (the game is full) or never answered:
+## the device isn't waiting any more and may ask again.
+func cancel_online_join(device: int) -> void:
+	_pending_joins.erase(device)
+
+
+## Online client: an extra couch player of ours arrived for `device`.
+func claim_online(device: int) -> void:
+	_pending_joins.erase(device)
+	claim(device, _claimed.size())
+
+
+func pending_online_joins() -> Array:
+	return _pending_joins.duplicate()
 
 
 ## Online client: which local device a newly arrived player of ours uses.

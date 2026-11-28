@@ -93,7 +93,7 @@ var _motion_t := {}            ## net_id -> seconds since the last motion send
 var _motion_last := {}         ## net_id -> [last packed position, repeats]
 var _last_buttons := {}
 var _peer_names := {}          ## host: ready peer -> name
-var _peer_extra := {}          ## host: ready peer -> [tags of extra players]
+var _peer_extra := {}          ## host: ready peer -> {tag of an extra player: its net_id}
 var _pending := {}             ## host: connected, no hello yet: peer -> msec
 var _kicking := {}             ## host: peer -> true while being removed
 var _budget := {}              ## host: peer -> [tokens, msec]
@@ -118,6 +118,7 @@ var _extra_tag := 0
 var _extra_device := {}        ## tag -> device asked for
 var _extra_waiting := {}       ## tag -> [net_id, msec]
 var _awaiting_peer := false    ## joining: the transport hasn't given us a connection yet
+var _departed := {}            ## host: player name -> colour slot, for someone coming back
 var _join_target := {}
 var _info_sent := {}           ## host: what the transport last advertised
 var _info_check := 0
@@ -523,6 +524,7 @@ func _reset_session() -> void:
 	_got_world = false
 	_bye_reason = ""
 	_bye_kind = ""
+	_departed.clear()
 	_extra_waiting.clear()
 	_button_queue.clear()
 	_press_seq.clear()
@@ -620,12 +622,19 @@ func _remove_peer_players(peer: int) -> int:
 
 
 func _remove_player(w: GameWorld, p: PlayerCharacter) -> void:
-	if p.held():
-		var it: Item = p.take_held()
-		it.place_on_floor(p.global_position)
 	if p.carried_fixture:
 		w.build.drop_carried(p)
+	if p.held():
+		# Put down where it can be picked up again (fairness rule 5).
+		if w.interaction:
+			w.interaction.put_down_safely(p)
+		if p.held():
+			var it: Item = p.take_held()
+			it.place_on_floor(p.global_position)
 	_moves.erase(p.net_id)
+	_button_queue.erase(p.net_id)
+	if p.player_name != "":
+		_departed[p.player_name] = p.player_index
 	w.despawn(p)
 
 
@@ -784,11 +793,11 @@ func _c_hello(info: Dictionary) -> void:
 		pname = "Chef"
 	_pending.erase(id)
 	_peer_names[id] = pname
-	_peer_extra[id] = []
+	_peer_extra[id] = {}
 	_s_world_init.rpc_id(id, w.client_init_meta(), w.grid.save_layout())
 	_builtin.refresh_shared(w)
 	w.replicator.send_snapshot(id)
-	w.add_remote_player(id, pname)
+	w.add_remote_player(id, pname, int(_departed.get(pname, -1)))
 	peer_ready.emit(id)
 	Events.notify("%s joined!" % pname, &"info")
 
@@ -809,15 +818,41 @@ func request_extra_player(device := -1) -> int:
 	return _extra_tag
 
 
-## Client: gives one of this machine's extra players back.
+## Client: gives one of this machine's extra players back (the host has it
+## leave safely: what it holds is put down, never lost).
 func release_player(net_id: int) -> void:
 	if is_authority():
 		var w := GameWorld.current
 		var p := w.get_entity(net_id) as PlayerCharacter if w else null
 		if p and _peer_count(w, p.peer_id) > 1:
-			_remove_player(w, p)
+			_forget_extra(p.peer_id, net_id)
+			_moves.erase(net_id)
+			p.leave_game()
 		return
 	_c_release_player.rpc_id(1, net_id)
+
+
+func _forget_extra(peer: int, net_id: int) -> void:
+	var tags: Dictionary = _peer_extra.get(peer, {})
+	for tag in tags.keys():
+		if int(tags[tag]) == net_id:
+			tags.erase(tag)
+
+
+## Client: which device a newly arrived player of ours plays with: the one
+## that asked for it (an extra couch player), else this machine's first
+## player's (the device used on the title screen, a gamepad included).
+func device_for_new_player(net_id: int) -> int:
+	for tag in _extra_waiting:
+		if int(_extra_waiting[tag][0]) == net_id:
+			var dev := int(_extra_device.get(tag, -1))
+			if dev >= 0:
+				Inputs.claim_online(dev)
+				return dev
+	var d := Inputs.assign_remote_device(local_device)
+	if Inputs.p1_device == d:
+		local_device = d   # the next restaurant of a tour keeps it
+	return d
 
 
 func _peer_count(w: GameWorld, peer: int) -> int:
@@ -837,13 +872,13 @@ func _c_extra_player(tag: int) -> void:
 	if not _peer_names.has(id) or w == null:
 		return
 	var p: PlayerCharacter = null
-	if w.players().size() < GameConst.MAX_PLAYERS:
+	if w.players().size() < GameConst.MAX_PLAYERS and not (_peer_extra[id] as Dictionary).has(tag):
 		p = w.add_remote_player(id, "")
 	if p == null:
 		notify_peer(id, "The game is full (%d players)." % GameConst.MAX_PLAYERS, &"error")
 		_s_extra_player.rpc_id(id, tag, 0)
 		return
-	(_peer_extra[id] as Array).push_back(tag)
+	(_peer_extra[id] as Dictionary)[tag] = p.net_id
 	_s_extra_player.rpc_id(id, tag, p.net_id)
 	Events.notify("%s joined!" % p.player_name, &"info")
 
@@ -857,15 +892,17 @@ func _c_release_player(net_id: int) -> void:
 	var p := _owned_player(net_id)
 	if w == null or p == null or _peer_count(w, id) <= 1:
 		return
-	var tags: Array = _peer_extra.get(id, [])
-	if not tags.is_empty():
-		tags.pop_back()
-	_remove_player(w, p)
+	_forget_extra(id, net_id)
+	_moves.erase(net_id)
+	_button_queue.erase(net_id)
+	p.leave_game()
 
 
 @rpc("authority", "reliable")
 func _s_extra_player(tag: int, net_id: int) -> void:
 	if net_id == 0:
+		# Refused (the game is full): the device is free to ask again later.
+		Inputs.cancel_online_join(int(_extra_device.get(tag, -1)))
 		_extra_device.erase(tag)
 		extra_player_ready.emit(tag, null)
 		return
@@ -887,6 +924,7 @@ func _check_extra_waiting(now: int) -> void:
 			extra_player_ready.emit(tag, p)
 		elif now - int(e[1]) > 5000:
 			_extra_waiting.erase(tag)
+			Inputs.cancel_online_join(int(_extra_device.get(tag, -1)))
 			extra_player_ready.emit(tag, null)
 
 
@@ -1362,8 +1400,13 @@ func reinit_peers() -> void:
 		_s_world_reinit.rpc_id(id, w.client_init_meta(), w.grid.save_layout())
 		w.replicator.send_snapshot(id)
 		w.add_remote_player(id, _peer_names[id])
-		for tag in _peer_extra.get(id, []):
+		var tags: Dictionary = _peer_extra.get(id, {})
+		for tag in tags.keys():
 			var p := w.add_remote_player(id, "")
+			if p:
+				tags[tag] = p.net_id
+			else:
+				tags.erase(tag)
 			_s_extra_player.rpc_id(id, int(tag), p.net_id if p else 0)
 
 
