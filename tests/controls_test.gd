@@ -11,6 +11,7 @@ extends Node
 ## Run: godot --headless --path . res://tests/controls_test.tscn
 
 const DT := 1.0 / 60.0
+const TU := preload("res://tests/test_util.gd")
 
 var failures := 0
 var checks := 0
@@ -22,6 +23,17 @@ var _log: Array[String] = []
 var _acts := []
 var _pings := 0
 var _spawned: Array = []
+
+## Facts about the live floor plan (see _layout_facts), so the tests follow a
+## new layout instead of hard-coding where the storeroom door is.
+var arena: Rect2i                  ## a 5 x 5 block of bare floor
+var arena_room: StringName = &""
+var kitchen_rect: Rect2i
+var storage_rect: Rect2i
+var kitchen_door: Array = []       ## [kitchen cell, storage cell] of the doorway between them
+var dining_door: Array = []        ## [dining cell, kitchen cell] of a swing door
+var south_run: Array = []          ## [first x, last x] of the counters along the kitchen's south row
+var south_z := 0                   ## that row's z
 
 
 func _ready() -> void:
@@ -38,6 +50,7 @@ func _ready() -> void:
 	await frames(60)
 	w = GameWorld.current
 	w.day.auto_open = false
+	_layout_facts()
 	p = w.players()[0]
 	p.input_override = true
 	p2 = w.add_local_player(Inputs.PAD_BASE + 20)
@@ -74,6 +87,53 @@ func _ready() -> void:
 	Engine.time_scale = 1.0
 	Engine.physics_ticks_per_second = 60
 	get_tree().quit(1 if failures > 0 else 0)
+
+
+## Looks the floor plan up once: where the bare floor, the doorways and the
+## counter row are. Nothing else in this file hard-codes a cell of the map.
+func _layout_facts() -> void:
+	var g := w.grid
+	kitchen_rect = TU.room_rect(g, &"kitchen")
+	storage_rect = TU.room_rect(g, &"storage")
+	for id in [&"storage", &"kitchen", &"dining"]:
+		arena = TU.free_block(g, id, Vector2i(5, 5))
+		if arena.size != Vector2i.ZERO:
+			arena_room = id
+			break
+	var kd := TU.doorways(g, &"kitchen", &"storage")
+	kitchen_door = kd[0] if not kd.is_empty() else []
+	var dd := TU.doorways(g, &"dining", &"kitchen")
+	dining_door = dd[0] if not dd.is_empty() else []
+	south_z = kitchen_rect.end.y - 1
+	south_run = TU.counter_run(g, &"kitchen", south_z)
+	check(arena.size != Vector2i.ZERO and not kitchen_door.is_empty() and not dining_door.is_empty() and not south_run.is_empty(),
+		"the floor plan has what these tests need: 5 x 5 bare floor (%s in %s), the storeroom door, a swing door, a counter row" % [str(arena), arena_room])
+
+
+## A world position `dx`, `dz` metres from the top-left corner of the bare
+## floor block (the tests' own small coordinate system).
+func at(dx: float, dz: float) -> Vector3:
+	return Vector3(arena.position.x + dx, 0.0, arena.position.y + dz)
+
+
+## The cell `dx`, `dz` cells from that corner.
+func acell(dx: int, dz: int) -> Vector2i:
+	return Vector2i(arena.position.x + dx, arena.position.y + dz)
+
+
+## Where, and which way, a doorway runs: "mid" the world point of the opening,
+## "dir" the unit step from its first cell to its second, "side" a unit step
+## across it.
+func door_geo(pair: Array) -> Dictionary:
+	var a: Vector2i = pair[0]
+	var b: Vector2i = pair[1]
+	var d := Vector3(b.x - a.x, 0, b.y - a.y)
+	return {"mid": TU.edge_mid(a, b), "dir": d, "side": Vector3(-d.z, 0, d.x)}
+
+
+## The layout id of the room a world position is in.
+func room_here(v: Vector3) -> String:
+	return TU.room_id_at(w.grid, v)
 
 
 func _reset_settings() -> void:
@@ -174,10 +234,10 @@ func cleanup() -> void:
 			w.despawn(f)
 	_spawned.clear()
 	for it in w.loose_items():
-		if it is Item and (it as Item).global_position.x > 8.9 and (it as Item).global_position.x < 20.0:
+		if it is Item and (it as Item).global_position.x > kitchen_rect.position.x - 0.1 and (it as Item).global_position.x < storage_rect.end.x:
 			w.despawn(it)
-	for x in range(9, 16):
-		var f := w.grid.fixture_at(Vector2i(x, 8))
+	for x in range(kitchen_rect.position.x, kitchen_rect.end.x):
+		var f := w.grid.fixture_at(Vector2i(x, south_z))
 		if f and f.def_id == &"counter" and f.primary_slot() and f.primary_slot().item:
 			w.despawn(f.primary_slot().item)
 	clear_hands(p)
@@ -209,8 +269,7 @@ func steps_until(pl: PlayerCharacter, start: Vector3, face: Vector3, mv: Vector2
 
 
 func storage_cell(v: Vector3) -> bool:
-	var c := GameConst.world_to_cell(v)
-	return w.grid.room_at(c).get("id", "") == "storage"
+	return room_here(v) == "storage"
 
 
 # -----------------------------------------------------------------------------
@@ -219,7 +278,7 @@ func storage_cell(v: Vector3) -> bool:
 
 func t_movement() -> void:
 	print("[movement]")
-	var c := Vector3(18.0, 0, 4.5)
+	var c := at(2.5, 2.5)   # the middle of the bare floor: two metres clear all round
 	stand(p, c, Vector3(1, 0, 0))
 	await frames(2)
 	var last := p.global_position
@@ -244,7 +303,7 @@ func t_movement() -> void:
 	var stop_dist := flat(p.global_position - stop_from).length()
 	check(stop_frames >= 0 and stop_frames <= 7 and stop_dist <= 0.3, "lets go: stops in %d frames over %.2f m (no sliding past the counter)" % [stop_frames, stop_dist])
 	# Reverse
-	stand(p, Vector3(17.0, 0, 4.5), Vector3(1, 0, 0))
+	stand(p, at(1.0, 2.5), Vector3(1, 0, 0))
 	await frames(2)
 	inp(p, Vector2(1, 0))
 	await frames(12)
@@ -331,13 +390,14 @@ func t_movement() -> void:
 func t_speed_stat() -> void:
 	print("[player_speed stat]")
 	var dist := []
+	var from := at(0.6, 2.5)
 	for mul in [1.0, 1.2]:
 		w.stats.set_source(&"controls_test", {&"player_speed": {"mul": mul}})
-		stand(p, Vector3(16.0, 0, 4.5), Vector3(1, 0, 0))
+		stand(p, from, Vector3(1, 0, 0))
 		await frames(2)
 		inp(p, Vector2(1, 0))
 		await frames(24)
-		dist.push_back(p.global_position.x - 16.0)
+		dist.push_back(p.global_position.x - from.x)
 		inp(p)
 		await frames(10)
 	w.stats.clear_source(&"controls_test")
@@ -354,9 +414,19 @@ func _pad_axes(pad: int, x: float, y: float) -> void:
 	await pframes(2)
 
 
+## A spot against the wall between the storeroom and the kitchen: {"mid": the
+## wall's middle, "dir": a unit step towards it from a free storeroom cell}.
+func _storage_wall_spot() -> Dictionary:
+	for pr in TU.wall_pairs(w.grid, &"storage", &"kitchen"):
+		if TU.is_free(w.grid, pr[0]):
+			var d := Vector3(pr[1].x - pr[0].x, 0, pr[1].y - pr[0].y)
+			return {"mid": TU.edge_mid(pr[0], pr[1]), "dir": d, "cell": pr[0], "other": pr[1]}
+	return {}
+
+
 func t_dash() -> void:
 	print("[dash]")
-	var start := Vector3(16.8, 0, 2.0)
+	var start := at(0.8, 2.5)
 	stand(p, start, Vector3(1, 0, 0))
 	await frames(2)
 	inp(p, Vector2.ZERO, false, false, false, true)
@@ -395,54 +465,65 @@ func t_dash() -> void:
 		last = p.global_position
 	check(fastest > PlayerCharacter.WALK_SPEED * 1.5, "a dash pressed just before the cooldown ends still comes out (buffered)")
 	await frames(30)
-	# Never through a wall or a counter.
-	stand(p, Vector3(16.75, 0, 2.5), Vector3(-1, 0, 0))
+	# Never through a wall or a counter. The wall: where the storeroom meets the
+	# kitchen, a free storeroom cell beside it, three quarters of a metre off.
+	var wall := _storage_wall_spot()
+	var wmid: Vector3 = wall["mid"]
+	var wdir: Vector3 = wall["dir"]   # towards the wall
+	var wstart: Vector3 = wmid - wdir * 0.75
+	stand(p, wstart, wdir)
 	await frames(2)
 	await press(p, "dash", 1)
 	await frames(30)
-	check(p.global_position.x > 16.25 and storage_cell(p.global_position), "dashing at a wall stops at the wall (x %.2f)" % p.global_position.x)
-	stand(p, Vector3(12.5, 0, 6.6), Vector3(0, 0, 1))
+	check((p.global_position - wmid).dot(wdir) < -0.25 and room_here(p.global_position) == "storage", "dashing at a wall stops at the wall (%.2f m short of it)" % -(p.global_position - wmid).dot(wdir))
+	# The counter: the middle one of the kitchen's counter row, 1.4 m off.
+	var run_x := (int(south_run[0]) + int(south_run[1])) / 2
+	var cstart := Vector3(run_x + 0.5, 0, south_z - 0.4)
+	stand(p, cstart, Vector3(0, 0, 1))
 	await frames(2)
 	await press(p, "dash", 1)
 	await frames(30)
-	check(p.global_position.z < 7.8, "dashing at a counter stops at the counter (z %.2f)" % p.global_position.z)
-	stand(p, Vector3(16.75, 0, 2.5), Vector3(-1, 0, 0))
+	check(p.global_position.z < south_z - 0.2, "dashing at a counter stops at the counter (z %.2f, counters start at %d)" % [p.global_position.z, south_z])
+	stand(p, wstart, wdir)
 	await frames(2)
-	inp(p, Vector2(-1, 0), false, false, false, true)
+	inp(p, Vector2(wdir.x, wdir.z), false, false, false, true)
 	await frames(30)
 	inp(p)
-	check(p.global_position.x > 16.25 and storage_cell(p.global_position), "dashing while pushing into the wall: still on this side")
+	check((p.global_position - wmid).dot(wdir) < -0.25 and room_here(p.global_position) == "storage", "dashing while pushing into the wall: still on this side")
 	# A closed sliding door (as on the train between stops) in the storage
 	# doorway: a dash at it stops; once it opens, you go through.
+	var kd := door_geo(kitchen_door)
+	var kmid: Vector3 = kd["mid"]
+	var kdir: Vector3 = kd["dir"]
 	var door := SlidingDoor.new()
 	door.grid = w.grid
 	door.door_type = "f3_test_door"
 	w.grid.set_locked("f3_test_door", true)
-	door.position = Vector3(16.0, 0, 4.5)
-	door.rotation.y = PI * 0.5
+	door.position = kmid
+	door.rotation.y = PI * 0.5 if absf(kdir.x) > 0.5 else 0.0
 	w.effects_root.add_child(door)
 	await frames(2)
-	stand(p, Vector3(15.3, 0, 4.5), Vector3(1, 0, 0))
+	stand(p, kmid - kdir * 0.7, kdir)
 	await frames(2)
-	inp(p, Vector2(1, 0), false, false, false, true)
+	inp(p, Vector2(kdir.x, kdir.z), false, false, false, true)
 	await frames(30)
 	inp(p)
-	check(p.global_position.x < 15.9, "dashing at a closed door stops at the door (x %.2f)" % p.global_position.x)
+	check((p.global_position - kmid).dot(kdir) < -0.1, "dashing at a closed door stops at the door (%.2f m short of it)" % -(p.global_position - kmid).dot(kdir))
 	w.grid.set_locked("f3_test_door", false)
 	await pframes(60)
-	stand(p, Vector3(15.3, 0, 4.5), Vector3(1, 0, 0))
+	stand(p, kmid - kdir * 0.7, kdir)
 	await frames(2)
-	inp(p, Vector2(1, 0), false, false, false, true)
+	inp(p, Vector2(kdir.x, kdir.z), false, false, false, true)
 	await frames(30)
 	inp(p)
-	check(p.global_position.x > 16.5, "  and through it once it's open")
+	check((p.global_position - kmid).dot(kdir) > 0.5, "  and through it once it's open")
 	door.queue_free()
 	# No dash while carrying furniture.
-	var f := spawn_fx(&"counter", Vector2i(18, 6), 0)
-	stand(p, Vector3(18.5, 0, 5.3), Vector3(0, 0, 1))
+	var f := spawn_fx(&"counter", acell(2, 4), 0)
+	stand(p, at(2.5, 3.3), Vector3(0, 0, 1))
 	await frames(2)
 	check(w.build.try_lift(p, f), "lifted a counter")
-	stand(p, Vector3(17.0, 0, 3.0), Vector3(1, 0, 0))
+	stand(p, at(1.0, 1.0), Vector3(1, 0, 0))
 	await frames(2)
 	inp(p, Vector2.ZERO, false, false, false, true)
 	await frames(1)
@@ -487,45 +568,58 @@ func t_sliding() -> void:
 	print("[sliding along counters]")
 	for deg in [15.0, 45.0]:
 		var a := deg_to_rad(deg)
-		var r: Array = await _walk(p, Vector3(10.4, 0, 7.5), Vector2(cos(a), sin(a)), Vector3(1, 0, 0), 14.3)
+		var r: Array = await _walk(p, Vector3(south_run[0] + 0.4, 0, south_z - 0.5), Vector2(cos(a), sin(a)), Vector3(1, 0, 0), south_run[1] + 0.3)
 		check(r[0] and r[2] >= 0.85 * PlayerCharacter.WALK_SPEED, "pushing %d° into the counter row: glides along it at %.2f m/s" % [int(deg), r[2]])
 		check(float(r[1]) >= 0.6 * PlayerCharacter.WALK_SPEED * 0.25, "  and never snags on a seam (worst quarter second: %.2f m)" % r[1])
 
 
 func t_doorways() -> void:
 	print("[doorways and corners]")
-	for case in [[4.12, 10.0], [4.88, -10.0], [4.08, 20.0]]:
+	# The storeroom door: 1.7 m before it, 1 m past it, crossing at 0.12, 0.88
+	# and 0.08 of the way across its opening.
+	var kd := door_geo(kitchen_door)
+	var kmid: Vector3 = kd["mid"]
+	var kdir: Vector3 = kd["dir"]
+	var kside: Vector3 = kd["side"]
+	for case in [[0.12, 10.0], [0.88, -10.0], [0.08, 20.0]]:
 		var a := deg_to_rad(case[1])
-		var r: Array = await _walk(p, Vector3(14.3, 0, case[0]), Vector2(cos(a), sin(a)), Vector3(1, 0, 0), 17.0)
-		check(r[0] and float(r[1]) >= 0.35 * PlayerCharacter.WALK_SPEED * 0.25 * cos(a), "through the storage door from z=%.2f at %d°: steady (worst quarter second %.2f m)" % [case[0], int(case[1]), r[1]])
+		var from: Vector3 = kmid - kdir * 1.7 + kside * (case[0] - 0.5)
+		var mv := Vector2(kdir.x, kdir.z) * cos(a) + Vector2(kside.x, kside.z) * sin(a)
+		var r: Array = await _walk(p, from, mv, kdir, kmid.dot(kdir) + 1.0)
+		check(r[0] and float(r[1]) >= 0.35 * PlayerCharacter.WALK_SPEED * 0.25 * cos(a), "through the storage door %.2f of the way across at %d°: steady (worst quarter second %.2f m)" % [case[0], int(case[1]), r[1]])
+	var dd := door_geo(dining_door)
+	var dmid: Vector3 = dd["mid"]
+	var ddir: Vector3 = dd["dir"]
+	var dside: Vector3 = dd["side"]
 	var a2 := deg_to_rad(10.0)
-	var r2: Array = await _walk(p, Vector3(7.3, 0, 3.1), Vector2(cos(a2), sin(a2)), Vector3(1, 0, 0), 9.7)
+	var mv2 := Vector2(ddir.x, ddir.z) * cos(a2) + Vector2(dside.x, dside.z) * sin(a2)
+	var r2: Array = await _walk(p, dmid - ddir * 1.7 + dside * (0.1 - 0.5), mv2, ddir, dmid.dot(ddir) + 0.7)
 	check(r2[0] and float(r2[1]) >= 0.35 * PlayerCharacter.WALK_SPEED * 0.25, "through the kitchen's swing door at a shallow angle (worst %.2f m)" % r2[1])
 	# Two players crossing in the doorway get past each other.
-	stand(p, Vector3(14.2, 0, 4.5), Vector3(1, 0, 0))
-	stand(p2, Vector3(17.8, 0, 4.5), Vector3(-1, 0, 0))
+	stand(p, kmid - kdir * 1.8, kdir)
+	stand(p2, kmid + kdir * 1.8, -kdir)
 	await frames(2)
 	var both := false
 	for i in 120:
-		inp(p, Vector2(1, 0))
-		inp(p2, Vector2(-1, 0))
+		inp(p, Vector2(kdir.x, kdir.z))
+		inp(p2, -Vector2(kdir.x, kdir.z))
 		await frames(1)
-		if p.global_position.x > 17.0 and p2.global_position.x < 15.0:
+		if (p.global_position - kmid).dot(kdir) > 1.0 and (p2.global_position - kmid).dot(kdir) < -1.0:
 			both = true
 			break
 	inp(p)
 	inp(p2)
 	check(both, "two players crossing in a doorway both get through")
 	# Someone working is never shoved off their counter.
-	var board := spawn_fx(&"cutting_board", Vector2i(17, 6), 2)
+	var board := spawn_fx(&"cutting_board", acell(1, 4), 2)
 	var veg := w.spawn_item(&"lettuce", {}, {"slot": [board.net_id, 0]})
-	stand(p, Vector3(17.5, 0, 5.62), Vector3(0, 0, 1))
+	stand(p, at(1.5, 3.62), Vector3(0, 0, 1))
 	await frames(3)
 	var home := p.global_position
 	var drift := 0.0
 	var stayed := true
 	inp(p, Vector2.ZERO, false, true)
-	stand(p2, Vector3(16.3, 0, 5.6), Vector3(1, 0, 0))
+	stand(p2, at(0.3, 3.6), Vector3(1, 0, 0))
 	for i in 50:
 		inp(p2, Vector2(1, 0) if (i / 25) % 2 == 0 else Vector2(-1, 0))
 		await frames(1)
@@ -547,8 +641,8 @@ func t_rule1_highlight_is_target() -> void:
 	print("[rule 1: the highlighted target is the one acted on]")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4242
-	for x in [10, 12, 14]:
-		var f := w.grid.fixture_at(Vector2i(x, 8))
+	for x in range(south_run[0], south_run[1] + 1):
+		var f := w.grid.fixture_at(Vector2i(x, south_z))
 		if f and f.primary_slot() and f.primary_slot().item:
 			w.despawn(f.primary_slot().item)
 	var acted := 0
@@ -556,7 +650,7 @@ func t_rule1_highlight_is_target() -> void:
 	for trial in 60:
 		give(p, &"tomato" if trial % 3 != 0 else &"dishware")
 		var ang := deg_to_rad(rng.randf_range(-75.0, 75.0))
-		stand(p, Vector3(rng.randf_range(10.4, 14.5), 0, rng.randf_range(6.9, 7.6)), Vector3(sin(ang), 0, cos(ang)))
+		stand(p, Vector3(rng.randf_range(south_run[0] + 0.4, south_run[1] + 0.5), 0, rng.randf_range(south_z - 1.1, south_z - 0.4)), Vector3(sin(ang), 0, cos(ang)))
 		await frames(2)
 		_acts.clear()
 		var pressed_at := rng.randi_range(0, 4)
@@ -579,12 +673,15 @@ func t_rule1_highlight_is_target() -> void:
 	check(mismatches == 0, "every one acted on the target highlighted when it was pressed (%d mismatches)" % mismatches)
 	clear_hands(p)
 	# Network seam: the target a client saw is used when it still makes sense.
-	var a1 := spawn_fx(&"counter", Vector2i(17, 2), 0)
-	var b1 := spawn_fx(&"counter", Vector2i(18, 2), 0)
-	var far := w.grid.fixture_at(Vector2i(9, 0))
+	var a1 := spawn_fx(&"counter", acell(1, 0), 0)
+	var b1 := spawn_fx(&"counter", acell(2, 0), 0)
+	var far: Fixture = null   # a counter well out of reach from where p2 stands
+	for f in w.grid.fixtures_of(&"counter"):
+		if f != a1 and f != b1 and (far == null or (f as Fixture).global_position.distance_to(at(1.45, 1.35)) > far.global_position.distance_to(at(1.45, 1.35))):
+			far = f
 	var dev := p2.device
 	p2.device = -1   # seen from the host, a remote player
-	stand(p2, Vector3(17.45, 0, 3.35), Vector3(0, 0, -1))
+	stand(p2, at(1.45, 1.35), Vector3(0, 0, -1))
 	var tom := give(p2, &"tomato")
 	await frames(3)
 	check(w.interaction.target_of(p2) == a1, "the host highlights the counter in front of the remote player")
@@ -606,8 +703,8 @@ func t_rule1_highlight_is_target() -> void:
 
 func t_rule2_buffer() -> void:
 	print("[rule 2: 150 ms input buffer]")
-	var counter := spawn_fx(&"counter", Vector2i(18, 2), 0)
-	var start := Vector3(18.5, 0, 6.6)
+	var counter := spawn_fx(&"counter", acell(2, 0), 0)
+	var start := at(2.5, 4.6)
 	var mv := Vector2(0, -1)
 	var first: int = await steps_until(p, start, Vector3(0, 0, -1), mv, func(): return w.interaction.target_of(p) == counter)
 	check(first > 8, "walking up to a counter: it is highlighted after %d frames" % first)
@@ -646,7 +743,7 @@ func t_rule2_buffer() -> void:
 	check(p.held() is FoodItem and crate.count == 4, "USE pressed 100 ms early takes one from the crate")
 	# Standing still, nothing to wait for: a drop happens at once.
 	var tom2 := give(p, &"tomato")
-	stand(p, Vector3(17.5, 0, 5.0), Vector3(0, 0, 1))
+	stand(p, at(1.5, 3.0), Vector3(0, 0, 1))
 	await frames(3)
 	inp(p, Vector2.ZERO, true)
 	await frames(1)
@@ -664,17 +761,17 @@ func t_rule2_buffer() -> void:
 func t_rule3_stable_targeting() -> void:
 	print("[rule 3: stable targeting]")
 	clear_hands(p)
-	var a := spawn_fx(&"counter", Vector2i(17, 2), 0)
-	var b := spawn_fx(&"counter", Vector2i(18, 2), 0)
+	var a := spawn_fx(&"counter", acell(1, 0), 0)
+	var b := spawn_fx(&"counter", acell(2, 0), 0)
 	w.spawn_item(&"dishware", {"p": 1}, {"slot": [a.net_id, 0]})
 	w.spawn_item(&"dishware", {"p": 1}, {"slot": [b.net_id, 0]})
 	# Facing wins over nearness.
-	var at := Vector3(17.62, 0, 3.3)
-	stand(p, at, Vector3(18.5, 0, 2.5) - at)
+	var near_a := at(1.62, 1.3)
+	stand(p, near_a, at(2.5, 0.5) - near_a)
 	await frames(3)
-	check(at.distance_to(a.global_position) < at.distance_to(b.global_position) and w.interaction.target_of(p) == b, "the counter you face wins, even when the other is nearer")
+	check(near_a.distance_to(a.global_position) < near_a.distance_to(b.global_position) and w.interaction.target_of(p) == b, "the counter you face wins, even when the other is nearer")
 	# Ties go to the one targeted last.
-	var seam := Vector3(18.0, 0, 3.35)
+	var seam := at(2.0, 1.35)
 	for pair in [[a, -12.0], [b, 12.0]]:
 		var d := deg_to_rad(pair[1])
 		stand(p, seam, Vector3(sin(d), 0, -cos(d)))
@@ -715,8 +812,13 @@ func t_rule3_stable_targeting() -> void:
 func t_rule4_walls() -> void:
 	print("[rule 4: nothing through walls]")
 	var tom := give(p, &"tomato")
-	stand(p2, Vector3(15.4, 0, 2.5), Vector3(1, 0, 0))
-	stand(p, Vector3(16.45, 0, 2.5), Vector3(-1, 0, 0))
+	# The wall between the storeroom and the kitchen: one player against it on
+	# the storeroom side, a teammate just behind it in the kitchen.
+	var wl := _storage_wall_spot()
+	var wl_mid: Vector3 = wl["mid"]
+	var wl_dir: Vector3 = wl["dir"]
+	stand(p2, wl_mid + wl_dir * 0.6, -wl_dir)
+	stand(p, wl_mid - wl_dir * 0.45, wl_dir)
 	await frames(3)
 	var t := w.interaction.target_of(p)
 	check(t == null or not (t is Fixture) or storage_cell((t as Fixture).global_position), "standing against the kitchen wall, nothing in the kitchen is highlighted")
@@ -732,7 +834,7 @@ func t_rule4_walls() -> void:
 
 func t_rule5_put_down() -> void:
 	print("[rule 5: put-down never destroys]")
-	var c := Vector3(18.0, 0, 4.4)
+	var c := at(2.0, 2.4)
 	stand(p, c, Vector3(1, 0, 0))
 	var clutter := [w.spawn_item(&"dishware", {"p": 1}, {"floor": [c.x, 0.0, c.z, 0.0]})]
 	for ring in [[0.45, 8], [0.8, 12], [1.1, 14]]:
@@ -766,13 +868,19 @@ func t_rule5_put_down() -> void:
 
 func t_rule6_bin() -> void:
 	print("[rule 6: destructive actions are deliberate and announced]")
-	var bin := w.grid.fixture_at(Vector2i(13, 8))
+	# The kitchen's bin, with a counter on its left (the side that is still
+	# part of the counter row), and the spot a step in front of it.
+	var bin: Fixture = w.grid.fixtures_of(&"trash_bin")[0]
 	var tb := bin.get_component("TrashBin") as TrashBin
-	var left := w.grid.fixture_at(Vector2i(12, 8))
+	var left := w.grid.fixture_at(bin.cell + Vector2i(-1, 0))
+	check(left != null and left.def_id == &"counter" and left.primary_slot() != null, "the bin has a counter beside it (%s)" % str(left.def_id if left else null))
 	if left.primary_slot().item:
 		w.despawn(left.primary_slot().item)
+	var front := -bin.front_vec()   # looking at the bin
+	var at_bin := bin.global_position + bin.front_vec() * 1.15
+	at_bin.y = 0.0
 	var tom := give(p, &"tomato")
-	stand(p, Vector3(13.5, 0, 7.35), Vector3(0, 0, 1))
+	stand(p, at_bin, front)
 	await frames(3)
 	var h := w.interaction.hint_for(p)
 	check(w.interaction.target_of(p) == bin, "facing the bin, it is highlighted")
@@ -792,10 +900,10 @@ func t_rule6_bin() -> void:
 	check(p.held() == null and tb.fill == fill + 1, "holding GRAB for about a third of a second throws it away")
 	# A buffered press never goes in the bin (a bin on its own: nothing else
 	# to put the tomato on, so the press really waits).
-	var lone := spawn_fx(&"trash_bin", Vector2i(18, 2), 0)
+	var lone := spawn_fx(&"trash_bin", acell(2, 0), 0)
 	var ltb := lone.get_component("TrashBin") as TrashBin
 	var tom2 := give(p, &"tomato")
-	var start := Vector3(18.5, 0, 5.6)
+	var start := at(2.5, 3.6)
 	var first: int = await steps_until(p, start, Vector3(0, 0, -1), Vector2(0, -1), func(): return w.interaction.target_of(p) == lone)
 	stand(p, start, Vector3(0, 0, -1))
 	await frames(2)
@@ -809,7 +917,7 @@ func t_rule6_bin() -> void:
 	await frames(2)
 	check(first > 4 and early_shown != lone and p.held() == tom2 and ltb.fill == 0, "GRAB pressed while walking up to a bin doesn't throw the tomato away")
 	# Between the bin and a counter, the counter wins.
-	stand(p, Vector3(13.02, 0, 7.35), Vector3(0, 0, 1))
+	stand(p, Vector3(bin.cell.x + 0.02, 0, at_bin.z), front)
 	await frames(3)
 	check(w.interaction.target_of(p) == left, "standing between the bin and a counter, the counter is highlighted")
 	await press(p, "grab")
@@ -817,7 +925,7 @@ func t_rule6_bin() -> void:
 	# Not destructive: spoiled food goes straight in.
 	var bad := give(p, &"tomato")
 	bad.spoil()
-	stand(p, Vector3(13.5, 0, 7.35), Vector3(0, 0, 1))
+	stand(p, at_bin, front)
 	await frames(3)
 	await press(p, "grab")
 	check(p.held() == null and tb.fill == fill + 2, "spoiled food needs no hold: one press bins it")
@@ -845,10 +953,10 @@ func t_rule6_bin() -> void:
 func t_rule7_hold_work() -> void:
 	print("[rule 7: hold-to-work keeps its progress]")
 	clear_hands(p)
-	var board := spawn_fx(&"cutting_board", Vector2i(17, 6), 2)
+	var board := spawn_fx(&"cutting_board", acell(1, 4), 2)
 	var veg: FoodItem = w.spawn_item(&"lettuce", {}, {"slot": [board.net_id, 0]})
 	var work := veg.def.chop_work
-	stand(p, Vector3(17.5, 0, 5.62), Vector3(0, 0, 1))
+	stand(p, at(1.5, 3.62), Vector3(0, 0, 1))
 	await frames(3)
 	check(w.interaction.target_of(p) == board, "facing the cutting board")
 	var half := int(round(work * 0.5 * 60.0))
@@ -865,7 +973,7 @@ func t_rule7_hold_work() -> void:
 	await frames(3)
 	var t0 := 0
 	inp(p, Vector2.ZERO, false, true)
-	stand(p2, Vector3(16.4, 0, 5.55), Vector3(1, 0, 0))
+	stand(p2, at(0.4, 3.55), Vector3(1, 0, 0))
 	var on_board := true
 	var done := false
 	for i in 120:
@@ -884,7 +992,7 @@ func t_rule7_hold_work() -> void:
 	check(on_board, "  and the work never jumps to anything else")
 	# Toggle mode: one tap works to the end; another tap stops it.
 	Settings.set_value("input_toggle_hold", true)
-	stand(p, Vector3(17.5, 0, 5.62), Vector3(0, 0, 1))
+	stand(p, at(1.5, 3.62), Vector3(0, 0, 1))
 	if board.primary_slot().item:
 		w.despawn(board.primary_slot().item)
 	veg = w.spawn_item(&"lettuce", {}, {"slot": [board.net_id, 0]})
@@ -914,8 +1022,8 @@ func t_coop_verbs() -> void:
 	print("[co-op verbs]")
 	# Into a teammate's empty hands.
 	var tom := give(p, &"tomato")
-	stand(p, Vector3(16.8, 0, 4.5), Vector3(1, 0, 0))
-	stand(p2, Vector3(19.0, 0, 4.75), Vector3(-1, 0, 0))
+	stand(p, at(0.8, 2.5), Vector3(1, 0, 0))
+	stand(p2, at(3.0, 2.75), Vector3(-1, 0, 0))
 	await frames(3)
 	check(String(w.interaction.hint_for(p).get("alt", "")) == "Toss to %s" % p2.player_name, "with a teammate ahead the hint says \"Toss to %s\"" % p2.player_name)
 	await press(p, "alt")
@@ -924,46 +1032,46 @@ func t_coop_verbs() -> void:
 	clear_hands(p2)
 	park(p2)
 	# Onto a free counter.
-	var ctr := spawn_fx(&"counter", Vector2i(19, 2), 0)
+	var ctr := spawn_fx(&"counter", acell(3, 0), 0)
 	tom = give(p, &"tomato")
-	stand(p, Vector3(16.8, 0, 2.5), Vector3(1, 0, 0))
+	stand(p, at(0.8, 0.5), Vector3(1, 0, 0))
 	await frames(3)
 	await press(p, "alt")
 	check(tom.slot != null and tom.slot.owner_entity == ctr, "with a free counter ahead it lands on the counter")
 	# A hot grill only when clearly aimed at.
-	var grill := spawn_fx(&"grill", Vector2i(19, 2), 3)
+	var grill := spawn_fx(&"grill", acell(3, 0), 3)
 	var patty := give(p, &"patty")
 	var off := deg_to_rad(16.0)
-	stand(p, Vector3(16.8, 0, 2.5), Vector3(cos(off), 0, sin(off)))
+	stand(p, at(0.8, 0.5), Vector3(cos(off), 0, sin(off)))
 	await frames(3)
 	await press(p, "alt")
 	check(patty.is_loose(), "a raw patty tossed near (not at) the grill lands on the floor")
 	patty = give(p, &"patty")
-	stand(p, Vector3(16.8, 0, 2.5), Vector3(1, 0, 0))
+	stand(p, at(0.8, 0.5), Vector3(1, 0, 0))
 	await frames(3)
 	await press(p, "alt")
 	check(patty.slot != null and patty.slot.owner_entity == grill, "aimed straight at it, onto the grill")
 	# Never into the bin.
-	var tb := spawn_fx(&"trash_bin", Vector2i(19, 2), 3)
+	var tb := spawn_fx(&"trash_bin", acell(3, 0), 3)
 	tom = give(p, &"tomato")
-	stand(p, Vector3(16.8, 0, 2.5), Vector3(1, 0, 0))
+	stand(p, at(0.8, 0.5), Vector3(1, 0, 0))
 	await frames(3)
 	await press(p, "alt")
 	check(is_instance_valid(tom) and tom.is_loose() and (tb.get_component("TrashBin") as TrashBin).fill == 0, "tossed straight at a bin, it lands on the floor in front of it")
 	# Nothing ahead: the floor at range.
 	tom = give(p, &"tomato")
-	stand(p, Vector3(16.8, 0, 5.5), Vector3(1, 0, 0))
+	stand(p, at(0.8, 3.5), Vector3(1, 0, 0))
 	await frames(3)
 	await press(p, "alt")
-	var d := flat(tom.global_position - Vector3(16.8, 0, 5.5)).length()
+	var d := flat(tom.global_position - at(0.8, 3.5)).length()
 	check(tom.is_loose() and d > 1.5 and d < 2.6, "with nothing ahead it lands on the floor %.1f m away" % d)
 	var crate := w.spawn_crate(&"supply_tomatoes", 3, {"none": true})
 	clear_hands(p)
 	p.hold(crate)
-	stand(p, Vector3(16.8, 0, 5.5), Vector3(1, 0, 0))
+	stand(p, at(0.8, 3.5), Vector3(1, 0, 0))
 	await frames(3)
 	await press(p, "alt")
-	check(crate.is_loose() and flat(crate.global_position - Vector3(16.8, 0, 5.5)).length() <= 2.3, "a heavy crate doesn't go as far")
+	check(crate.is_loose() and flat(crate.global_position - at(0.8, 3.5)).length() <= 2.3, "a heavy crate doesn't go as far")
 	# Ping with empty hands: seen by everyone, not spammable.
 	clear_hands(p)
 	await frames(30)
@@ -976,8 +1084,8 @@ func t_coop_verbs() -> void:
 	await press(p, "alt")
 	check(_pings == n + 2, "  a moment later it works again")
 	# Build mode: ALT rotates what you carry.
-	var f := spawn_fx(&"counter", Vector2i(18, 6), 0)
-	stand(p, Vector3(18.5, 0, 5.3), Vector3(0, 0, 1))
+	var f := spawn_fx(&"counter", acell(2, 4), 0)
+	stand(p, at(2.5, 3.3), Vector3(0, 0, 1))
 	await frames(3)
 	w.build.try_lift(p, f)
 	var r0 := f.rot
@@ -1024,7 +1132,7 @@ func t_devices() -> void:
 	Inputs.p1_confirmed = false
 	# In game, unconfirmed: the first device to press a button owns player one.
 	clear_hands(p)
-	stand(p, Vector3(18.0, 0, 4.5), Vector3(1, 0, 0))
+	stand(p, at(2.0, 2.5), Vector3(1, 0, 0))
 	p.input_override = false
 	var n := w.players().size()
 	await _pad_button(6, JOY_BUTTON_A, true)
@@ -1053,7 +1161,7 @@ func t_devices() -> void:
 		return
 	check(p3.held() == null and bait.is_loose(), "  the press that joined doesn't also grab what's in front of them")
 	w.despawn(bait)
-	stand(p3, Vector3(17.5, 0, 3.0), Vector3(1, 0, 0))
+	stand(p3, at(1.5, 1.0), Vector3(1, 0, 0))
 	# A tap of Back toggles the overview; holding it leaves.
 	var ov := w.camera.overview
 	await _pad_button(8, JOY_BUTTON_BACK, true)
@@ -1222,7 +1330,7 @@ func t_controls_panel() -> void:
 func t_hints() -> void:
 	print("[hints]")
 	clear_hands(p)
-	stand(p, Vector3(18.0, 0, 4.5), Vector3(1, 0, 0))
+	stand(p, at(2.0, 2.5), Vector3(1, 0, 0))
 	await frames(3)
 	var h := w.interaction.hint_for(p)
 	var parts := PlayerChip.parts_for(h, false)
@@ -1230,9 +1338,9 @@ func t_hints() -> void:
 	for pt in parts:
 		names.push_back(pt[0])
 	check(h.get("idle", false) and "dash" in names and "alt" in names, "nothing in reach: the panel still shows dash and ping %s" % str(names))
-	var board := spawn_fx(&"cutting_board", Vector2i(17, 6), 2)
+	var board := spawn_fx(&"cutting_board", acell(1, 4), 2)
 	w.spawn_item(&"lettuce", {}, {"slot": [board.net_id, 0]})
-	stand(p, Vector3(17.5, 0, 5.62), Vector3(0, 0, 1))
+	stand(p, at(1.5, 3.62), Vector3(0, 0, 1))
 	await frames(3)
 	h = w.interaction.hint_for(p)
 	parts = PlayerChip.parts_for(h, false)
@@ -1276,7 +1384,7 @@ func t_rumble() -> void:
 	var got := []
 	var rec := func(dev, _weak, _strong): got.push_back(dev)
 	Inputs.rumbled.connect(rec)
-	stand(p2, Vector3(17.0, 0, 3.0), Vector3(1, 0, 0))
+	stand(p2, at(1.0, 1.0), Vector3(1, 0, 0))
 	await frames(2)
 	await press(p2, "dash", 1)
 	check(got.has(p2.device), "a controller player's dash gives a short buzz")
@@ -1289,7 +1397,7 @@ func t_rumble() -> void:
 	Events.order_served.emit(&"burger", 1.0, p2.global_position)
 	check(got.has(p2.device), "serving a dish buzzes the server's controller")
 	got.clear()
-	var grill := w.grid.fixture_at(Vector2i(10, 0))
+	var grill: Fixture = w.grid.fixtures_of(&"grill")[0]
 	var patty: FoodItem = w.spawn_item(&"patty", {}, {"slot": [grill.net_id, 0]})
 	var prof: CookProfile = patty.def.cook_profile
 	var bad := -1
@@ -1298,7 +1406,7 @@ func t_rumble() -> void:
 			bad = i
 			break
 	patty.cook = prof.stage_ends[bad - 1] - prof.rate * Difficulty.factor("overcook") * 0.6
-	stand(p2, Vector3(10.5, 0, 1.7), Vector3(0, 0, -1))
+	stand(p2, grill.global_position + grill.front_vec() * 1.2, -grill.front_vec())
 	var burned := false
 	for i in 240:
 		await frames(1)

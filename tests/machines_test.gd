@@ -9,6 +9,8 @@ extends Node
 ## Most checks run the simulation by hand (sim()), so they are exact and fast.
 ## Run: tools/dev/gd.sh test machines_test
 
+const TU := preload("res://tests/test_util.gd")
+
 var failures := 0
 var checks := 0
 var main: Node
@@ -17,6 +19,7 @@ var p: PlayerCharacter
 var _log: Array[String] = []
 
 ## The test area: the middle of the Main Street kitchen (x 10..15, z 2..7).
+## Tests that need a wall find it in the live floor plan (see test_util.gd).
 const AREA := Rect2i(10, 2, 6, 6)
 const E := 1   ## rot facing +X
 const S := 0   ## rot facing +Z
@@ -114,9 +117,9 @@ func sim_until(cond: Callable, limit: float, dt := 1.0 / 60.0) -> float:
 	return -1.0
 
 
-func clear() -> void:
-	for x in range(AREA.position.x, AREA.end.x):
-		for z in range(AREA.position.y, AREA.end.y):
+func clear(area := AREA) -> void:
+	for x in range(area.position.x, area.end.x):
+		for z in range(area.position.y, area.end.y):
 			var f := w.grid.fixture_at(Vector2i(x, z))
 			if f:
 				w.despawn(f)
@@ -290,51 +293,70 @@ func await_frames_model(f: Fixture) -> void:
 func t_walls_and_hatches() -> void:
 	print("[walls and hatches]")
 	clear()
-	# The kitchen's east wall: x 15 | x 16 (storage). No doorway at z 2.
-	check(w.grid.wall_between(Vector2i(15, 2), Vector2i(16, 2)), "there is a wall between the kitchen and the storeroom at z 2")
-	var old := w.grid.fixture_at(Vector2i(16, 2))
+	# The wall the kitchen shares with the storeroom, wherever the plan puts
+	# it: two places along it with a spot to stand a part on each side, the
+	# doorway excluded.
+	var pairs := TU.wall_pairs(w.grid, &"kitchen", &"storage")
+	check(pairs.size() >= 2, "the kitchen and the storeroom share a wall with room for two lines (%d spots, not counting the doorway)" % pairs.size())
+	if pairs.size() < 2:
+		return
+	var ka: Vector2i = pairs[0][0]   # kitchen side, a belt going out
+	var sa: Vector2i = pairs[0][1]
+	var kb: Vector2i = pairs[1][0]   # kitchen side, an arm taking from the storeroom
+	var sb: Vector2i = pairs[1][1]
+	var out_a := GameConst.rot_from_dir(sa - ka)
+	var in_b := GameConst.rot_from_dir(kb - sb)   # facing from the storeroom into the kitchen
+	var behind_b := kb + (kb - sb)                # the kitchen cell the arm puts things on
+	check(w.grid.wall_between(ka, sa), "there is a wall between the kitchen and the storeroom (%s | %s)" % [str(ka), str(sa)])
+	var old := w.grid.fixture_at(sa)
 	if old:
 		w.despawn(old)
-	var belt := place(&"conveyor", Vector2i(15, 2), E)
-	var dst := w.spawn_fixture(&"counter", Vector2i(16, 2), 0)
+	var belt := place(&"conveyor", ka, out_a)
+	var dst := w.spawn_fixture(&"counter", sa, 0)
 	var bun := food(&"bun", belt)
 	sim(3.0)
 	check(item_on(belt) == bun and item_on(dst) == null, "a belt doesn't push through a wall")
 	check(lamp_of(belt) == Machine.Lamp.STOP and why(belt).begins_with("A wall is in the way"), "it says so: \"%s\"" % why(belt))
-	var arm := place(&"grabber", Vector2i(15, 3), W)   # takes from the storeroom side
-	var src := w.spawn_fixture(&"counter", Vector2i(16, 3), 0)
-	var dst2 := place(&"counter", Vector2i(14, 3), 0)
+	var arm := place(&"grabber", kb, in_b)   # takes from the storeroom side
+	old = w.grid.fixture_at(sb)
+	if old:
+		w.despawn(old)
+	var src := w.spawn_fixture(&"counter", sb, 0)
+	var dst2 := place(&"counter", behind_b, 0)
 	var egg := food(&"bun", src)
 	sim(4.0)
 	check(item_on(src) == egg and item_on(dst2) == null, "an arm doesn't reach through a wall")
 	check(why(arm).begins_with("A wall is in the way"), "and says so: \"%s\"" % why(arm))
 	# Fit hatches (as a player would, at the wall handles, in a calm phase).
 	var money := w.economy.money
-	check(w.build.toggle_hatch(Vector2i(15, 2), Vector2i(16, 2)), "fitted an item hatch")
+	check(w.build.toggle_hatch(ka, sa), "fitted an item hatch")
 	check(absf(w.economy.money - (money - BuildManager.HATCH_COST)) < 0.01, "for %s" % GameConst.money(BuildManager.HATCH_COST))
-	w.build.toggle_hatch(Vector2i(15, 3), Vector2i(16, 3))
-	check(w.grid.has_hatch(Vector2i(16, 2), Vector2i(15, 2)), "the hatch is part of the layout")
+	w.build.toggle_hatch(kb, sb)
+	check(w.grid.has_hatch(sa, ka), "the hatch is part of the layout")
 	check(w.grid.save_layout().has("hatches") and (w.grid.save_layout()["hatches"] as Array).size() == 2, "and saved with it")
-	check(w.grid.wall_between(Vector2i(15, 2), Vector2i(16, 2)), "people still can't walk through a hatch")
-	check(w.grid.line_crosses_wall(Vector3(15.5, 0, 2.5), Vector3(16.5, 0, 2.5)), "or reach through it")
+	check(w.grid.wall_between(ka, sa), "people still can't walk through a hatch")
+	check(w.grid.line_crosses_wall(GameConst.cell_center(ka), GameConst.cell_center(sa)), "or reach through it")
 	sim(2.0)
 	check(item_on(dst) == bun, "the belt passes its bun through the hatch")
 	check(item_on(dst2) == egg, "and the arm reaches through its hatch")
 	await_deferred()
 	var hn := w.machines.hatch_root()
 	check(hn != null and hn.get_child_count() == 2, "both hatches are drawn in the wall")
-	# The wall handle offers it with GRAB.
+	# The wall handle offers it with GRAB: on a stretch of the kitchen's outer
+	# wall, which has no hatch yet.
+	var outer := TU.outer_wall_pairs(w.grid, &"kitchen")
 	var h := WallHandle.new()
 	h.manager = w.build
-	h.a = Vector2i(15, 5)
-	h.b = Vector2i(16, 5)
+	h.a = outer[0][0] if not outer.is_empty() else Vector2i.ZERO
+	h.b = outer[0][1] if not outer.is_empty() else Vector2i.ZERO
 	w.effects_root.add_child(h)
 	var q := h.interact_query(p, GameConst.Verb.GRAB)
 	check(String(q.get("label", "")).begins_with("Fit an item hatch"), "the wall handle offers a hatch: \"%s\"" % q.get("label", ""))
 	h.queue_free()
-	w.build.toggle_hatch(Vector2i(15, 2), Vector2i(16, 2))
-	check(not w.grid.has_hatch(Vector2i(15, 2), Vector2i(16, 2)), "and a hatch can be taken out again")
-	for f in [dst, src]:
+	w.build.toggle_hatch(ka, sa)
+	check(not w.grid.has_hatch(ka, sa), "and a hatch can be taken out again")
+	w.build.toggle_hatch(kb, sb)
+	for f in [dst, src, belt, arm, dst2]:
 		w.despawn(f)
 	clear()
 
@@ -688,42 +710,50 @@ func t_full_line() -> void:
 
 func t_conservation() -> void:
 	print("[conservation]")
-	clear()
+	# The layout below was drawn with its east column on x 15. Slide it so that
+	# column stands against the kitchen's east wall, wherever that is: a belt
+	# in it can then go out through a hatch, and the one beside it into the bare
+	# wall. (Past that wall, beside the storeroom, there is no room: the
+	# counters out there are just places for things to land.)
+	var ox := (TU.room_rect(w.grid, &"kitchen").end.x - 1) - (AREA.end.x - 1)
+	var area := Rect2i(AREA.position + Vector2i(ox, 0), AREA.size)
+	clear(area)
 	seed(4242)
 	# A loop of belts round the area, with things branching off and merging
 	# back in, a crossing, a hopper topping it up, a belt into a bare wall,
 	# one through a hatch, arms in between and food scattered everywhere.
 	var layout := [
-		[&"conveyor", 10, 2, E], [&"conveyor", 11, 2, E], [&"splitter", 12, 2, E], [&"conveyor", 13, 2, E], [&"conveyor", 14, 2, S],
-		[&"splitter", 14, 3, S], [&"belt_bridge", 14, 4, S], [&"conveyor", 14, 5, S], [&"conveyor", 14, 6, W],
-		[&"conveyor", 13, 6, W], [&"conveyor", 12, 6, W], [&"conveyor", 11, 6, W], [&"conveyor", 10, 6, N],
-		[&"conveyor", 10, 5, N], [&"conveyor", 10, 4, N], [&"conveyor", 10, 3, N],
-		[&"conveyor", 12, 3, S], [&"sorter", 12, 4, S], [&"conveyor", 12, 5, S], [&"conveyor", 11, 4, W],
-		[&"grabber", 11, 3, N], [&"hopper", 13, 3, S], [&"conveyor", 13, 4, S], [&"buffer_shelf", 13, 5, S],
-		[&"counter", 15, 2, 0], [&"grabber", 15, 3, S], [&"conveyor", 15, 4, W], [&"conveyor", 15, 5, E],
-		[&"conveyor", 15, 6, E], [&"cold_hopper", 15, 7, N], [&"counter", 14, 7, 0], [&"counter", 13, 7, 0],
-		[&"long_arm", 12, 7, W], [&"conveyor", 11, 7, N], [&"counter", 10, 7, 0], [&"smart_arm", 11, 5, S],
+		[&"conveyor", 10 + ox, 2, E], [&"conveyor", 11 + ox, 2, E], [&"splitter", 12 + ox, 2, E], [&"conveyor", 13 + ox, 2, E], [&"conveyor", 14 + ox, 2, S],
+		[&"splitter", 14 + ox, 3, S], [&"belt_bridge", 14 + ox, 4, S], [&"conveyor", 14 + ox, 5, S], [&"conveyor", 14 + ox, 6, W],
+		[&"conveyor", 13 + ox, 6, W], [&"conveyor", 12 + ox, 6, W], [&"conveyor", 11 + ox, 6, W], [&"conveyor", 10 + ox, 6, N],
+		[&"conveyor", 10 + ox, 5, N], [&"conveyor", 10 + ox, 4, N], [&"conveyor", 10 + ox, 3, N],
+		[&"conveyor", 12 + ox, 3, S], [&"sorter", 12 + ox, 4, S], [&"conveyor", 12 + ox, 5, S], [&"conveyor", 11 + ox, 4, W],
+		[&"grabber", 11 + ox, 3, N], [&"hopper", 13 + ox, 3, S], [&"conveyor", 13 + ox, 4, S], [&"buffer_shelf", 13 + ox, 5, S],
+		[&"counter", 15 + ox, 2, 0], [&"grabber", 15 + ox, 3, S], [&"conveyor", 15 + ox, 4, W], [&"conveyor", 15 + ox, 5, E],
+		[&"conveyor", 15 + ox, 6, E], [&"cold_hopper", 15 + ox, 7, N], [&"counter", 14 + ox, 7, 0], [&"counter", 13 + ox, 7, 0],
+		[&"long_arm", 12 + ox, 7, W], [&"conveyor", 11 + ox, 7, N], [&"counter", 10 + ox, 7, 0], [&"smart_arm", 11 + ox, 5, S],
 	]
 	var fx := {}
 	for r in layout:
 		fx[Vector2i(r[1], r[2])] = place(r[0], Vector2i(r[1], r[2]), r[3])
-	check(fx.size() == AREA.get_area(), "a messy layout of %d parts filling the area" % fx.size())
-	mach(fx[Vector2i(12, 4)]).set_filter("tomato")
-	mach(fx[Vector2i(11, 5)]).set_filter("bun")
-	w.spawn_crate(&"supply_potatoes", 8, {"slot": [fx[Vector2i(13, 3)].net_id, 0]})
-	w.spawn_crate(&"supply_tomatoes", 5, {"slot": [fx[Vector2i(15, 2)].net_id, 0]})
-	w.spawn_crate(&"supply_lettuce", 4, {"slot": [fx[Vector2i(15, 7)].net_id, 0]})
-	w.spawn_item(&"dishware", {"p": 1}, {"slot": [fx[Vector2i(14, 7)].net_id, 0]})
-	food(&"potato", fx[Vector2i(13, 7)])
-	food(&"bun", fx[Vector2i(15, 5)])
+	check(fx.size() == area.get_area(), "a messy layout of %d parts filling the area" % fx.size())
+	mach(fx[Vector2i(12 + ox, 4)]).set_filter("tomato")
+	mach(fx[Vector2i(11 + ox, 5)]).set_filter("bun")
+	w.spawn_crate(&"supply_potatoes", 8, {"slot": [fx[Vector2i(13 + ox, 3)].net_id, 0]})
+	w.spawn_crate(&"supply_tomatoes", 5, {"slot": [fx[Vector2i(15 + ox, 2)].net_id, 0]})
+	w.spawn_crate(&"supply_lettuce", 4, {"slot": [fx[Vector2i(15 + ox, 7)].net_id, 0]})
+	w.spawn_item(&"dishware", {"p": 1}, {"slot": [fx[Vector2i(14 + ox, 7)].net_id, 0]})
+	food(&"potato", fx[Vector2i(13 + ox, 7)])
+	food(&"bun", fx[Vector2i(15 + ox, 5)])
 	# Out through a hatch to a counter in the storeroom; a bare wall next to it.
-	for c in [Vector2i(16, 5), Vector2i(16, 6)]:
+	var wall_x := area.end.x   # the first cell past the wall
+	for c in [Vector2i(wall_x, 5), Vector2i(wall_x, 6)]:
 		var o := w.grid.fixture_at(c)
 		if o:
 			w.despawn(o)
-	var store := w.spawn_fixture(&"counter", Vector2i(16, 6), 0)
-	var wall_side := w.spawn_fixture(&"counter", Vector2i(16, 5), 0)
-	w.build.toggle_hatch(Vector2i(15, 6), Vector2i(16, 6))
+	var store := w.spawn_fixture(&"counter", Vector2i(wall_x, 6), 0)
+	var wall_side := w.spawn_fixture(&"counter", Vector2i(wall_x, 5), 0)
+	w.build.toggle_hatch(Vector2i(wall_x - 1, 6), Vector2i(wall_x, 6))
 	var foods := [&"tomato", &"potato", &"bun", &"lettuce", &"tomato_sliced", &"fries"]
 	for c in fx:
 		var f: Fixture = fx[c]
@@ -752,7 +782,7 @@ func t_conservation() -> void:
 	var on_floor := 0
 	for it in w.loose_items():
 		var c := GameConst.world_to_cell((it as Item).global_position)
-		if AREA.has_point(c):
+		if area.has_point(c):
 			on_floor += 1
 	check(on_floor == 0, "and nothing was dropped on the floor (%d)" % on_floor)
 	check(item_on(store) != null and item_on(wall_side) == null, "things left through the hatch, none through the wall")
@@ -761,10 +791,10 @@ func t_conservation() -> void:
 		if lit.has(m.lamp):
 			lit[m.lamp] += 1
 	print("  (lamps at the end: %d green, %d amber, %d red)" % [lit[Machine.Lamp.GO], lit[Machine.Lamp.WAIT], lit[Machine.Lamp.STOP]])
-	w.build.toggle_hatch(Vector2i(15, 6), Vector2i(16, 6))
+	w.build.toggle_hatch(Vector2i(wall_x - 1, 6), Vector2i(wall_x, 6))
 	w.despawn(store)
 	w.despawn(wall_side)
-	clear()
+	clear(area)
 
 
 func t_blueprints() -> void:
