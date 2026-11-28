@@ -121,16 +121,17 @@ func _client() -> void:
 		if p.is_local():
 			me = p
 	var start := me.global_position if me else Vector3.ZERO
+	var dir := _free_dir(me) if me else Vector3.ZERO
 	if role == "a":
 		Net.request("standing", ["supply_beef", 2])
 	else:
 		Net.request("auto_order", ["supply_beef", true])
-		# Walk two metres, a little each frame.
+		# Walk two metres where nothing is in the way, a little each frame.
 		if me:
 			me.input_override = true
 			me.set_input(Vector2.ZERO, false, false, false, false)
 			for i in 40:
-				me.global_position += Vector3(0.05, 0, 0)
+				me.global_position += dir * 0.05
 				await get_tree().physics_frame
 	await _wait_step("check", 20.0)
 	var players := w.players()
@@ -147,10 +148,10 @@ func _client() -> void:
 	if other == null: fail("the other joiner's player isn't here")
 	if int(w.deliveries.order.get(&"supply_beef", 0)) != 2: fail("client A's order didn't reach everyone")
 	if not w.deliveries.is_auto(&"supply_beef"): fail("client B's auto order didn't reach everyone")
-	if role == "a" and other and absf(other.global_position.x - (_spawn_x(other))) < 1.5:
-		fail("client B's walk wasn't seen here (x %.2f)" % other.global_position.x)
-	if role == "b" and me and me.global_position.distance_to(start + Vector3(2, 0, 0)) > 0.3:
-		fail("our walk was corrected (%.2f m off)" % me.global_position.distance_to(start + Vector3(2, 0, 0)))
+	if role == "a" and other and other.global_position.distance_to(_spawn(other)) < 1.5:
+		fail("client B's walk wasn't seen here (%.2f m from its spawn)" % other.global_position.distance_to(_spawn(other)))
+	if role == "b" and me and me.global_position.distance_to(start + dir * 2.0) > 0.3:
+		fail("our walk was corrected (%.2f m off, going %s)" % [me.global_position.distance_to(start + dir * 2.0), dir])
 	t = 0.0
 	while ended.is_empty() and t < 15.0:
 		await wait(0.2)
@@ -163,10 +164,30 @@ func _client() -> void:
 	_finish()
 
 
-## Where the host spawned a player (GameWorld._player_spawn).
-func _spawn_x(p: PlayerCharacter) -> float:
-	var c := w.grid.street_point("player_spawn", Vector2i(12, 4))
-	return GameConst.cell_center(c).x + (p.player_index % 3 - 1) * 0.8
+## Where the host spawned a player.
+func _spawn(p: PlayerCharacter) -> Vector3:
+	return w._player_spawn(p.player_index)
+
+
+## A direction to walk three metres in without meeting a wall, a fixture or
+## another player (who joins first, and so stands where, varies).
+func _free_dir(me: PlayerCharacter) -> Vector3:
+	var from := me.global_position
+	for d in [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]:
+		var ok := true
+		var prev := GameConst.world_to_cell(from)
+		for i in range(1, 4):
+			var c := GameConst.world_to_cell(from + d * float(i))
+			if not w.grid.walkable(c) or (c != prev and w.grid.wall_between(prev, c)):
+				ok = false
+				break
+			prev = c
+		for p in w.players():
+			if p != me and Geometry3D.get_closest_point_to_segment(p.global_position, from, from + d * 3.0).distance_to(p.global_position) < 1.0:
+				ok = false
+		if ok:
+			return d
+	return Vector3(0, 0, 1)
 
 
 func _read_b() -> void:
