@@ -23,7 +23,7 @@ var _roof_sig := -1
 var _check_t := 0.0
 var _extent := -1.0
 
-const RAIN_AMOUNT := [450, 900, 1500, 2100]
+const RAIN_AMOUNT := [600, 1200, 2000, 2800]
 
 
 ## What today's story makes the weather in this world ("" for none).

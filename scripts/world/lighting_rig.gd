@@ -293,7 +293,7 @@ func _apply(s: Dictionary) -> void:
 	var sun_col: Color = (s["sun_color"] as Color).lerp(Color("c8d0dc"), 0.55 * rain_k).lerp(Color("fff1c9"), 0.35 * heat_k)
 	sun_col = sun_col.lerp(Color("ffa94d"), 0.6 * flare_k)
 	sun.light_color = sun_col
-	sun.light_energy = float(s["sun_energy"]) * daylight * lerpf(1.0, 0.42, rain_k) * lerpf(1.0, 1.22, heat_k) * (1.0 + 0.7 * flare_k)
+	sun.light_energy = float(s["sun_energy"]) * daylight * lerpf(1.0, 0.42, rain_k) * lerpf(1.0, 1.22, heat_k) * (1.0 + 0.45 * flare_k)
 	sun.shadow_opacity = lerpf(1.0, 0.55, rain_k)
 	sun.rotation_degrees = Vector3(s["pitch"], s["yaw"], 0)
 	env.ambient_light_color = (s["amb_color"] as Color).lerp(Color("b9c4cf"), 0.5 * rain_k).lerp(Color("f2e2c4"), 0.25 * heat_k)
@@ -309,7 +309,7 @@ func _apply(s: Dictionary) -> void:
 	env.glow_intensity = float(g["glow"]) + 0.15 * dark_k + 0.5 * flare_k
 	if flare_k > 0.0:
 		env.ambient_light_color = env.ambient_light_color.lerp(Color("ffc38a"), 0.5 * flare_k)
-		env.ambient_light_energy *= 1.0 + 0.6 * flare_k
+		env.ambient_light_energy *= 1.0 + 0.35 * flare_k
 	var grey := Color("9aa3ad")
 	var top: Color = (s["sky_top"] as Color).lerp(grey, 0.6 * rain_k)
 	var hor: Color = (s["sky_hor"] as Color).lerp(grey.lightened(0.2), 0.6 * rain_k)

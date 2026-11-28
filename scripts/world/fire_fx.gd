@@ -68,7 +68,7 @@ func _ready() -> void:
 		sm.albedo_texture = UIArt.soft_dot(64)
 		sm.disable_receive_shadows = true
 		_smoke_mesh = QuadMesh.new()
-		_smoke_mesh.size = Vector2(1.25, 1.25)
+		_smoke_mesh.size = Vector2(1.6, 1.6)
 		_smoke_mesh.material = sm
 	_embers = CPUParticles3D.new()
 	_embers.mesh = _ember_mesh
@@ -98,12 +98,12 @@ func _ready() -> void:
 	_smoke.lifetime = 4.5
 	_smoke.position = Vector3(0, 1.7, -0.1)
 	_smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	_smoke.emission_sphere_radius = 0.25
+	_smoke.emission_sphere_radius = 0.45
 	_smoke.direction = Vector3.UP
 	_smoke.spread = 12.0
 	_smoke.initial_velocity_min = 0.9
 	_smoke.initial_velocity_max = 1.4
-	_smoke.gravity = Vector3(0.12, 0.15, 0.05)
+	_smoke.gravity = Vector3(0.25, 0.2, 0.08)
 	_smoke.damping_min = 0.05
 	_smoke.damping_max = 0.15
 	_smoke.scale_amount_min = 0.8
@@ -112,7 +112,7 @@ func _ready() -> void:
 	curve.max_value = 4.0
 	curve.add_point(Vector2(0, 0.5))
 	curve.add_point(Vector2(0.5, 2.0))
-	curve.add_point(Vector2(1, 3.4))
+	curve.add_point(Vector2(1, 4.4))
 	_smoke.scale_amount_curve = curve
 	var sg := Gradient.new()
 	sg.set_color(0, Color(0.12, 0.1, 0.09, 0.0))
@@ -149,7 +149,7 @@ func _process(delta: float) -> void:
 	var on := intensity > 0.01
 	_embers.emitting = on
 	_smoke.emitting = on
-	var size := 0.55 + intensity * 0.6
+	var size := 0.7 + intensity * 0.7
 	for i in _flames.size():
 		var mi := _flames[i]
 		mi.visible = on
