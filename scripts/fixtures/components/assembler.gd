@@ -107,6 +107,14 @@ func wanted(id: StringName) -> int:
 	var d := Content.item(id)
 	if d and d.melt_seconds > 0.0:
 		codes = codes.slice(0, 1)
+		# ...and only once the rest of that dish is here: a scoop taken while
+		# the fudge was still on its way melted on the tray (hook: X1).
+		if dish() == null or codes[0] != current_code():
+			return 0
+		for left in MakingRules.minus(remaining(), staged_ids()):
+			var ld := Content.item(left)
+			if ld == null or ld.melt_seconds <= 0.0:
+				return 0
 	for k in codes.size():
 		var n := MakingRules.count_in(MakingRules.needs(codes[k]), id)
 		if k == 0 and dish():

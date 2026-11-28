@@ -31,14 +31,12 @@ const BURGER := [
 	[2, 0, &"conveyor", OUT, "feed1"],
 	[3, 0, &"conveyor", OUT, "feed2"],
 	[4, 0, &"conveyor", OUT, "feed3"],
-	# Buns (and fudge for the sundae) through one valve; a shelf of spare
-	# bun crates tops the hopper up from the side.
+	# Buns through a valve; a shelf of spare bun crates tops the hopper up
+	# from the side.
 	[5, 0, &"order_valve", OUT, "bun_valve"],
 	[6, 0, &"hopper", OUT, "bun_hopper"],
 	[6, 1, &"buffer_shelf", R, "bun_store"],
-	[5, -1, &"order_valve", L, "fudge_valve"],
-	[5, -2, &"hopper", L, "fudge_hopper"],
-	# Cooked food never waits on a shared belt: patties go from three cold
+	# Cooked food never waits on a shared belt: patties go from two cold
 	# hoppers through a valve onto the grill, and an arm puts each one
 	# straight into the assembler's side once it is done.
 	[1, -1, &"grabber", L, "patty_arm"],
@@ -46,7 +44,10 @@ const BURGER := [
 	[2, -2, &"order_valve", OUT, "patty_valve"],
 	[3, -2, &"cold_hopper", OUT, "beef_hopper"],
 	[2, -3, &"cold_hopper", L, "beef_hopper2"],
-	[2, -1, &"cold_hopper", R, "beef_hopper3"],
+	# Fudge for the sundae, through its own valve onto the first belt (two
+	# kinds through one valve would wait behind each other).
+	[2, -1, &"order_valve", L, "fudge_valve"],
+	[3, -1, &"hopper", OUT, "fudge_hopper"],
 	# Tomatoes and lettuce from the other side: hopper, valve, auto-chopper
 	# onto the belt (a shelf of spare tomato crates behind).
 	[3, 1, &"auto_chopper", R, "tomato_chopper"],
@@ -58,9 +59,11 @@ const BURGER := [
 	[4, 3, &"cold_hopper", R, "lettuce_hopper"],
 	[5, 2, &"cold_hopper", OUT, "lettuce_hopper2"],
 	# The scoop arm off the ice cream freezer into the assembler's other
-	# side (ice cream melts: it never waits on a belt either).
+	# side (ice cream melts: it never waits on a belt either); a cold hopper
+	# of tubs keeps the freezer filled.
 	[1, 1, &"scoop_arm", R, "scoop"],
 	[1, 2, &"ice_cream_freezer", R, "freezer"],
+	[1, 3, &"cold_hopper", R, "ice_cream_hopper"],
 	# Plates: the dispenser onto the last feed belt (it hands one out only
 	# when the assembler is ready for it), fed by the way back.
 	[2, 1, &"plate_dispenser", R, "dispenser"],
@@ -76,11 +79,11 @@ const BURGER_STOCK := {
 	"tomato_store": [&"supply_tomatoes", 2],
 	"beef_hopper": [&"supply_beef", 1],
 	"beef_hopper2": [&"supply_beef", 1],
-	"beef_hopper3": [&"supply_beef", 1],
 	"lettuce_hopper": [&"supply_lettuce", 1],
 	"lettuce_hopper2": [&"supply_lettuce", 1],
 	"tomato_hopper": [&"supply_tomatoes", 1],
 	"fudge_hopper": [&"supply_fudge", 1],
+	"ice_cream_hopper": [&"supply_ice_cream", 1],
 }
 
 
@@ -341,6 +344,12 @@ static func _reachable(g: RestaurantGrid, f: Fixture, from: Vector2i) -> bool:
 		if g.walkable(c) and not g.wall_between(f.cell, c) and g.nav.reachable(from, c):
 			return true
 	return false
+
+
+## The kitchen and dining room the line stands in, one cell bigger all round.
+static func picture_rect(w: GameWorld, built: Dictionary, kitchen := &"kitchen", dining := &"dining") -> Rect2i:
+	var r := TU.room_rect(w.grid, kitchen).merge(TU.room_rect(w.grid, dining))
+	return r.grow(1)
 
 
 ## A picture of the floor around the line for the logs: one character a cell.

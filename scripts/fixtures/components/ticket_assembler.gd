@@ -135,20 +135,43 @@ func read_tickets() -> void:
 	# filled the tray with later tickets' food while the claimed one's last
 	# ingredient waited behind them on the same belt: a jam.
 	_ahead.clear()
-	var later := []
+	var pool := MakingRules.minus(staged_ids(), remaining())
+	var budget := tray().size() - staged_ids().size() - MakingRules.minus(remaining(), staged_ids()).size()
 	for o in cands:
-		if o["id"] != claim_id:
-			later.append_array(tray_needs(o["code"]))
-	var left := MakingRules.minus(staged_ids(), remaining())
-	var budget := tray().size() - remaining().size() - MakingRules.minus(left, later).size()
-	for o in cands:
-		if o["id"] == claim_id or _ahead.size() >= LOOK_AHEAD:
+		if o["id"] == claim_id or _ahead.size() >= LOOK_AHEAD or budget < 0:
 			continue
-		var k := tray_needs(o["code"]).size()
+		# What is already on the tray for it needs no more room.
+		var need := tray_needs(o["code"])
+		var k := MakingRules.minus(need, pool).size()
 		if k > budget:
-			break
+			budget = -1   # oldest first: nothing younger jumps the queue
+			continue
 		budget -= k
+		pool = MakingRules.minus(pool, need)
 		_ahead.push_back(o["code"])
+
+
+## How many more of `id` it takes now. Besides the tickets it gathers for, it
+## takes one thing at a time that a dish on today's menu uses while the tray
+## has room to spare beyond the claimed dish: something let through for a
+## ticket that has since gone (the guests gave up on dessert) or moved back
+## in the queue would otherwise block its belt for good. It waits on the tray
+## for the next ticket that wants it (hook: X1).
+func wanted(id: StringName) -> int:
+	var n := super.wanted(id)
+	if n > 0 or claim_code == "":
+		return n
+	var d := Content.item(id)
+	if d == null or d.melt_seconds > 0.0 or MakingRules.station_kind(id) != "":
+		return n
+	var used := false
+	for r in RecipeManager.menu_recipes():
+		if r.required.has(id) or r.optional.has(id):
+			used = true
+	if not used:
+		return n
+	var free := tray().size() - staged_ids().size()
+	return 1 if free - 1 >= MakingRules.minus(remaining(), staged_ids()).size() else n
 
 
 ## What a dish for `code` puts on the tray on its way (everything the

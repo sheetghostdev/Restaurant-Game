@@ -647,8 +647,11 @@ func t_attachments() -> void:
 	sim(8.0)
 	check((tub as FoodItem).portions_left() == 8 and item_on(sa) == null, "it only scoops when the machine in front wants a scoop (%s)" % mach(sa).why)
 	asm(a).set_job("sundae")
-	var t := sim_until(func(): return asm(a).staged_ids().has(&"ice_cream"), 10.0)
-	check(t > 0.0 and (tub as FoodItem).portions_left() == 7, "set to sundaes, it scoops one onto the assembler's tray (%.1fs)" % t)
+	# hook: X1: ice cream is scooped only once the rest of the sundae is in.
+	Automation.try_insert(a, plate(), c(1, 2))
+	Automation.try_insert(a, w.spawn_item(&"fudge"), c(1, 2))
+	var t := sim_until(func(): return (tub as FoodItem).portions_left() < 8, 10.0)
+	check(t > 0.0 and (tub as FoodItem).portions_left() == 7, "set to sundaes, it scoops one for the assembler once the plate and fudge are in (%.1fs)" % t)
 	sim(6.0)
 	check((tub as FoodItem).portions_left() == 7, "and only the one it needs")
 	# The waffle iron: batter off a belt, flipped by itself, an arm takes the

@@ -63,6 +63,14 @@ func auto_insert(it: Item) -> bool:
 	return super.auto_insert(it)
 
 
+## A fresh tub waits until the one in it runs out (hook: X1: a hopper of tubs
+## behind it read "doesn't take ice cream tub").
+func auto_refuse(it: Item) -> String:
+	if it is FoodItem and it.matches("tub") and tub() != null:
+		return "already has a tub in"
+	return ""
+
+
 func on_dish_parked(_dish: DishItem) -> void:
 	_scoop = 0.0
 
