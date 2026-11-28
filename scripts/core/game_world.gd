@@ -31,6 +31,7 @@ static var current: GameWorld
 @onready var replicator: Replicator = $Systems/Replicator
 @onready var fx: FeedbackFX = $Systems/FX
 var stats: Stats                 ## Upgrade effects (see Stats). # hook: F4
+var career: Career               ## Crew scaling, milestones, rent, failing, the ending, the run seed. # hook: P1
 @onready var hud: HUD = $UI/HUD
 
 var entities := {}               ## net_id -> Node
@@ -68,6 +69,9 @@ func _ready() -> void:
 	stats = Stats.new()   # hook: F4
 	stats.name = "Stats"   # hook: F4
 	$Systems.add_child(stats)   # hook: F4
+	career = Career.new()   # hook: P1
+	career.name = "Career"   # hook: P1
+	$Systems.add_child(career)   # hook: P1
 	lighting.builder = builder
 	lighting.camera = camera
 	grid.layout_changed.connect(_on_layout_changed)
@@ -531,6 +535,7 @@ func make_save() -> Dictionary:
 			"type": format.display_name if format else "",
 			"mode": "career" if tour.is_empty() else "tour",
 			"difficulty": difficulty_started,
+			"seed": career.run_seed if career else 0,   # hook: P1
 			"phase": day.phase_key(),
 			"day": day.day,
 			"money": economy.money,

@@ -20,6 +20,10 @@ var mode := "career"          ## "career" or "tour"
 var _mode_btns := {}
 var _strike: CheckBox
 var _where: Label
+var _seed: LineEdit
+var _difficulty := 1
+var _diff_btns: Array[Button] = []
+var _diff_blurb: Label
 
 
 static func make() -> NewGamePanel:
@@ -43,7 +47,7 @@ func _ready() -> void:
 	var how := HBoxContainer.new()
 	how.add_theme_constant_override("separation", 10)
 	v.add_child(how)
-	for m in [["career", "Career", "One restaurant, as long as you like"], ["tour", "Franchise Tour", "%d places × %d days: hit the star goal to move on" % [Tour.LEGS.size(), Tour.DAYS]]]:
+	for m in [["career", "Career", "Grow one restaurant to five stars and the Grand Review"], ["tour", "Franchise Tour", "%d places × %d days, each busier: hit the goal to move on" % [Tour.LEGS.size(), Tour.DAYS]]]:
 		var mid: String = m[0]
 		var b := Button.new()
 		b.toggle_mode = true
@@ -89,6 +93,44 @@ func _ready() -> void:
 		c2.pressed.connect(func(): _pick_format(id2))
 		fmts.add_child(c2)
 		_fmt_cards[id2] = c2
+	# How hard (kept by this restaurant for good) and which run (the seed).
+	var opts := HBoxContainer.new()
+	opts.add_theme_constant_override("separation", 8)
+	v.add_child(opts)
+	opts.add_child(UITheme.label("Difficulty", 18, "bold"))
+	_difficulty = Difficulty.setting_level()
+	for i in Difficulty.NAMES.size():
+		var db := Button.new()
+		db.toggle_mode = true
+		db.text = Difficulty.NAMES[i]
+		db.add_theme_font_size_override("font_size", 16)
+		var on2 := UITheme.card(Pal.UI_ACCENT, Pal.UI_INK, 8, 3, false)
+		db.add_theme_stylebox_override("pressed", on2)
+		db.add_theme_stylebox_override("hover_pressed", on2)
+		db.add_theme_color_override("font_pressed_color", Color.WHITE)
+		db.add_theme_color_override("font_hover_pressed_color", Color.WHITE)
+		var lvl := i
+		db.pressed.connect(func(): _pick_difficulty(lvl))
+		opts.add_child(db)
+		_diff_btns.push_back(db)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(18, 0)
+	opts.add_child(gap)
+	opts.add_child(UITheme.label("Seed", 18, "bold"))
+	_seed = LineEdit.new()
+	_seed.custom_minimum_size = Vector2(150, 0)
+	_seed.max_length = 16
+	_seed.placeholder_text = "any word or number"
+	_seed.tooltip_text = "The same seed gives the same papers, deals, goals and events. Leave it, or type one to replay a run."
+	_seed.text = str(Career.new_seed())
+	opts.add_child(_seed)
+	opts.add_child(UITheme.button("New seed", func(): _seed.text = str(Career.new_seed()), 16))
+	_diff_blurb = UITheme.label("", 14, "regular", Pal.UI_INK_SOFT)
+	_diff_blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_diff_blurb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_diff_blurb.custom_minimum_size = Vector2(240, 0)
+	opts.add_child(_diff_blurb)
+	_pick_difficulty(_difficulty)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	v.add_child(row)
@@ -239,11 +281,23 @@ func _go(host: bool) -> void:
 		_status.text = "This replaces your current restaurant. Press again to confirm."
 		Audio.play_ui(&"error")
 		return
-	var setup := {"location": String(location_id), "format": String(format_id), "name": _name.text.strip_edges(), "mode": mode, "strike": _strike.button_pressed}
+	var setup := {"location": String(location_id), "format": String(format_id), "name": _name.text.strip_edges(), "mode": mode, "strike": _strike.button_pressed,
+		"seed": _seed.text.strip_edges(), "difficulty": _difficulty}
 	started.emit(setup, host)
 
 
+func _pick_difficulty(lvl: int) -> void:
+	_difficulty = clampi(lvl, 0, Difficulty.PRESETS.size() - 1)
+	for i in _diff_btns.size():
+		_diff_btns[i].set_pressed_no_signal(i == _difficulty)
+	if _diff_blurb:
+		_diff_blurb.text = Difficulty.BLURBS[_difficulty] + " Kept by this restaurant."
+
+
+## Opening the panel: a fresh seed for a fresh restaurant.
 func focus_first() -> void:
+	if _seed:
+		_seed.text = str(Career.new_seed())
 	if _loc_cards.has(location_id):
 		(_loc_cards[location_id] as Button).grab_focus()
 

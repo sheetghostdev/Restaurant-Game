@@ -366,6 +366,7 @@ func _refresh_forecast() -> void:
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			l.custom_minimum_size = Vector2(270, 0)
 			_forecast_body.add_child(l)
+		CareerNotes.add_to(_forecast_body, fc.get("n", []))   # hook: P1 (seats, easing, rent, warnings)
 		var mode := world.location.supply_mode if world.location else "truck"
 		var morning_tip := "Unload the truck, stock the fridge and prep food. Ready early? Hold USE on the OPEN sign. Otherwise the doors open by themselves when the countdown runs out."
 		if mode == "market":
@@ -394,6 +395,7 @@ func _refresh_forecast() -> void:
 		else:
 			var cost := world.deliveries.order_cost()
 			_forecast_body.add_child(UITheme.label("Tomorrow's delivery: %d crates, %s" % [world.deliveries.ordered_crates(), GameConst.money(cost)], 17, "bold"))
+		CareerNotes.add_to(_forecast_body, fc.get("n", []))   # hook: P1 (tomorrow: rent, easing, warnings)
 
 
 func _refresh_tickets() -> void:

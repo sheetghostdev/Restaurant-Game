@@ -323,7 +323,7 @@ func roll_deals(new_day := true) -> void:
 	if new_day:
 		rep_calls = 0
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([world.day.day, rep_calls, String(world.format.id), String(world.location.id) if world.location else "", world.restaurant_name])
+	rng.seed = hash([world.day.day, rep_calls, String(world.format.id), String(world.location.id) if world.location else "", Career.seed_of(world)])   # hook: P1 (the run's seed, not the name)
 	var theme := world.location.theme if world.location else "street"
 	var pool := []
 	for fd in Content.sorted_values(Content.fixtures):

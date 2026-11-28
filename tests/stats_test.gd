@@ -119,7 +119,7 @@ func t_sources() -> void:
 	check(near(s.mul(&"belt_speed"), 0.5) and s.add(&"bin_capacity") == 0.0, "clearing a source removes only its part")
 	s.set_source(&"test:c", {&"tips": {"mul": 1.2}})
 	s.clear_sources("test:")
-	check(s.mul(&"belt_speed") == 1.0 and s.mul(&"tips") == 1.0 and s.sources.is_empty(), "clearing by prefix removes the lot")
+	check(s.mul(&"belt_speed") == 1.0 and s.mul(&"tips") == 1.0 and not s.sources.keys().any(func(k): return String(k).begins_with("test:")), "clearing by prefix removes the lot")   # (the crew-size source stays: P1)
 	check(fired[0] == 6, "changed fires once per real change (%d)" % fired[0])
 	s.clear_source(&"never_there")
 	check(fired[0] == 6, "and not for nothing")

@@ -88,6 +88,7 @@ func t_franchise() -> void:
 	check(absf(w.economy.money - (money + Tour.FRANCHISE_BONUS)) < 1.0, "money carried over, plus an opening budget (%.0f → %.0f)" % [money, w.economy.money])
 	check(absf(w.economy.reputation - rep) < 0.01, "and the stars came too")
 	check(w.format.id == &"coffee_shop" and w.players().size() == 1, "same restaurant type, same crew")
+	check(Career.demand_day(w, w.day.day) == Tour.DAYS + 1, "and as busy as the first place's day %d (demand carries on)" % (Tour.DAYS + 1))
 	check(Saves.save_game(w), "saved mid-tour")
 	main.start_offline(true)
 	await wait(0.6)

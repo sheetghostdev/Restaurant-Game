@@ -28,6 +28,7 @@ Inputs="*res://scripts/player/input_manager.gd"
 Net="*res://scripts/networking/net.gd"
 Audio="*res://scripts/systems/audio_manager.gd"
 Saves="*res://scripts/systems/save_system.gd"
+Profile="*res://scripts/systems/profile.gd"
 
 [debug]
 

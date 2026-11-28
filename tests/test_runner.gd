@@ -193,8 +193,10 @@ func t_difficulty() -> void:
 	var saved := [cm.schedule.duplicate(true), cm.forecast.duplicate(), cm._sched_i]
 	var counts := []
 	var rush_ok := true
+	var started := w.difficulty_started
 	for lvl in [Difficulty.RELAXED, Difficulty.NORMAL, Difficulty.HECTIC]:
 		Settings._values["difficulty"] = lvl   # (not saved to disk)
+		w.difficulty_started = lvl   # each restaurant plays the level it was started on
 		cm.plan_day(4, 2.5)
 		counts.push_back(cm.schedule.size())
 		# Every rush hour is at least as busy as every quiet hour.
@@ -204,6 +206,7 @@ func t_difficulty() -> void:
 				if not h in rush and int(cm.forecast.get(r, 0)) < int(cm.forecast[h]):
 					rush_ok = false
 	Settings._values["difficulty"] = Difficulty.NORMAL
+	w.difficulty_started = started
 	cm.schedule = saved[0]
 	cm.forecast = saved[1]
 	cm._sched_i = saved[2]

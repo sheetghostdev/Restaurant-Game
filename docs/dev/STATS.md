@@ -27,7 +27,7 @@ the same numbers. Stats are never saved.
 | `chop_speed` | mul | 1 s of work per second held (× worker speed) | `Processor.perform` (cutting boards) | Sharp Knives (+20%/level) |
 | `auto_chop_speed` | mul | `Processor.auto_speed` 0.45 | `Processor.server_tick` (auto-chopper) | Hardened Blades (+30%/level) |
 | `wash_speed` | mul | sink `wash_time` 1.25 s a dish; dishwasher `cycle_time` 8 s | `Sink.perform`, `Dishwasher.server_tick` | Pro Scrubbers (+20%/level) |
-| `patience` | mul | archetype patience × difficulty × decor | `CustomerGroup._set_wait` | Warm Welcome (+10%/level) |
+| `patience` | mul | archetype patience × difficulty × decor | `CustomerGroup._set_wait` | Warm Welcome (+10%/level); crew size (source `crew`, ×1.25 solo … ×0.90 for six); easing (source `comeback`) |
 | `tips` | mul | 25% of the bill × satisfaction² × bonuses | `CustomerGroup.serve` | Smart Uniforms (+10%/level) |
 | `eat_speed` | mul | recipe `eat_time` / archetype `eat_speed` / decor | `CustomerGroup.serve` | Quick Bills (+8%/level) |
 | `mess` | mul | archetype `mess` × (1 − tidy decor) | `CustomerGroup._pay` | Wipe-clean Tables (−15%/level) |
@@ -41,6 +41,8 @@ the same numbers. Stats are never saved.
 | `staff_wage` | mul | `StaffDef.daily_wage` | `StaffManager.pay_wages`, catalog | Staff Canteen (−10%/level) |
 | `belt_speed` | mul | `Conveyor.travel_time` 1.1 s | `Conveyor.travel_time` getter | Belt Gearbox (+25%/level) |
 | `arm_speed` | mul | `Grabber.interval` 1.4 s | `Grabber.interval` getter | Servo Motors (+20%/level) |
+| `guests` | mul | groups from `CustomerManager.expected_groups` (see PROGRESSION.md) | `CustomerManager.expected_groups` | crew size (source `crew`, ×0.70 solo … ×1.85 for six), easing (source `comeback`, ×0.8 / ×0.65) |
+| `rep_loss` | mul | stars lost per walkout (0.12 × weight) and for unhappy guests | `DayManager.record_group` | easing (source `comeback`, ×0.8 / ×0.65) |
 | `player_speed` | mul | player move speed | `player_character.gd`: walk speed and dash speed (so dash distance); the network movement limits scale with it | nothing yet |
 
 Not routed through stats yet: the Morning Paper's day effects
