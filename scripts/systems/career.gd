@@ -585,6 +585,8 @@ func on_morning() -> void:
 func notes(morning: bool, cap_info: Dictionary = {}) -> Array:
 	var out := []
 	var day := world.day.day
+	if morning:
+		out.push_back(["Planned for a crew of %d (more players, more guests)" % crew, "soft"])
 	if morning and int(cap_info.get("wanted", 0)) > int(cap_info.get("cap", 9999)):
 		out.push_back(["Only %d tables: %d groups can be seated (%d wanted to come). More tables, more guests." % [int(cap_info.get("tables", 0)), int(cap_info["cap"]), int(cap_info["wanted"])], "warn"])
 	if review == "today" and morning:
@@ -657,6 +659,12 @@ func load_data(d: Dictionary) -> void:
 	crew = clampi(int(d.get("crew", 1)), 1, GameConst.MAX_PLAYERS)
 	best_stars = float(d.get("best", world.economy.reputation if world and world.economy else 0.0))
 	reached = d.get("reached", {}) if d.get("reached") is Dictionary else {}
+	if not d.has("seed") and world and world.economy:
+		# A save from before milestones: the stars it already has count as
+		# reached (unpaid), so loading it doesn't shower it with rewards.
+		for m in MILESTONES:
+			if String(m["kind"]) == "stars" and world.economy.reputation + 0.001 >= float(m["at"]):
+				reached[String(m["id"])] = 0
 	served_total = maxi(int(d.get("served", 0)), 0)
 	trouble_days = maxi(int(d.get("trouble", 0)), 0)
 	trouble_reason = String(d.get("trouble_reason", ""))

@@ -85,7 +85,12 @@ func _next() -> void:
 	_card.reset_size()
 	var vp := get_viewport_rect().size
 	var sz := _card.get_combined_minimum_size()
-	var y := 150.0 if not legend else (vp.y - sz.y) * 0.42
+	# Over the day's results (which list it too) it sits at the very top, over
+	# the title, clear of the numbers and the buttons.
+	var results_up: bool = get_parent() is HUD and (get_parent() as HUD).results.visible
+	var y := 150.0 if not results_up else 8.0
+	if legend:
+		y = (vp.y - sz.y) * 0.42
 	_card.position = Vector2((vp.x - sz.x) * 0.5, y)
 	_card.pivot_offset = sz * 0.5
 	_card.scale = Vector2(0.4, 0.4)

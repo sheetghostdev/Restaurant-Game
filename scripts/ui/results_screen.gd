@@ -45,6 +45,8 @@ func _ready() -> void:
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_body)
 	get_viewport().size_changed.connect(_fit)
+	# Wrapped text only knows its height once laid out: refit whenever it changes.
+	_body.minimum_size_changed.connect(_fit)
 
 
 func _career() -> Career:

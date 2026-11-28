@@ -229,6 +229,11 @@ func _run_scenario() -> void:
 				await get_tree().create_timer(4.0).timeout
 		"milestone", "results_career", "results_final":   # hook: P1
 			await _career_scenario(w)
+		"legendary":   # hook: P1
+			Profile.use_path("user://shot_profile.json")
+			var m := Career.milestone("legendary").duplicate()
+			m["name"] = w.restaurant_name
+			Career.show_milestone(m)
 		"fire":
 			w.debug_command("start_service", [])
 			(w.grid.fixtures_of(&"grill")[0].get_component("Flammable") as Flammable).ignite()
