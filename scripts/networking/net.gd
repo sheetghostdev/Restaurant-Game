@@ -62,6 +62,14 @@ var player_name := "Chef"
 var local_device := 0
 ## Tests only: pretend to be another build in the hello.
 var version_override := ""
+## Development and tests: a worse network on purpose (see NetSimPeer).
+## Set from `--net-lag=MS --net-jitter=MS --net-loss=PERCENT`, or directly
+## before hosting or joining. `sim_measure` wraps the peer even with no lag,
+## to count bytes.
+var sim_lag := 0.0
+var sim_jitter := 0.0
+var sim_loss := 0.0
+var sim_measure := false
 
 var _motion_t := {}            ## net_id -> seconds since the last motion send
 var _last_buttons := {}
@@ -101,6 +109,37 @@ func _ready() -> void:
 	Events.world_closed.connect(func(): _moves.clear())
 	_builtin = NetRequests.new()
 	_builtin.register_all(self)
+	_parse_sim_args()
+
+
+func _parse_sim_args() -> void:
+	for a in OS.get_cmdline_user_args():
+		for pair in [["--net-lag=", "sim_lag"], ["--net-jitter=", "sim_jitter"], ["--net-loss=", "sim_loss"]]:
+			if a.begins_with(pair[0]) and a.substr(String(pair[0]).length()).is_valid_float():
+				set(pair[1], maxf(float(a.substr(String(pair[0]).length())), 0.0))
+	if "--net-measure" in OS.get_cmdline_user_args():
+		sim_measure = true
+
+
+## The peer actually used: `p` itself, or `p` behind a NetSimPeer when a
+## worse network (or byte counting) was asked for.
+func _wrap(p: MultiplayerPeer) -> MultiplayerPeer:
+	if sim_lag <= 0.0 and sim_jitter <= 0.0 and sim_loss <= 0.0 and not sim_measure:
+		return p
+	return NetSimPeer.wrap(p, sim_lag, sim_jitter, sim_loss)
+
+
+## The active NetSimPeer (null when the network isn't simulated).
+func sim() -> NetSimPeer:
+	return multiplayer.multiplayer_peer as NetSimPeer
+
+
+## The ENet peer under any wrapper (null on other transports).
+func _enet() -> ENetMultiplayerPeer:
+	var p := multiplayer.multiplayer_peer
+	if p is NetSimPeer:
+		p = (p as NetSimPeer).inner
+	return p as ENetMultiplayerPeer
 
 
 func _exit_tree() -> void:
@@ -154,7 +193,7 @@ func host(port := -1) -> Error:
 	if multiplayer is SceneMultiplayer:
 		multiplayer.multiplayer_peer = null
 		(multiplayer as SceneMultiplayer).server_relay = false
-	multiplayer.multiplayer_peer = p
+	multiplayer.multiplayer_peer = _wrap(p)
 	online = true
 	_reset_session()
 	hosted.emit()
@@ -178,7 +217,7 @@ func join(address: String, port := -1) -> Error:
 	var err := p.create_client(a, port)
 	if err != OK:
 		return err
-	multiplayer.multiplayer_peer = p
+	multiplayer.multiplayer_peer = _wrap(p)
 	online = true
 	_reset_session()
 	_is_client = true
@@ -192,7 +231,7 @@ func join(address: String, port := -1) -> Error:
 ## game") and keeps the connection alive a moment so the message gets out.
 func leave() -> void:
 	var p := multiplayer.multiplayer_peer
-	if p and online and p is ENetMultiplayerPeer:
+	if p and online and not (p is OfflineMultiplayerPeer):
 		if is_hosting() and not _peer_names.is_empty():
 			for id in _peer_names:
 				_s_bye.rpc_id(id, "closed", "The host closed the game.")
@@ -285,7 +324,7 @@ func _on_peer_connected(id: int) -> void:
 
 
 func _set_peer_timeout(id: int) -> void:
-	var ep := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var ep := _enet()
 	if ep == null:
 		return
 	var pp := ep.get_peer(id)
