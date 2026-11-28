@@ -33,5 +33,5 @@ script = ExtResource("5")
 [node name="Cooker" type="Node" parent="."]
 script = ExtResource("6")
 heat = &"oven"
-loop_sound = &"fire_loop"
+loop_sound = &"oven_loop"
 glow_path = NodePath("../Glow")

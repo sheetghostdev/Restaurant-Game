@@ -131,6 +131,7 @@ func coins(pos: Vector3, amount: float, local := false) -> void:
 	_burst(pos, _coin_mesh, Color(1, 1, 1), n, 0.9, 3.2, 35.0, Vector3(0, -9, 0), 0.8, 1.2, Vector3.UP, false)
 	popup_text(pos + Vector3(0, 0.4, 0), "+" + GameConst.money(amount), Pal.UI_MONEY, true)
 	Events.coins_popped.emit(amount, pos)
+	Audio.play_at(&"coin", pos, -8.0, 1.0, true)  # hook: W1
 	_relay(&"coins", [pos, amount], local)
 
 

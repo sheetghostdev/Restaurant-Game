@@ -401,6 +401,7 @@ func on_day_end() -> Dictionary:
 			var amt := rent_amount()
 			world.economy.charge(amt, "Rent")
 			out["rent"] = {"paid": amt}
+			Audio.play_ui(&"rent_paid")  # hook: W1
 		var next_day := rent_day(day + 1)
 		out["rent_next"] = {"day": next_day, "amount": rent_amount()}
 		# The bank loan, repaid a little each night.
@@ -408,6 +409,8 @@ func on_day_end() -> Dictionary:
 			loan_left -= 1
 			world.economy.charge(LOAN_PER_DAY, "Loan repayment (%d of %d)" % [LOAN_DAYS - loan_left, LOAN_DAYS])
 			out["loan_paid"] = {"amount": LOAN_PER_DAY, "left": loan_left}
+			if loan_left == 0:
+				Audio.play_ui(&"loan_repaid")  # hook: W1
 	_check_counts()
 	if career_mode:
 		out["trouble"] = _judge_trouble(day)
@@ -529,7 +532,7 @@ func take_loan() -> bool:
 		world.economy.change_reputation(LOAN_RATING - world.economy.reputation)
 	trouble_days = 0
 	trouble_reason = ""
-	Audio.play_ui(&"cash_register")
+	Audio.play_ui(&"loan_taken")  # hook: W1
 	Events.notify("Loan taken: +%s and a fresh start. %s a night for %d nights." % [GameConst.money(LOAN_CASH), GameConst.money(LOAN_PER_DAY), LOAN_DAYS], &"big", Pal.UI_GOOD)
 	publish()
 	return true

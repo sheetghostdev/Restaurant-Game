@@ -153,7 +153,7 @@ static func button(text: String, cb: Callable, size := 20) -> Button:
 	b.pressed.connect(func():
 		Audio.play_ui(&"ui_click")
 		cb.call())
-	b.focus_entered.connect(func(): Audio.play_ui(&"ui_hover", -6.0))
+	b.focus_entered.connect(func(): Audio.play_ui(&"ui_move", -6.0))  # hook: W1
 	b.mouse_entered.connect(func(): Audio.play_ui(&"ui_hover", -8.0))
 	return b
 

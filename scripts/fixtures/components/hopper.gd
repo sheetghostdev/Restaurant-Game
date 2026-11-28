@@ -63,7 +63,7 @@ func machine_tick(delta: float) -> void:
 		one.mark_dirty()
 		fixture.mark_dirty()
 	if pass_slot(mouth, fixture.front_dir()):
-		Audio.play_at(&"crate_take", fixture.global_position, -10.0)
+		Audio.play_at(&"hopper_drop", fixture.global_position, -10.0)  # hook: W1
 		set_status(Lamp.GO, _left_text())
 		fixture.mark_dirty()
 

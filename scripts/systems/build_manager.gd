@@ -844,7 +844,7 @@ func toggle_hatch(a: Vector2i, b: Vector2i) -> bool:
 		g.set_hatch(a, b, true)
 	world.replicator.publish(&"layout", g.save_layout())
 	var mid := (GameConst.cell_center(a) + GameConst.cell_center(b)) * 0.5
-	Audio.play_at(&"construct", mid)
+	Audio.play_at(&"hatch_open" if g.has_hatch(a, b) else &"hatch_close", mid)  # hook: W1
 	world.fx.dust(mid + Vector3(0, 0.6, 0))
 	_refresh_wall_handles()
 	return true

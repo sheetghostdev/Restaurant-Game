@@ -41,6 +41,7 @@ func machine_tick(delta: float) -> void:
 			t = 0.0
 			_swing = 1.0
 			Audio.play_at(&"grabber", fixture.global_position, -6.0)
+			Audio.play_at(&"arm_move", fixture.global_position, -12.0)  # hook: W1
 			set_status(Lamp.GO, "Working")
 			fixture.mark_dirty()
 		return
@@ -74,6 +75,7 @@ func machine_tick(delta: float) -> void:
 	t = interval * 0.5
 	_swing = -1.0
 	Audio.play_at(&"grabber", fixture.global_position, -8.0, 1.2)
+	Audio.play_at(&"arm_move", fixture.global_position, -14.0)  # hook: W1
 	set_status(Lamp.GO, "Moving %s" % Automation.kind_name(Automation.kind_key(got)).to_lower())
 	fixture.mark_dirty()
 

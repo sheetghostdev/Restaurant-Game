@@ -23,6 +23,8 @@ func _send(s: ItemSlot) -> void:
 			local = Vector2i(1, 0)
 	if pass_slot(s, world_dir(local), 1, where):
 		t = 0.0
+		if local.x != 0:
+			Audio.play_at(&"sorter_route", fixture.global_position, -10.0)  # hook: W1
 		set_status(Lamp.GO, "Sorting")
 		fixture.mark_dirty()
 

@@ -289,6 +289,8 @@ func reload_slot() -> void:
 
 ## hook: P1. Career: the restaurant closed for good; back to the title.
 func close_restaurant(note: String) -> void:
+	Audio.play_ui(&"shutter_close")  # hook: W1
+	Audio.play_sting(&"failure")  # hook: W1
 	end_tour()
 	if menu:
 		menu.set_status(note)

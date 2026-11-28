@@ -187,7 +187,7 @@ func _card(accent: Color, title: String, tagline: String, detail: String, size_p
 	b.add_theme_stylebox_override("pressed", UITheme.card(Color("fff2cf"), accent, 12, 5, false))
 	b.add_theme_stylebox_override("hover_pressed", UITheme.card(Color("fff2cf"), accent, 12, 5, false))
 	b.add_theme_stylebox_override("focus", UITheme.card(Color(0, 0, 0, 0), Pal.UI_ACCENT, 12, 3, false))
-	b.focus_entered.connect(func(): Audio.play_ui(&"ui_hover", -6.0))
+	b.focus_entered.connect(func(): Audio.play_ui(&"ui_move", -6.0))  # hook: W1
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

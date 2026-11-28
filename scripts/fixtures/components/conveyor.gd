@@ -214,7 +214,7 @@ func query(actor: Node, verb: int) -> Dictionary:
 func perform(actor: Node, verb: int, delta: float) -> bool:
 	if _jammed and verb == GameConst.Verb.USE:
 		_jammed = false
-		Audio.play_at(&"repair_done", fixture.global_position)
+		Audio.play_at(&"unjam", fixture.global_position)  # hook: W1
 		fixture.mark_dirty()
 		return true
 	return super.perform(actor, verb, delta)
@@ -223,7 +223,7 @@ func perform(actor: Node, verb: int, delta: float) -> bool:
 func jam() -> void:
 	_jammed = true
 	set_status(Lamp.STOP, "Jammed: hold USE to clear it")
-	Audio.play_at(&"breakdown", fixture.global_position, -4.0)
+	Audio.play_at(&"jam", fixture.global_position, -4.0)  # hook: W1
 	fixture.mark_dirty()
 
 

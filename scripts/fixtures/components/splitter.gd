@@ -57,6 +57,7 @@ func _send(s: ItemSlot) -> void:
 			next = (i + 1) % OUTS.size()
 			t = 0.0
 			Audio.play_at(&"putdown", fixture.global_position, -12.0)
+			Audio.play_at(&"splitter_flip", fixture.global_position, -12.0)  # hook: W1
 			set_status(Lamp.GO, "Sharing out")
 			fixture.mark_dirty()
 			return

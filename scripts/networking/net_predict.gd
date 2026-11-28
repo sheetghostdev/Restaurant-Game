@@ -94,7 +94,7 @@ func on_press(w: GameWorld, p: PlayerCharacter, verb: int, seq: int, rtt_ms: flo
 		return ""
 	# ALT: a toss or a ping. The host makes the item fly; show the swing.
 	p.play_action(CharacterRig.Anim.WAVE, 0.2)
-	Audio.play_at(&"whoosh" if p.held() else &"ui_hover", p.global_position, -10.0, 1.15, true)
+	Audio.play_at(&"toss" if p.held() else &"ui_hover", p.global_position, -10.0, 1.15, true)  # hook: W1
 	return ""
 
 

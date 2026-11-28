@@ -643,6 +643,7 @@ func record_group(g: CustomerGroup, satisfaction: float, upset: bool) -> void:
 		return
 	if satisfaction >= 0.6:
 		streak += 1
+		Audio.play_at(&"customer_happy", g.members[0].global_position if not g.members.is_empty() else Vector3.ZERO, -4.0)  # hook: W1
 		stats["best_streak"] = maxi(int(stats.get("best_streak", 0)), streak)
 		if streak in [3, 5, 8, 12, 20]:
 			Events.notify("Hot streak ×%d — tips +%d%%" % [streak, roundi(tip_bonus() * 100.0)], &"big", Pal.UI_GOOD)

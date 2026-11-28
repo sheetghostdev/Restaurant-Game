@@ -147,6 +147,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _show_tab(i: int) -> void:
 	if i < 0 or i >= _titles.size():
 		return
+	if i != _current:
+		Audio.play_ui(&"ui_tab")  # hook: W1
 	_current = i
 	for j in _tab_buttons.size():
 		_tab_buttons[j].set_pressed_no_signal(j == i)

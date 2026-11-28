@@ -105,7 +105,7 @@ func _next() -> void:
 	if legend:
 		tw.parallel().tween_property(_dim, "color:a", 0.0, 0.5)
 	tw.tween_callback(_next)
-	Audio.play_ui(&"level_up")
+	Audio.play_sting(&"legendary" if legend else &"milestone")  # hook: W1
 	if legend:
 		Audio.play_ui(&"cash_register")
 	_burst(_card.position + sz * 0.5, 140 if legend else 70)

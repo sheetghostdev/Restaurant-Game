@@ -143,7 +143,7 @@ static func perform(sys: InteractionSystem, p: PlayerCharacter, pl: Dictionary) 
 			var mate := pl["target"] as PlayerCharacter
 			p.take_held()
 			mate.hold(it)
-			Audio.play_at(&"pickup", mate.global_position)
+			Audio.play_at(&"catch", mate.global_position)  # hook: W1
 		"slot":
 			var sl := pl["slot"] as ItemSlot
 			p.take_held()
@@ -158,6 +158,6 @@ static func perform(sys: InteractionSystem, p: PlayerCharacter, pl: Dictionary) 
 			Audio.play_at(&"drop_heavy" if it.is_heavy() else &"putdown", pl["pos"])
 	it.mark_dirty()
 	it.start_toss(from)
-	Audio.play_at(&"whoosh", p.global_position, -8.0, 1.25)
+	Audio.play_at(&"toss", p.global_position, -8.0, 1.25)  # hook: W1
 	p.rig.squash(0.4)
 	return true
