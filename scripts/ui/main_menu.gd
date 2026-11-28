@@ -242,7 +242,8 @@ func _open_lobby(m: String) -> void:
 func _center_lobby() -> void:
 	if is_instance_valid(_lobby):
 		_lobby.reset_size()
-		_lobby.position = ((_lobby.get_parent_area_size() - _lobby.size) * 0.5).max(Vector2.ZERO)
+		var at := (_lobby.get_parent_area_size() - _lobby.size) * 0.5
+		_lobby.position = Vector2(maxf(at.x, 0.0), maxf(at.y, 0.0))
 
 
 func _close_lobby() -> void:

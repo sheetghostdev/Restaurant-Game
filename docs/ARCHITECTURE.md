@@ -241,6 +241,20 @@ next place and checks the client follows.
   place): the host relaunches its own world, then `Net.reinit_peers()` sends
   `_s_world_reinit` and every client tears down and redoes the late-join
   handshake.
+* Online 1.0 (N2): machines find each other through a transport
+  (`NetTransport`: Steam lobbies, LAN discovery, or an address); after the
+  connection everything above is the same. Motion is byte-packed
+  (`NetCodec`) and only sent for actors that moved; shared channels send
+  only changed keys (`_s_shared_delta`); remote actors are played back from
+  a small interpolation buffer (`NetSnapshots`). A client's buttons carry
+  the target it had highlighted (`_c_buttons(net_id, bits, claim, seq)`):
+  the host acts on that target while it is valid and in reach, and answers
+  with `_s_acted`; meanwhile the client shows the press at once
+  (`NetPredict`) and settles it on the answer. `--net-lag/--net-jitter/
+  --net-loss` simulate a bad connection (`NetSimPeer`). Steam setup and its
+  untested parts: `docs/STEAM_SETUP.md`. Tests: `net_lag_test`,
+  `net_lan_test`, `net_couch_test`, `net_rejoin_test`,
+  `net_transport_test`, `net_bandwidth_test`.
 * Shared channels added in round 7: `tour` (the run's state), `paper` (the
   Morning Paper's offers and pick, plus today's effects) and `deals` (the
   supplier's deals and the rep's calls). Requests: `headline`, `call_rep`,

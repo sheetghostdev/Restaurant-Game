@@ -124,15 +124,7 @@ func _physics_process(delta: float) -> void:
 		if Net.is_online():
 			_interpolate()
 		return
-	if not _spawns.is_empty():
-		var recs := []
-		for e in _spawns:
-			if is_instance_valid(e):
-				recs.push_back(record(e))
-				_dirty.erase(e.net_id)
-		_spawns.clear()
-		if not recs.is_empty():
-			Net.send_all(&"_s_spawn", [recs])
+	_flush_spawns()
 	if not _despawns.is_empty():
 		# State first: an item dropped by a leaving player (or a fixture it was
 		# carrying) must reach the floor on clients before its holder is freed.
@@ -190,8 +182,24 @@ func _flush_shared(k: StringName, data: Dictionary) -> void:
 ## Host: send what has changed right now, not at the next tick (an action's
 ## result goes out before the word that it happened).
 func flush_now() -> void:
-	if _active() and not _dirty.is_empty():
+	if not _active():
+		return
+	_flush_spawns()
+	if not _dirty.is_empty():
 		_flush_state()
+
+
+func _flush_spawns() -> void:
+	if _spawns.is_empty():
+		return
+	var recs := []
+	for e in _spawns:
+		if is_instance_valid(e):
+			recs.push_back(record(e))
+			_dirty.erase(e.net_id)
+	_spawns.clear()
+	if not recs.is_empty():
+		Net.send_all(&"_s_spawn", [recs])
 
 
 func _flush_state() -> void:
