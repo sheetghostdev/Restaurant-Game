@@ -82,7 +82,9 @@ func _teardown_world() -> void:
 ## to the Corner Diner on Main Street).
 func start_offline(continue_save: bool, setup := {}) -> void:
 	_hide_menu()
+	var ls := await _loading("Opening the restaurant")
 	_launch(continue_save, setup)
+	await _loaded(ls)
 
 
 ## Hosts the saved restaurant (or a new one from `setup`) for friends, the
@@ -95,8 +97,12 @@ func start_host(setup := {}) -> void:
 		menu.set_status(Net.host_error if Net.host_error != "" else "Could not start hosting.")
 		return
 	_hide_menu()
+	var ls := await _loading("Opening the restaurant")
 	if not _launch(setup.is_empty() and Saves.has_save(), setup):
+		if ls:
+			ls.close()
 		return
+	await _loaded(ls)
 	match kind:
 		&"steam":
 			Events.notify("Hosting on Steam: friends can join from their friends list", &"info")
@@ -176,6 +182,7 @@ func _on_session_ended(reason: String) -> void:
 func _on_world_reinit(meta: Dictionary, layout: Dictionary) -> void:
 	var w := _new_world()
 	w.start_client(meta, layout)
+	_client_loading("On to the next stop")
 
 
 func _on_world_init(meta: Dictionary, layout: Dictionary) -> void:
@@ -185,6 +192,7 @@ func _on_world_init(meta: Dictionary, layout: Dictionary) -> void:
 	_hide_menu()
 	var w := _new_world()
 	w.start_client(meta, layout)
+	_client_loading("Joining the crew")
 
 
 ## Opens the active save slot (`continue_save`) or starts a new restaurant.
@@ -230,6 +238,37 @@ func _launch(continue_save: bool, setup := {}) -> bool:
 	return true
 
 
+## The loading card (Q1): on screen, then the models and dishes warmed a few
+## milliseconds a frame, before the restaurant is built. null (and no
+## waiting at all) without a screen: headless tests open restaurants at once.
+func _loading(title: String) -> LoadingScreen:
+	if not LoadingScreen.wanted():
+		return null
+	var ls := LoadingScreen.open(self, title)
+	await ls.warm_content()
+	return ls
+
+
+## After the restaurant is built: its people and a first draw of everything,
+## behind the card; then the card goes.
+func _loaded(ls: LoadingScreen) -> void:
+	if ls == null:
+		return
+	if world and is_instance_valid(world):
+		await ls.warm_world(world)
+	ls.close()
+
+
+## A joining machine builds the restaurant at once (the host's entities are
+## on their way) and warms up behind the card while they arrive.
+func _client_loading(title: String) -> void:
+	if not LoadingScreen.wanted():
+		return
+	var ls := LoadingScreen.open(self, title)
+	await ls.warm_content()
+	await _loaded(ls)
+
+
 func _launch_failed(message: String) -> void:
 	if Net.is_online():
 		Net.leave()
@@ -255,7 +294,9 @@ func start_next_leg() -> void:
 	for p in world.players():
 		if p.is_local() and p.device != Inputs.p1_device:   # hook: F3
 			devices.push_back(p.device)
+	var ls := await _loading("On to %s" % Tour.place_name(Tour.location(t)))
 	_launch(false, setup)
+	await _loaded(ls)
 	for dev in devices:
 		world.add_local_player(dev)
 	if Net.is_online():

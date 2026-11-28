@@ -18,6 +18,7 @@ var main: Node
 
 
 func _ready() -> void:
+	LoadingScreen.enabled = false   # hook: Q1 (scenarios time themselves from start_offline)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="):
 			shot_path = a.substr(7)
