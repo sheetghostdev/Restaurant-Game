@@ -13,9 +13,11 @@ the loading dock. You can hire staff and build conveyor lines. Over time the
 little diner grows into a logistics machine you designed yourselves, and the
 building shows every decision you made, good or bad.
 
-The game is a polished vertical slice with an architecture meant to keep
-growing: content is data, every system is network-ready, and a headless test
-plays through a whole day.
+**Version 0.9.0** is feature-complete for the planned 1.0 but not a release:
+see [docs/STATUS.md](docs/STATUS.md) for what is done, what is known to be
+wrong (balance above all) and what only a person with real hardware can
+check. Content is data, online play runs over Steam, LAN or a direct
+address, and about 4,500 automated checks play the game headless.
 
 | | |
 |---|---|
