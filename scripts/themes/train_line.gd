@@ -64,6 +64,7 @@ func _ready() -> void:
 	_x0 = lot.position.x
 	_x1 = lot.end.x
 	_ground = world.builder.ground_y
+	world.lighting.place = "train"   # the train's own grade (V2)
 	_build_cars()
 	world.grid.layout_changed.connect(_build_cars)
 	_build_scenery()
@@ -368,6 +369,11 @@ func _process(delta: float) -> void:
 		var want := station.replace(" (terminus)", "").to_upper()
 		if lbl.text != want:
 			lbl.text = want
+
+
+## How far the scenery has slid by (the countryside shader follows it).
+func scroll_offset() -> float:
+	return _scroll
 
 
 ## Smoke from the locomotive's chimney: thick and fast on the move, a lazy

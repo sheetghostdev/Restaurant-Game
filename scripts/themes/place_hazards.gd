@@ -351,7 +351,9 @@ func _show() -> void:
 		tn.on_hazard(id, phase, left, strength)
 
 
-## A dark veil over the restaurant while the train is in a tunnel.
+## In a tunnel the daylight goes out (LightingRig) and the lamps carry the
+## cars; this adds the tunnel's closeness: the edges of the screen fall away
+## into the dark (the middle stays clear).
 func _set_overlay(alpha: float) -> void:
 	if alpha <= 0.0:
 		if _overlay:
@@ -365,5 +367,8 @@ func _set_overlay(alpha: float) -> void:
 		_overlay = ColorRect.new()
 		_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+		var sm := ShaderMaterial.new()
+		sm.shader = load("res://shaders/vignette.gdshader")
+		_overlay.material = sm
 		layer.add_child(_overlay)
-	_overlay.color = Color(0.03, 0.04, 0.1, alpha)
+	_overlay.color = Color(0.01, 0.01, 0.03, alpha)

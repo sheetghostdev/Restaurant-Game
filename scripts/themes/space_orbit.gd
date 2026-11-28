@@ -22,6 +22,7 @@ var _t := 0.0
 
 func _ready() -> void:
 	world.lighting.space = true
+	world.lighting.place = "space"
 	world.lighting.set_hour(world.day.hour if world.day else 8.0, true)
 	var c := Vector2(world.grid.lot.get_center())
 	add_starfield(self, c)

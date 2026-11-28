@@ -15,6 +15,9 @@ func get_kind() -> StringName:
 func _ready() -> void:
 	add_to_group(&"messes")
 	_build()
+	# Every peer builds the mess, so every peer throws its own splash.
+	if def_id == &"spill" and world and world.fx and world.fx.has_method(&"splash"):
+		world.fx.splash(global_position, Color(0.72, 0.86, 0.95, 0.9), true)
 
 
 func _build() -> void:

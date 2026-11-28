@@ -38,6 +38,9 @@ static func build(key: StringName, b: MeshBuilder) -> bool:
 		&"shop_front_b": _shop_front(b, Color("6f86a8"), Color("d24a3c"), Color("f6eedf"))
 		&"utility_pole": _utility_pole(b)
 		&"track_sign": _track_sign(b)
+		# Item hatches in walls (RestaurantBuilder draws them).
+		&"item_hatch": _item_hatch(b, false)
+		&"item_hatch_low": _item_hatch(b, true)
 		_: return false
 	return true
 
@@ -437,3 +440,55 @@ static func _coupling_rod(b: MeshBuilder) -> void:
 	b.box(Vector3.ZERO, Vector3(3.8, 0.12, 0.06), Color("8c8f94"), 0.02)
 	for x in [-1.8, 0.0, 1.8]:
 		b.cyl(Vector3(x, -0.03, 0), 0.08, 0.1, Color("c9a24a"), 8)
+
+
+# -----------------------------------------------------------------------------
+# Item hatches
+# -----------------------------------------------------------------------------
+
+## A hatch through a wall that machines pass items through. Built on the wall
+## (running along X, its faces toward ±Z) at floor level. It reads from any
+## side the camera sees: a deep steel sleeve proud of both faces, a yellow
+## hood with stripes on top, rubber flaps at each mouth, and hazard markings
+## on the floor either side. `low`: in a cut-away wall it stands on posts.
+static func _item_hatch(b: MeshBuilder, low: bool) -> void:
+	var frame := Color("4a5057")
+	var frame_dark := Color("33373d")
+	var yellow := Color("e8b434")
+	var w := 0.62
+	var h := 0.42
+	var y := 0.66
+	var depth := 0.5
+	b.surface = MeshBuilder.Surf.METAL
+	if low:
+		for s in [-1.0, 1.0]:
+			b.block(Vector3(s * (w * 0.5 + 0.1), 0.0, 0), Vector3(0.1, y + h + 0.1, 0.24), frame_dark, 0.015)
+	# Dark tunnel through the wall (a hair thicker than the wall).
+	b.surface = MeshBuilder.Surf.RUBBER
+	b.block(Vector3(0, y, 0), Vector3(w, h, 0.214), Color("15171a"))
+	b.surface = MeshBuilder.Surf.METAL
+	for s in [-1.0, 1.0]:
+		b.block(Vector3(s * (w * 0.5 + 0.04), y - 0.04, 0), Vector3(0.08, h + 0.08, depth), frame, 0.015)
+	b.block(Vector3(0, y - 0.06, 0), Vector3(w + 0.16, 0.06, depth + 0.04), frame_dark, 0.01)
+	b.surface = MeshBuilder.Surf.PAINT
+	b.block(Vector3(0, y + h, 0), Vector3(w + 0.18, 0.1, depth + 0.06), yellow, 0.02)
+	# Stripes across the hood's top: the part everyone sees from above.
+	b.surface = MeshBuilder.Surf.PLAIN
+	for k in 5:
+		var x := -w * 0.5 + (k + 0.5) * w / 5.0
+		b.push_at(Vector3(x, y + h + 0.1, 0), 0.6)
+		b.block(Vector3.ZERO, Vector3(0.06, 0.006, depth * 0.9), frame_dark)
+		b.pop()
+	for s in [-1.0, 1.0]:
+		# Rubber flaps at each mouth.
+		for k in 5:
+			var x2 := -w * 0.5 + w * (k + 0.5) / 5.0
+			b.box(Vector3(x2, y + h * 0.5, s * (depth * 0.5 - 0.02)), Vector3(w / 5.0 - 0.012, h * 0.9, 0.012), Color("3a3d43"))
+		# Floor markings: a striped band at the foot of the wall on each side.
+		var z: float = s * 0.34
+		b.block(Vector3(0, 0.0, z), Vector3(w + 0.22, 0.009, 0.16), frame_dark)
+		for k in 6:
+			var x3 := -(w + 0.22) * 0.5 + (k + 0.5) * (w + 0.22) / 6.0
+			b.push_at(Vector3(x3, 0.009, z), 0.7)
+			b.block(Vector3.ZERO, Vector3(0.05, 0.003, 0.18), yellow)
+			b.pop()

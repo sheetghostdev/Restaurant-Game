@@ -19,9 +19,27 @@ var down_shade := 0.68
 var contact_shade := 0.12
 var jitter := 0.0
 
+## What a surface is made of, for the shared shader's procedural detail (wood
+## grain, brushed steel, tile glaze, weave...). It travels in UV.x; UV.y holds
+## the grain axis (0 x, 1 y, 2 z, in the mesh's own space) plus 10 when the
+## surface is outdoors (it gets wet in the rain). See shaders/diorama.gdshader.
+enum Surf { PLAIN, PAINT, WOOD, TILE, METAL, FABRIC, STONE, CARPET, GRASS, ASPHALT, BRICK, CERAMIC, RUBBER, LEAF }
+## -1: guessed from the colour (Pal's wood, steel, crate... colours; see
+## SURF_COLORS); otherwise a Surf used for everything drawn until changed.
+var surface := -1
+## With `surface` at -1: what a colour that means no particular material is.
+var fallback := 0
+## Outdoor surfaces darken and shine when it rains.
+var outdoor := false
+
 var _verts := PackedVector3Array()
 var _norms := PackedVector3Array()
 var _cols := PackedColorArray()
+var _uvs := PackedVector2Array()
+var _any_surface := false
+## Grain direction of the primitive being drawn, in the builder's local space
+## (-1: none). Boxes run their grain along their longest side.
+var _grain := -1
 var _xf := Transform3D.IDENTITY
 var _stack: Array[Transform3D] = []
 
@@ -78,15 +96,16 @@ func face(points: PackedVector3Array, color: Color, outward := Vector3.ZERO) -> 
 		if n.dot(ow) < 0.0:
 			p.reverse()
 			n = -n
+	var uv := _surface_uv(color)
 	for i in range(1, p.size() - 1):
 		if FLIP_WINDING:
-			_emit(p[0], n, color)
-			_emit(p[i + 1], n, color)
-			_emit(p[i], n, color)
+			_emit(p[0], n, color, uv)
+			_emit(p[i + 1], n, color, uv)
+			_emit(p[i], n, color, uv)
 		else:
-			_emit(p[0], n, color)
-			_emit(p[i], n, color)
-			_emit(p[i + 1], n, color)
+			_emit(p[0], n, color, uv)
+			_emit(p[i], n, color, uv)
+			_emit(p[i + 1], n, color, uv)
 
 
 func _poly_normal(p: PackedVector3Array) -> Vector3:
@@ -103,10 +122,49 @@ func _poly_normal(p: PackedVector3Array) -> Vector3:
 	return n.normalized()
 
 
-func _emit(v: Vector3, n: Vector3, c: Color) -> void:
+func _emit(v: Vector3, n: Vector3, c: Color, uv := Vector2.ZERO) -> void:
 	_verts.push_back(v)
 	_norms.push_back(n)
 	_cols.push_back(c)
+	_uvs.push_back(uv)
+
+
+## Colours that mean a material wherever they are used (exact matches only:
+## a darkened or lightened shade stays plain unless `surface` says otherwise).
+static var SURF_COLORS := {}
+
+
+static func _surf_table() -> Dictionary:
+	if SURF_COLORS.is_empty():
+		for c in [Pal.OAK, Pal.OAK_LIGHT, Pal.WALNUT, Pal.BUTCHER, Pal.DOOR_WOOD, Pal.BASEBOARD, Pal.CRATE, Pal.CRATE_DARK, Pal.PLANK_A, Pal.PLANK_B, Pal.PLANK_C, Pal.PLINTH, Pal.TRUNK, Pal.OAK.lightened(0.04), Pal.WALNUT.lightened(0.08)]:
+			SURF_COLORS[c.to_rgba32()] = Surf.WOOD
+		for c in [Pal.STEEL, Pal.STEEL_DARK, Pal.STEEL.lightened(0.08), Color("8c8f94")]:
+			SURF_COLORS[c.to_rgba32()] = Surf.METAL
+		for c in [Color("e9dcc5"), Color("f1e6d2"), Pal.PLASTER, Pal.PLASTER_SHADE, Pal.FACADE, Pal.CREAM, Pal.TEAL]:
+			SURF_COLORS[c.to_rgba32()] = Surf.PAINT
+		for c in [Pal.SACK, Pal.CARDBOARD]:
+			SURF_COLORS[c.to_rgba32()] = Surf.FABRIC
+		for c in [Pal.PLATE, Pal.PLATE_RIM, Pal.MUG]:
+			SURF_COLORS[c.to_rgba32()] = Surf.CERAMIC
+		for c in [Pal.RUBBER, Pal.CHARCOAL]:
+			SURF_COLORS[c.to_rgba32()] = Surf.RUBBER
+		for c in [Pal.LEAF, Pal.LEAF_LIGHT, Pal.GRASS_DARK]:
+			SURF_COLORS[c.to_rgba32()] = Surf.LEAF
+		for c in [Pal.CONCRETE, Pal.CONCRETE_DARK, Pal.CURB]:
+			SURF_COLORS[c.to_rgba32()] = Surf.STONE
+	return SURF_COLORS
+
+
+func _surface_uv(color: Color) -> Vector2:
+	var kind := surface if surface >= 0 else int(_surf_table().get(color.to_rgba32(), fallback))
+	if kind == Surf.PLAIN and not outdoor:
+		return Vector2.ZERO
+	_any_surface = true
+	var axis := 0
+	if _grain >= 0:
+		var d := _xf.basis[_grain].abs()
+		axis = 0 if d.x >= d.y and d.x >= d.z else (1 if d.y >= d.z else 2)
+	return Vector2(kind, axis + (10 if outdoor else 0))
 
 
 func _face_auto(points: PackedVector3Array, color: Color, center: Vector3) -> void:
@@ -127,6 +185,13 @@ func box(c: Vector3, s: Vector3, col: Color, bevel := 0.0, top := Color(0, 0, 0,
 	var h := s * 0.5
 	var tc := top if top.a > 0.0 else col
 	var b := minf(bevel, minf(h.x, minf(h.y, h.z)) * 0.9)
+	var keep_grain := _grain
+	_grain = 0 if s.x >= s.y and s.x >= s.z else (1 if s.y >= s.z else 2)
+	_box_faces(c, h, col, tc, b)
+	_grain = keep_grain
+
+
+func _box_faces(c: Vector3, h: Vector3, col: Color, tc: Color, b: float) -> void:
 	if b <= 0.0005:
 		_face_auto(PackedVector3Array([c + Vector3(h.x, -h.y, -h.z), c + Vector3(h.x, h.y, -h.z), c + Vector3(h.x, h.y, h.z), c + Vector3(h.x, -h.y, h.z)]), col, c)
 		_face_auto(PackedVector3Array([c + Vector3(-h.x, -h.y, -h.z), c + Vector3(-h.x, h.y, -h.z), c + Vector3(-h.x, h.y, h.z), c + Vector3(-h.x, -h.y, h.z)]), col, c)
@@ -194,6 +259,8 @@ func block(base: Vector3, s: Vector3, col: Color, bevel := 0.0, top := Color(0, 
 func cyl(base: Vector3, r: float, h: float, col: Color, sides := 8, bevel := 0.0, top := Color(0, 0, 0, 0), r_top := -1.0, angle_offset := 0.0) -> void:
 	var rt := r if r_top < 0.0 else r_top
 	var tc := top if top.a > 0.0 else col
+	var keep_grain := _grain
+	_grain = 1
 	var center := base + Vector3(0, h * 0.5, 0)
 	var b := minf(bevel, minf(h * 0.45, minf(r, maxf(rt, 0.001)) * 0.6))
 	var rings: Array = []  # [radius, y, color]
@@ -228,6 +295,7 @@ func cyl(base: Vector3, r: float, h: float, col: Color, sides := 8, bevel := 0.0
 	face(bottom, col, Vector3.DOWN)
 	if topr[0].distance_to(topr[1]) > 1e-5:
 		face(topr, tc, Vector3.UP)
+	_grain = keep_grain
 
 
 ## Low-poly ellipsoid built from a subdivided icosahedron.
@@ -378,6 +446,8 @@ func commit_to(mesh: ArrayMesh, material: Material = null) -> void:
 	arrays[Mesh.ARRAY_VERTEX] = _verts
 	arrays[Mesh.ARRAY_NORMAL] = _norms
 	arrays[Mesh.ARRAY_COLOR] = _bake_colors()
+	if _any_surface:
+		arrays[Mesh.ARRAY_TEX_UV] = _uvs
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	if material:
 		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
@@ -387,5 +457,7 @@ func clear() -> void:
 	_verts.clear()
 	_norms.clear()
 	_cols.clear()
+	_uvs.clear()
+	_any_surface = false
 	_xf = Transform3D.IDENTITY
 	_stack.clear()

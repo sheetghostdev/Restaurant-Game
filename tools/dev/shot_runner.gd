@@ -98,10 +98,28 @@ func _ready() -> void:
 				panel.focus_first()
 	if "--recipes" in OS.get_cmdline_user_args() and _world():
 		_world().hud.recipe_book.open()
+	for a in OS.get_cmdline_user_args():
+		# --story=rain|heat: today's paper ran that story (V2: weather).
+		if a.begins_with("--story=") and _world():
+			_world().day.paper = {"offers": [{"id": a.substr(8), "kind": "Weather", "title": a.substr(8), "text": "", "fx": {}}], "pick": 0}
+			await get_tree().create_timer(6.0).timeout
+	if "--overview" in OS.get_cmdline_user_args() and _world():
+		_world().camera.overview = true
 	if "--closeup" in OS.get_cmdline_user_args() and _world():
 		_world().camera.zoom_bias = -0.55
 		_world().camera.player_focus = 0.9
 	await get_tree().create_timer(delay).timeout
+	if "--perf" in OS.get_cmdline_user_args():
+		# V2: what the frame costs to draw (the same busy scene per preset).
+		var dc := 0.0
+		var pr := 0.0
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		for i in 20:
+			await RenderingServer.frame_post_draw
+			dc += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+			pr += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+		print("PERF quality=%s draw_calls=%.0f primitives=%.0f" % [quality, dc / 20.0, pr / 20.0])
 	_report_bad_transforms(get_tree().root)
 	if "--dump-icons" in OS.get_cmdline_user_args() and IconRenderer.instance:
 		for k in IconRenderer.instance._cache:

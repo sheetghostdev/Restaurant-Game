@@ -545,6 +545,7 @@ func _get_upset() -> void:
 	var was_seated := state in [State.READY, State.WAITING_FOOD, State.EATING]
 	Audio.play_at(&"customer_angry", members[0].global_position)
 	world().fx.popup_text(members[0].global_position + Vector3(0, 2.1, 0), "We're leaving!", Pal.UI_BAD)
+	world().fx.alert(members[0].global_position + Vector3(0, 1.0, 0), &"walkout", 8.0)   # hook: V2 (an arrow at the screen edge if it's off screen)
 	world().orders.cancel_group(self)
 	if revenue > 0.0:
 		world().economy.add_sale(revenue * 0.6, members[0].global_position + Vector3(0, 1.6, 0))

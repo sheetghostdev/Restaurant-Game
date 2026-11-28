@@ -224,6 +224,7 @@ func jam() -> void:
 	_jammed = true
 	set_status(Lamp.STOP, "Jammed: hold USE to clear it")
 	Audio.play_at(&"jam", fixture.global_position, -4.0)  # hook: W1
+	if fixture.world and fixture.world.fx: fixture.world.fx.alert(fixture.global_position + Vector3(0, 0.8, 0), &"jam", 10.0)   # hook: V2 (an arrow at the screen edge if it's off screen)
 	fixture.mark_dirty()
 
 
