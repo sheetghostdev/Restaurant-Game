@@ -7,6 +7,8 @@ extends Node
 ##      [--set=key=value]   (repeatable) override one setting after the preset, e.g. --set=msaa=2 --set=fxaa=false
 ##      [--win=1280x800] [--ui=1.4]   window size and interface scale
 ##      [--settings=N] open settings tab N (0 Display .. 5 Comfort), in the title menu or the pause menu
+##      [--scenario=prep|prep_folded|pause] [--results-end]   # hook: V3 (the Today panel open or folded,
+##      the pause menu, the results with the story told; --win=WxH now sizes the window too)
 
 const TestUtil := preload("res://tests/test_util.gd")   # hook: C2 (free floor for the menu2 scenario)
 
@@ -29,6 +31,9 @@ func _ready() -> void:
 			quality = a.substr(10)
 		elif a.begins_with("--win="):
 			var wh := a.substr(6).split("x")
+			Settings.autosave = false   # hook: V3 (the window setting would put the size back)
+			Settings.set_value("window_mode", 0)   # hook: V3
+			Settings.set_value("resolution", Vector2i(int(wh[0]), int(wh[1])))   # hook: V3
 			get_window().size = Vector2i(int(wh[0]), int(wh[1]))
 		elif a.begins_with("--ui="):
 			Settings.autosave = false
@@ -130,6 +135,9 @@ func _ready() -> void:
 		_world().camera.zoom_bias = -0.35
 		_world().camera.player_focus = 0.9
 	await get_tree().create_timer(delay).timeout
+	if "--results-end" in OS.get_cmdline_user_args() and _world():   # hook: V3 (the results with the story told)
+		_world().hud.results._finish_anim()   # hook: V3
+		await get_tree().create_timer(0.6).timeout   # hook: V3
 	if "--perf" in OS.get_cmdline_user_args():
 		# V2: what the frame costs to draw (the same busy scene per preset).
 		var dc := 0.0
@@ -358,6 +366,15 @@ func _run_scenario() -> void:
 			await get_tree().create_timer(1.0).timeout
 			if scenario == "paper_picked":
 				w.day.choose_headline(0)
+		"prep", "prep_folded":   # hook: V3 (the morning HUD: the Today panel open, or folded to its strip)
+			Events.notify("Opening stock: on the house!", &"tip")   # hook: V3
+			await get_tree().create_timer(0.5).timeout   # hook: V3
+			if scenario == "prep_folded":   # hook: V3
+				w.hud.open_today(false)   # hook: V3
+				Events.notify("The fridge door is open.", &"warning")   # hook: V3
+		"pause":   # hook: V3 (the pause menu, with whoever is playing)
+			await get_tree().create_timer(0.5).timeout   # hook: V3 (the player cards first)
+			w.hud.pause_menu.open()   # hook: V3
 		"guide", "tipslog", "checklist", "kitchen_tools":   # hook: T1
 			await _teaching_scenario(w)   # hook: T1
 		"catalog":

@@ -13,7 +13,7 @@ const SIZE := 128
 ## (0.95 for the tall drink machines); small or tall appliances need their own
 ## so the toaster isn't a speck at the top of a big cabinet. # hook: C2
 const STATION_FRAME := {
-	&"toaster": [1.0, 0.72], &"waffle_iron": [0.98, 0.78],
+	&"toaster": [0.99, 0.42], &"waffle_iron": [0.98, 0.48],   # V3: tight on the appliance, not the counter
 	&"dough_board": [0.9, 0.85], &"batter_station": [0.92, 0.85], &"cocktail_shaker": [1.0, 0.85],
 	&"pasta_pot": [1.0, 0.9], &"chiller": [1.0, 1.0], &"broiler": [1.15, 1.2], &"ale_tap": [1.1, 1.1],
 }
@@ -122,10 +122,12 @@ func _build(key: String) -> Dictionary:
 					# Food is small: frame it tightly so it reads even as a chip.
 					frame_size = 0.26 if d.item_class == "food" else 0.36
 		"fixture":
+			# Framed to the model's own size, so a mop bucket fills its tile as
+			# well as a fridge does.
 			var f := Content.fixture(id)
 			if f:
 				n = Models.instance(f.model if f.model != &"" else f.id)
-				frame_size = 1.5 if f.id != &"fridge" else 2.2
+				return {"node": n, "size": 1.5, "fit": true}
 		"station":
 			# Close-up of a station's working top (recipe book): "station:grill".
 			var sf := Content.fixture(id)
@@ -137,16 +139,12 @@ func _build(key: String) -> Dictionary:
 			n = Models.instance(id)
 			frame_size = 0.44 if id == &"plate" else (0.28 if id in [&"mug", &"glass"] else 1.0)
 		"staff":
+			# The same uniform the hired worker wears (a fixed face per job).
 			var sd: StaffDef = Content.staff.get(id)
 			var rig := CharacterRig.new()
-			var app := CharacterRig.random_appearance(RandomNumberGenerator.new())
-			app["apron"] = sd.uniform if sd else Color.GRAY
-			app["hat"] = &"cap"
-			app["hat_color"] = sd.uniform if sd else Color.GRAY
-			app["shirt"] = Color("e8e4dc")
-			rig.build(app)
+			rig.build(CharacterLooks.staff(sd.role if sd else id, sd.uniform if sd else Color.GRAY, 7 + String(id).hash() % 1000))
 			n = rig
-			frame_size = 1.5
+			return {"node": n, "size": 1.25, "target": Vector3(0, 0.78, 0)}
 	return {"node": n, "size": frame_size}
 
 
@@ -169,6 +167,15 @@ func _render_next() -> void:
 	var s: float = spec["size"]
 	_cam.size = s * 1.25
 	var target: Vector3 = spec.get("target", Vector3(0, s * 0.22, 0))
+	if spec.get("fit", false):
+		var box := bounds(n)
+		if box.size.length() > 0.01:
+			target = box.get_center()
+			# The camera looks down at about 50 degrees: across, it sees the
+			# box's width; up and down, its height and depth mixed.
+			var across := maxf(box.size.x, box.size.z)
+			var up := box.size.y * 0.65 + box.size.z * 0.76
+			_cam.size = maxf(across, up) * 1.12
 	_cam.position = target + Vector3(0, 1.0, 0.85).normalized() * 10.0
 	_cam.look_at(target)
 	# Give the viewport a frame to settle (the very first render especially).
@@ -179,3 +186,23 @@ func _render_next() -> void:
 	if img:
 		(_cache[key] as ImageTexture).set_image(img)
 	_render_next.call_deferred()
+
+
+## The model's bounds in stage space (every mesh under the node).
+static func bounds(n: Node3D) -> AABB:
+	var out := AABB()
+	var first := true
+	var meshes: Array = n.find_children("*", "MeshInstance3D", true, false)
+	if n is MeshInstance3D:
+		meshes.push_back(n)
+	for c in meshes:
+		var mi := c as MeshInstance3D
+		if mi.mesh == null or not mi.visible:
+			continue
+		var b := mi.global_transform * mi.get_aabb()
+		if first:
+			out = b
+			first = false
+		else:
+			out = out.merge(b)
+	return out

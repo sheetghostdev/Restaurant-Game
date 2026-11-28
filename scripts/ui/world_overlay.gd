@@ -103,10 +103,28 @@ func _cook_ring(cam: Camera3D, at: Vector3, p: CookProfile, progress: float) -> 
 		var col := Pal.UI_GOOD if q >= 0.95 else (Color("e6d07a") if q >= 0.6 else (Color("c9b8a3") if i < p.perfect_stage else Pal.UI_BAD))
 		draw_arc(sp, r, a0, a1, 16, Color(col, 0.7), 6.0, true)
 		start = end
+	# Colour-blind help: ink ticks where one stage turns into the next.
+	var cb := Settings.colorblind_assist()
+	if cb:
+		for i in p.stage_ends.size() - 1:
+			if p.stage_ends[i] < max_p:
+				var ta := -PI / 2.0 + TAU * p.stage_ends[i] / max_p
+				draw_line(sp + Vector2(cos(ta), sin(ta)) * (r - 4.0), sp + Vector2(cos(ta), sin(ta)) * (r + 5.0), Pal.UI_INK, 2.0, true)
 	var pa := -PI / 2.0 + TAU * clampf(progress, 0.0, max_p) / max_p
 	draw_arc(sp, r, -PI / 2.0, pa, 40, Color(1, 1, 1, 0.95), 3.0, true)
 	draw_line(sp, sp + Vector2(cos(pa), sin(pa)) * (r + 4.0), Pal.UI_INK, 3.0, true)
 	var st := p.stage_index(progress)
 	if p.stage_quality[st] >= 0.95:
-		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)
+		var pulse := 1.0 if Settings.reduce_flashing() else 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)
 		draw_arc(sp, r + 8.0, 0, TAU, 32, Color(Pal.UI_GOOD, 0.5 + pulse * 0.5), 3.0, true)
+		# A tick beside the ring: "take it now" in a shape, not only green.
+		var tc := sp + Vector2(r + 14.0, -2.0)
+		draw_circle(tc, 8.0, Pal.UI_INK)
+		draw_circle(tc, 6.5, Pal.UI_GOOD)
+		draw_polyline(PackedVector2Array([tc + Vector2(-3.5, 0), tc + Vector2(-1, 2.8), tc + Vector2(3.8, -3)]), Color.WHITE, 2.0, true)
+	elif st > p.perfect_stage:
+		# Past its best: a small warning triangle.
+		var wc := sp + Vector2(r + 14.0, -2.0)
+		draw_colored_polygon(PackedVector2Array([wc + Vector2(0, -8), wc + Vector2(8, 6), wc + Vector2(-8, 6)]), Pal.UI_INK)
+		draw_colored_polygon(PackedVector2Array([wc + Vector2(0, -5), wc + Vector2(5.5, 4.5), wc + Vector2(-5.5, 4.5)]), Pal.UI_BAD if p.stage_quality[st] <= 0.01 else Pal.UI_WARN)
+		draw_rect(Rect2(wc + Vector2(-0.8, -2.5), Vector2(1.6, 4.0)), Pal.UI_INK)

@@ -19,7 +19,7 @@ static func run(s) -> void:
 	s._fixture("ice_cream_freezer", "Ice Cream Freezer", A + "ice_cream_freezer.tscn", "appliance", 150.0,
 		"Keeps a tub of ice cream frozen. Hold USE to scoop. Scoops melt fast once they're out.",
 		{"can_break": true, "powered": true})
-	s._fixture("dessert_stand", "Dessert Stand", A + "dessert_stand.tscn", "appliance", 60.0,
+	s._fixture("dessert_stand", "Slicing Stand", A + "dessert_stand.tscn", "appliance", 60.0,
 		"Set a whole baked pie or cake on it and hold USE to cut it into six slices.",
 		{"collision_height": 1.0})
 	s._fixture("toaster", "Toaster", A + "toaster.tscn", "appliance", 60.0,

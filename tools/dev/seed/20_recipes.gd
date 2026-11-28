@@ -53,7 +53,7 @@ static func run(s) -> void:
 		{"short_name": "Sundae", "course": "dessert", "learn_price": 80.0, "needs": [&"ice_cream_freezer"],
 		"description": "Ice cream melts in under a minute out of the freezer."})
 	_dish(s, "apple_pie", "Apple Pie", "plate", ["pie_slice"], ["ice_cream"], 7.0, 1.1, 9.0, Color("d99a55"),
-		["Slice apples on a cutting board", "Fill a pie shell with two portions of apple", "Bake the whole pie until golden", "Cut it into six on a dessert stand", "Serve a slice (optional scoop of ice cream)"],
+		["Slice apples on a cutting board", "Fill a pie shell with two portions of apple", "Bake the whole pie until golden", "Cut it into six on a slicing stand", "Serve a slice (optional scoop of ice cream)"],
 		{"short_name": "Pie", "course": "dessert", "learn_price": 140.0, "unlock_day": 3, "needs": [&"oven", &"dessert_stand"], "extra_price": 2.0,
 		"description": "One pie makes six slices. Add a scoop of ice cream if they ask."})
 	_dish(s, "milkshake", "Milkshake", "mug", ["milkshake"], [], 7.0, 1.0, 8.0, Color("f4c6d0"),
@@ -78,7 +78,7 @@ static func run(s) -> void:
 		{"short_name": "Parfait", "course": "starter", "layered": true, "learn_price": 70.0, "unlock_day": 2,
 		"description": "Built in layers, in the right order."})
 	_dish(s, "cheesecake", "Cheesecake", "plate", ["cheesecake_slice"], ["berries"], 8.0, 1.0, 8.0, Color("fff0d0"),
-		["Whisk biscuits, cream cheese and an egg in the mixing bowl", "Bake it until set", "Cut it into six on a dessert stand", "Serve a slice (optional berries)"],
+		["Whisk biscuits, cream cheese and an egg in the mixing bowl", "Bake it until set", "Cut it into six on a slicing stand", "Serve a slice (optional berries)"],
 		{"short_name": "Cheesecake", "course": "dessert", "learn_price": 140.0, "learn_stars": 1.5, "needs": [&"dessert_stand"], "extra_price": 1.5,
 		"description": "One cake makes six slices."})
 	_dish(s, "affogato", "Affogato", "mug", ["ice_cream", "coffee"], [], 8.0, 1.0, 6.0, Color("8a5a3c"),
@@ -109,7 +109,7 @@ static func _menu2_dishes(s) -> void:
 		{"course": "dessert", "learn_price": 90.0, "unlock_day": 4, "needs": [&"ice_cream_freezer"],
 		"description": "A scoop of pistachio gelato. It melts in under a minute."})
 	_dish(s, "pizza_slice", "Pizza by the Slice", "plate", ["pizza_slice"], [], 6.0, 1.2, 7.0, Color("e8b060"),
-		["Put sauce, cheese and pepperoni on a pizza tray", "Bake the whole pizza until golden", "Cut it into six on a dessert stand", "Serve a slice"],
+		["Put sauce, cheese and pepperoni on a pizza tray", "Bake the whole pizza until golden", "Cut it into six on a slicing stand", "Serve a slice"],
 		{"short_name": "Slice", "learn_price": 110.0, "unlock_day": 5, "needs": [&"oven", &"dessert_stand"],
 		"description": "One pizza makes six slices: quick to serve, once it is baked and cut."})
 	_dish(s, "spaghetti", "Spaghetti", "plate", ["spaghetti", "sauce"], ["cheese"], 14.0, 1.1, 11.0, Color("e0603a"),
@@ -156,7 +156,7 @@ static func _menu2_dishes(s) -> void:
 		{"course": "drink", "learn_price": 110.0, "learn_stars": 1.5, "unlock_day": 6, "needs": [&"cocktail_shaker"],
 		"description": "Orange and red in a tall glass."})
 	_dish(s, "brownie", "Brownie", "plate", ["brownie"], ["vanilla_scoop"], 8.0, 1.0, 8.0, Color("8a5a40"),
-		["Whisk flour, an egg and cocoa in the mixing bowl", "Bake the tray until fudgy", "Cut it into six on a dessert stand", "Serve a brownie (optional scoop of vanilla)"],
+		["Whisk flour, an egg and cocoa in the mixing bowl", "Bake the tray until fudgy", "Cut it into six on a slicing stand", "Serve a brownie (optional scoop of vanilla)"],
 		{"course": "dessert", "learn_price": 140.0, "learn_stars": 2.0, "unlock_day": 9, "needs": [&"oven", &"mixing_bowl", &"dessert_stand"], "extra_price": 2.0,
 		"description": "One tray makes six. A scoop of ice cream on the side is extra."})
 

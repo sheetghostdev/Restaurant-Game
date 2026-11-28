@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("2_7bja2")
 id = &"oven"
-display_name = "Pizza Oven"
+display_name = "Deck Oven"
 scene = ExtResource("1_am7k8")
 price = 180.0
 model = &"oven"

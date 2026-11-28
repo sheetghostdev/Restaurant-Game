@@ -119,7 +119,7 @@ func use_query(actor: Node) -> Dictionary:
 	if def.cook_profile and stage() < def.cook_profile.perfect_stage:
 		return {"label": "Cook it first" if def.made_at != &"" else "Bake it first", "blocked": true}
 	if needs_cutting():
-		return {"label": "Cut it on a dessert stand first", "blocked": true}
+		return {"label": "Cut it on a slicing stand first", "blocked": true}   # hook: V3 (the stand's new name)
 	var held: Item = actor.held()
 	if held == null:
 		if def.made_at != &"":

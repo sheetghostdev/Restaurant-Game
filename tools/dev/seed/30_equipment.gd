@@ -15,7 +15,7 @@ static func run(s) -> void:
 	s._fixture("grill", "Flat-top Grill", A + "grill.tscn", "appliance", 140.0, "Cooks patties. Watch the colour — and the smoke.", {"flammable": true, "can_break": true, "powered": true})
 	s._fixture("fryer", "Deep Fryer", A + "fryer.tscn", "appliance", 160.0, "Turns cut potatoes into crispy fries. Grease fires happen.", {"flammable": true, "can_break": true, "powered": true})
 	s._fixture("coffee_machine", "Coffee Machine", A + "coffee_machine.tscn", "appliance", 120.0, "Brews into clean mugs automatically. Refill the bean hopper.", {"can_break": true, "powered": true})
-	s._fixture("oven", "Pizza Oven", A + "oven.tscn", "appliance", 180.0, "Bakes croissants, or a whole pizza on its plate. Watch the crust colour.", {"flammable": true, "can_break": true, "powered": true, "collision_height": 1.3})
+	s._fixture("oven", "Deck Oven", A + "oven.tscn", "appliance", 180.0, "Bakes croissants, or a whole pizza on its plate. Watch the crust colour.", {"flammable": true, "can_break": true, "powered": true, "collision_height": 1.3})
 	s._fixture("soda_fountain", "Soda Fountain", A + "soda_fountain.tscn", "appliance", 110.0, "Pours iced cola into clean glasses. Load syrup boxes into it.", {"can_break": true, "powered": true})
 	s._fixture("beer_tap", "Beer Tap", A + "beer_tap.tscn", "appliance", 140.0, "Pours golden pints into clean glasses. Swap in a fresh keg when it runs dry.", {"can_break": true})
 	s._fixture("safety_grill", "Safety Grill", A + "safety_grill.tscn", "appliance", 220.0, "Holds patties at Medium instead of burning them, and never catches fire. A little slower.", {"can_break": true, "powered": true, "unlock_day": 2})

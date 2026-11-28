@@ -31,4 +31,4 @@ base_model = &"brownie_tin"
 portion_style = "cake"
 cut_work = 1.6
 cut_model = &"brownie_cut"
-description = "Whisk it, bake it until fudgy, then cut it into six on a dessert stand."
+description = "Whisk it, bake it until fudgy, then cut it into six on a slicing stand."

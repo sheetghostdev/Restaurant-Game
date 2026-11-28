@@ -1175,9 +1175,9 @@ func t_equipment_tab() -> void:
 	var rows := {
 		&"diner": {"yes": ["Soup Pot", "Waffle Iron", "Blender"], "no": ["Pasta Pot", "Ale Tap", "Cocktail Shaker", "Batter Station", "Chill Cabinet", "Broiler", "Dough Board", "Milk Pan"]},
 		&"coffee_shop": {"yes": ["Milk Pan", "Toaster", "Blender"], "no": ["Pasta Pot", "Ale Tap", "Cocktail Shaker", "Batter Station", "Soup Pot", "Waffle Iron", "Broiler"]},
-		&"pizza_parlor": {"yes": ["Pasta Pot", "Dough Board", "Chill Cabinet", "Cocktail Shaker", "Toaster", "Dessert Stand", "Ice Cream Freezer", "Pizza Oven"],
+		&"pizza_parlor": {"yes": ["Pasta Pot", "Dough Board", "Chill Cabinet", "Cocktail Shaker", "Toaster", "Slicing Stand", "Ice Cream Freezer", "Deck Oven"],
 			"no": ["Ale Tap", "Batter Station", "Broiler", "Soup Pot", "Waffle Iron", "Milk Pan", "Blender", "Mixing Bowl"]},
-		&"bar": {"yes": ["Ale Tap", "Cocktail Shaker", "Batter Station", "Broiler", "Dessert Stand", "Ice Cream Freezer", "Mixing Bowl", "Pizza Oven"],
+		&"bar": {"yes": ["Ale Tap", "Cocktail Shaker", "Batter Station", "Broiler", "Slicing Stand", "Ice Cream Freezer", "Mixing Bowl", "Deck Oven"],
 			"no": ["Pasta Pot", "Dough Board", "Chill Cabinet", "Toaster", "Soup Pot", "Waffle Iron", "Milk Pan", "Blender"]},
 	}
 	for fid in rows:

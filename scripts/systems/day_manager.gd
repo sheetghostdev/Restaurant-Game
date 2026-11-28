@@ -524,6 +524,7 @@ func build_results() -> Dictionary:
 		"rep_walkouts": snappedf(stats.get("rep_walkouts", 0.0), 0.01),
 		"lost_sales": snappedf(stats.get("lost_sales", 0.0), 0.01),
 		"best_streak": stats.get("best_streak", 0),
+		"desserts": int(stats.get("desserts", 0)), "desserts_missed": int(stats.get("desserts_missed", 0)), "perfect": int(stats.get("perfect", 0)),   # hook: V3 (the results screen shows them)
 		"groups_planned": stats.get("groups_planned", 0),
 		"groups_tomorrow": int(world.customers.planned_groups(day + 1, world.economy.reputation)["n"]),
 		"goals": goals.map(func(g): return {"text": g["text"], "reward": g["reward"], "done": g["done"]}),

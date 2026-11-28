@@ -78,13 +78,14 @@ func _refresh() -> void:
 
 ## Under the clock card and any alerts; never over the ticket rail.
 func _place() -> void:
-	var y := hud._top_left.position.y + hud._top_left.size.y + 12.0
+	var y := maxf(hud._top_left.position.y + hud._top_left.size.y + 12.0, hud._alerts.position.y)   # layout (V3): under the hazard card too
 	if hud._alerts.get_child_count() > 0:
 		y = maxf(y, hud._alerts.position.y + hud._alerts.get_combined_minimum_size().y + 10.0)
 	var sp := hud.get_node_or_null("SandboxPanel") as Control
 	if sp and sp.visible:
 		y = maxf(y, sp.position.y + sp.size.y + 10.0)
 	position = Vector2(18, y)
+	custom_minimum_size.x = maxf(WIDTH, hud._top_left.size.x)   # layout (V3): one edge with the clock card
 	var behind := false
 	var cam := get_viewport().get_camera_3d()
 	if cam:

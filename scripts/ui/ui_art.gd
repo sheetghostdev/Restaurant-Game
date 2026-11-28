@@ -90,3 +90,83 @@ static func _tri_sd(p: Vector2, a: Vector2, b: Vector2, c: Vector2) -> float:
 		if edge.cross(p - p0) < 0.0:
 			inside = false
 	return -dmin if inside else dmin
+
+
+## A small drawn sign, so a state never rests on colour alone: "warn" (amber
+## triangle, !), "bad" (red circle, !), "tip" (teal circle, i), "info" (ink
+## circle, i), "box" (an empty tick box), "tick" (a ticked box), "lock" (a
+## padlock), "new" (a gold burst), "ok" (green circle, tick), "no" (red
+## circle, cross).
+class Glyph extends Control:
+	var kind := "info":
+		set(v):
+			kind = v
+			queue_redraw()
+	var px := 20.0
+
+	static func make(k: String, h := 20.0) -> Glyph:
+		var g := Glyph.new()
+		g.kind = k
+		g.px = h
+		g.custom_minimum_size = Vector2(h, h)
+		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		g.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		return g
+
+	func _draw() -> void:
+		var s := minf(size.x, size.y)
+		var c := size * 0.5
+		var ink := Pal.UI_INK
+		var lw := maxf(1.5, s * 0.09)
+		match kind:
+			"warn":
+				var pts := PackedVector2Array([c + Vector2(0, -s * 0.47), c + Vector2(s * 0.5, s * 0.42), c + Vector2(-s * 0.5, s * 0.42)])
+				draw_colored_polygon(pts, ink)
+				var inner := PackedVector2Array([c + Vector2(0, -s * 0.3), c + Vector2(s * 0.36, s * 0.33), c + Vector2(-s * 0.36, s * 0.33)])
+				draw_colored_polygon(inner, Pal.UI_WARN)
+				_bang(c + Vector2(0, s * 0.06), s * 0.62, ink)
+			"bad", "tip", "info", "ok", "no":
+				var fills := {"bad": Pal.UI_BAD, "tip": Pal.UI_ACCENT, "info": ink, "ok": Pal.UI_GOOD, "no": Pal.UI_BAD}
+				var fill: Color = fills[kind]
+				draw_circle(c, s * 0.5, ink)
+				draw_circle(c, s * 0.5 - lw, fill)
+				var pc := Color("fffaf0")
+				match kind:
+					"bad": _bang(c, s * 0.7, pc)
+					"ok": draw_polyline(PackedVector2Array([c + Vector2(-s * 0.22, 0), c + Vector2(-s * 0.05, s * 0.17), c + Vector2(s * 0.24, -s * 0.18)]), pc, lw * 1.5, true)
+					"no":
+						draw_line(c - Vector2(s, s) * 0.17, c + Vector2(s, s) * 0.17, pc, lw * 1.5, true)
+						draw_line(c + Vector2(-s, s) * 0.17, c + Vector2(s, -s) * 0.17, pc, lw * 1.5, true)
+					_:
+						draw_circle(c + Vector2(0, -s * 0.2), s * 0.08, pc)
+						draw_rect(Rect2(c + Vector2(-s * 0.07, -s * 0.06), Vector2(s * 0.14, s * 0.32)), pc)
+			"box", "tick":
+				var r := Rect2(c - Vector2(s, s) * 0.42, Vector2(s, s) * 0.84)
+				draw_rect(r, ink)
+				draw_rect(r.grow(-lw), Pal.UI_ACCENT if kind == "tick" else Color("fffaf0"))
+				if kind == "tick":
+					draw_polyline(PackedVector2Array([c + Vector2(-s * 0.24, 0), c + Vector2(-s * 0.06, s * 0.18), c + Vector2(s * 0.26, -s * 0.2)]), Color("fffaf0"), lw * 1.4, true)
+			"lock":
+				var body := Rect2(c + Vector2(-s * 0.36, -s * 0.06), Vector2(s * 0.72, s * 0.52))
+				draw_arc(c + Vector2(0, -s * 0.08), s * 0.24, PI, TAU, 16, ink, lw * 1.6, true)
+				draw_rect(body, ink)
+				draw_rect(body.grow(-lw), Color("b3a696"))
+				draw_circle(body.get_center(), s * 0.08, ink)
+			"new":
+				var pts2 := PackedVector2Array()
+				for i in 16:
+					var a := TAU * i / 16.0 - PI / 2.0
+					var rr := s * (0.5 if i % 2 == 0 else 0.36)
+					pts2.push_back(c + Vector2(cos(a), sin(a)) * rr)
+				draw_colored_polygon(pts2, ink)
+				var pts3 := PackedVector2Array()
+				for p in pts2:
+					pts3.push_back(c + (p - c) * 0.8)
+				draw_colored_polygon(pts3, Pal.UI_STAR)
+			_:
+				draw_circle(c, s * 0.3, ink)
+
+	func _bang(c: Vector2, h: float, col: Color) -> void:
+		var w := maxf(2.0, h * 0.18)
+		draw_rect(Rect2(c + Vector2(-w * 0.5, -h * 0.45), Vector2(w, h * 0.5)), col)
+		draw_circle(c + Vector2(0, h * 0.28), w * 0.6, col)

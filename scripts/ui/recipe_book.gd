@@ -9,6 +9,9 @@ var hud: HUD
 var _grid: GridContainer
 var _built_for := ""
 var _hint: Label
+var _pages_label: Label
+var _glyph_box: HBoxContainer
+var _card: PanelContainer
 ## A long menu is shown a few cards at a time; the book key turns the page.
 var page := 0
 
@@ -29,13 +32,15 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
+	get_viewport().size_changed.connect(func():
+		if visible:
+			_fit())
 	var card := UITheme.panel()
+	_card = card
+	# Wrapped step names only know their height once laid out.
+	card.minimum_size_changed.connect(func(): _fit.call_deferred())
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.add_child(card)
+	add_child(card)   # placed and sized by _fit
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	card.add_child(v)
@@ -45,8 +50,19 @@ func _ready() -> void:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sp)
-	_hint = UITheme.label("%s: close" % _book_key(), 16, "regular", Pal.UI_INK_SOFT)   # hook: C2
-	head.add_child(_hint)
+	# The page hint: the book's real button, drawn, and what it does now.
+	var hint_row := HBoxContainer.new()
+	hint_row.add_theme_constant_override("separation", 8)
+	hint_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(hint_row)
+	_pages_label = UITheme.label("", UITheme.SMALL, "bold", Pal.UI_INK_SOFT)
+	_pages_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hint_row.add_child(_pages_label)
+	_glyph_box = HBoxContainer.new()
+	hint_row.add_child(_glyph_box)
+	_hint = UITheme.label("%s: close" % _book_key(), 16, "bold", Pal.UI_INK_SOFT)   # hook: C2
+	_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hint_row.add_child(_hint)
 	_grid = GridContainer.new()
 	_grid.add_theme_constant_override("h_separation", 12)
 	_grid.add_theme_constant_override("v_separation", 12)
@@ -103,6 +119,8 @@ func _process(_delta: float) -> void:
 	# The menu can change during the day (menu board): keep the cards current.
 	if visible and _key() != _built_for:
 		_rebuild()
+	if visible:
+		_fit()
 
 
 ## Today's menu, course by course (starters, mains, desserts, drinks).
@@ -132,12 +150,42 @@ func _rebuild() -> void:
 	page = clampi(page, 0, n - 1)
 	if n > 1:
 		menu = menu.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
-		_hint.text = "Page %d of %d · %s: %s" % [page + 1, n, _book_key(), "next page" if page + 1 < n else "close"]   # hook: C2
+		_hint.text = "Next page" if page + 1 < n else "Close"   # hook: C2
+		_pages_label.text = "Page %d of %d  " % [page + 1, n]
 	else:
-		_hint.text = "%s: close" % _book_key()   # hook: C2
+		_hint.text = "Close"   # hook: C2
+		_pages_label.text = ""
+	for c in _glyph_box.get_children():
+		_glyph_box.remove_child(c)
+		c.queue_free()
+	_glyph_box.add_child(InputGlyph.make(Inputs.p1_device if Inputs.p1_device >= 0 else Inputs.KB_A, "recipe_book", 26.0))
 	_grid.columns = 3 if menu.size() == 3 else 2
 	for r in menu:
 		_grid.add_child(make_card(r))
+	_fit.call_deferred()
+
+
+## A page with long recipes can be bigger than a small screen: the book is
+## then drawn smaller (never larger), centred, so every step stays in view.
+func _fit() -> void:
+	if not is_inside_tree() or _card == null:
+		return
+	var need := _card.get_combined_minimum_size()
+	if _card.size != need:
+		_card.size = need
+	var vp := get_viewport_rect().size
+	var room := vp - Vector2(24, 24)
+	var k := minf(1.0, minf(room.x / maxf(need.x, 1.0), room.y / maxf(need.y, 1.0)))
+	var at := ((vp - need * k) * 0.5).floor()
+	if not is_equal_approx(_card.scale.x, k) or _card.position != at:
+		_card.pivot_offset = Vector2.ZERO
+		_card.scale = Vector2(k, k)
+		_card.position = at
+
+
+## How much the page is drawn down to fit the screen (1 = full size).
+func fit_scale() -> float:
+	return _card.scale.x if _card else 1.0
 
 
 # -----------------------------------------------------------------------------
