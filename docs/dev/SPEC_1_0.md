@@ -86,6 +86,17 @@ Steam networking (needs the owner's Steam app); human playtests.
   `tests/test_runner.gd`; only fix it where your change legitimately alters
   what it checks.
 - Tests must not depend on luck: seed any randomness you rely on.
+- Tests must not depend on the machine being quiet (everyone's runs share
+  four cores). **Wait on conditions in simulated time, never on wall-clock
+  sleeps or scene-tree timers**: `await TU.until(get_tree(), func(): return
+  <thing happened>, 30.0, "the fries to be served")` (limit counted in
+  physics frames, generous, and it names what it waited for when it gives up)
+  and `await TU.sim(get_tree(), 2.0)` for "let 2 game seconds pass". Never
+  `await get_tree().create_timer(x).timeout`, and never "after 7 s the thing
+  is done". Why, and the helpers (`tests/test_util.gd`, read its header):
+  physics drops steps when a frame is slow, so a timer can fire before the
+  game has caught up. Check a new suite with `tools/dev/stress.sh <suite> 5`
+  (runs it under CPU load).
 - "Done" means: `check` passes, your suite passes, `test all` passes, and for
   anything visible you have looked at a screenshot.
 

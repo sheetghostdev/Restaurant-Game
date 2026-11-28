@@ -11,6 +11,7 @@ extends Node
 const PLACES := [&"main_street", &"express", &"orbital"]
 const FORMATS := [&"diner", &"coffee_shop", &"pizza_parlor", &"bar"]
 const SLOT := "places_test"
+const TU := preload("res://tests/test_util.gd")   # (read its header: how to wait in this suite)
 
 var failures := 0
 var checks := 0
@@ -22,7 +23,7 @@ var _log: Array[String] = []
 func _ready() -> void:
 	Saves.active_slot = SLOT
 	Saves.delete()
-	Engine.time_scale = 4.0
+	TU.fast_time()
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await get_tree().process_frame
@@ -45,7 +46,7 @@ func _ready() -> void:
 	for l in _log:
 		print(l)
 	Saves.delete()
-	Engine.time_scale = 1.0
+	TU.slow_time()
 	get_tree().quit(1 if failures > 0 else 0)
 
 
@@ -59,14 +60,23 @@ func check(cond: bool, msg: String) -> void:
 		_log.push_back("FAIL: " + msg)
 
 
+## `sec` seconds of GAME time (physics frames), not a timer: see test_util.gd.
+## Only for "let this much time pass"; to wait for something use TU.until.
 func wait(sec: float) -> void:
-	await get_tree().create_timer(sec).timeout
+	await TU.sim(get_tree(), sec)
+
+
+## Waits for the world of a freshly started or loaded game to exist.
+func _world_up(old: Object) -> void:
+	await TU.until(get_tree(), func(): return GameWorld.current != null and GameWorld.current != old and not GameWorld.current.players().is_empty(), 30.0, "the world to start")
+	await TU.sim(get_tree(), 0.2)
 
 
 func start(loc: StringName, fmt: StringName) -> void:
 	Saves.delete()
+	var old: Object = w
 	main.start_offline(false, {"location": String(loc), "format": String(fmt)})
-	await wait(0.6)
+	await _world_up(old)
 	w = GameWorld.current
 	w.day.auto_open = false
 
@@ -289,10 +299,7 @@ func _supply(tag: String) -> void:
 
 
 ## With the overview on, all four corners of the building are on screen.
-func _camera_frames(tag: String) -> void:
-	w.camera.overview = true
-	w.camera.snap()
-	await wait(0.5)
+func _corners_off() -> int:
 	var b := Rect2(w.grid.building_bounds())
 	var vp := w.camera.get_viewport().get_visible_rect().size
 	var off := 0
@@ -300,6 +307,15 @@ func _camera_frames(tag: String) -> void:
 		var sp := w.camera.unproject_position(Vector3(c.x, 0.0, c.y))
 		if sp.x < -2.0 or sp.y < -2.0 or sp.x > vp.x + 2.0 or sp.y > vp.y + 2.0:
 			off += 1
+	return off
+
+
+func _camera_frames(tag: String) -> void:
+	w.camera.overview = true
+	w.camera.snap()
+	await wait(0.5)
+	await TU.until(get_tree(), func(): return _corners_off() == 0, 10.0, "the overview camera to settle on the whole place")
+	var off := _corners_off()
 	check(off == 0, "%s: the camera frames the whole place (%d corners off screen)" % [tag, off])
 	w.camera.overview = false
 
@@ -323,17 +339,11 @@ func _warned(id: StringName, tag: String) -> void:
 
 
 func _until_active() -> void:
-	var t := 0.0
-	while hz().phase == PlaceHazards.Phase.WARNING and t < 40.0:
-		await wait(0.25)
-		t += 0.25
+	await TU.until(get_tree(), func(): return hz().phase != PlaceHazards.Phase.WARNING, 60.0, "the warning to run out")
 
 
 func _until_done() -> void:
-	var t := 0.0
-	while hz().phase != PlaceHazards.Phase.NONE and t < 60.0:
-		await wait(0.5)
-		t += 0.5
+	await TU.until(get_tree(), func(): return hz().phase == PlaceHazards.Phase.NONE, 90.0, "the hazard to pass")
 
 
 func _own(upgrade: StringName, level: int) -> void:
@@ -391,7 +401,7 @@ func t_train_hazards() -> void:
 	await start(&"express", &"diner")
 	var tl := w.theme_node as TrainLine
 	w.debug_command("start_service", [])
-	await wait(TrainLine.SLIDE_TIME + 1.0)
+	await TU.until(get_tree(), func(): return tl.state == TrainLine.State.MOVING, 60.0, "the train to pull out")
 	check(tl.state == TrainLine.State.MOVING, "the train is moving")
 	# Tunnel: dark, and hand work slows.
 	await _warned(&"tunnel", "tunnel")
@@ -415,11 +425,10 @@ func t_train_hazards() -> void:
 	check(tl._board != null, "a warning board by the line")
 	check(p.held() == pile, "nothing falls during the warning")
 	await _until_active()
-	var t := 0.0
-	while p.held() == pile and hz().phase != PlaceHazards.Phase.NONE and t < 40.0:
-		await wait(0.25)   # (waits on the hazard itself: a loaded machine runs physics behind the clock)
-		t += 0.25
-	check(p.held() != pile, "the stack of four rattled out of their hands")
+	# (The stack is gone from their hands. When all four plates break the game despawns
+	# the pile itself, so do not compare with `pile` inside the wait: it may be freed.)
+	await TU.until(get_tree(), func(): return p.held() == null or hz().phase == PlaceHazards.Phase.NONE, 90.0, "the stack to rattle out of their hands")
+	check(p.held() == null or (is_instance_valid(pile) and p.held() != pile), "the stack of four rattled out of their hands (waited %.0f s)" % TU.last_wait)
 	await _until_done()
 	_own(&"sprung_bogies", 2)
 	if p.held():
@@ -493,8 +502,9 @@ func _read(path: String) -> Dictionary:
 
 func _reload() -> bool:
 	main._hide_menu()
+	var old: Object = w
 	var ok: bool = main._launch(true)
-	await wait(0.6)
+	await _world_up(old)
 	w = GameWorld.current
 	if w:
 		w.day.auto_open = false
