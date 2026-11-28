@@ -62,6 +62,12 @@ func machine_tick(delta: float) -> void:
 	if t < travel_time:
 		set_status(Lamp.GO, "Letting %s through (%d wanted)" % [what, want])
 		return
+	# The station in front is still busy with the last one (a patty on the
+	# grill): waiting, not stuck (hook: X1: it showed red all service).
+	var front := neighbour(fixture.front_dir())
+	if front and Automation.machine_of(front) == null and front.is_working() and not Automation.has_room(front, fixture.cell):
+		set_status(Lamp.WAIT, "Waiting: %s" % Automation.refusal(front, s.item, "in front", fixture.cell).to_lower())
+		return
 	if pass_slot(s, fixture.front_dir()):
 		t = 0.0
 		_read_t = 0.0

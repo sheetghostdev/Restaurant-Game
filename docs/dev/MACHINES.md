@@ -40,6 +40,11 @@ These are enforced in code (`scripts/fixtures/components/automation.gd`,
 | amber | waiting for something | "Waiting for something behind me", "Waiting for a tomato", "Empty: swap in a fresh crate" |
 | red | blocked, jammed or broken | "Nothing behind me", "Nothing in front of me", "A wall is in the way (fit an item hatch)", "The flat-top grill in front is full", "Jammed: hold USE to clear it", "No power" |
 
+   A part queued behind a machine that is itself fine (a belt waiting its
+   turn, a hopper behind an order valve that is holding on purpose, a tub
+   waiting for the freezer's to run out) is amber: only the part that is
+   really stuck goes red.
+
 7. **Direction is always readable.** Arrows are painted on every part
    (belt surfaces and rails, arm base plates, chutes, splitter decks); a
    belt bends into a corner when it is fed only from one side; and while a
@@ -253,11 +258,17 @@ Star gates compare with the best rating the restaurant has ever reached
   sides (never its front), waits them on a six-spot tray, lays them on in the
   right order, and puts the dish out of its front onto a belt, a counter or
   into a station. It takes ingredients for the dish it is building and the
-  next one, so one belt carrying two kinds of thing doesn't jam. A board
+  next one, so one belt carrying two kinds of thing doesn't jam (three or
+  more kinds can: see "A restaurant that runs itself"). While a finished
+  dish waits in its out spot (nothing in front, or the counter in front
+  full) it builds the next one, which then waits on its work spot. Food
+  that melts (ice cream) is only wanted once the rest of the dish is in, so
+  a scoop never melts on the tray waiting for the fudge. A board
   above it shows the dish, and the shelf under the board shows what it is
   still waiting for. Refusals read like "The assembler in front won't plate
   beef patty that isn't done yet (rare)", "... doesn't need chopped lettuce",
-  "... already has enough burger bun", "... needs a plate". GRAB with empty
+  "... already has enough burger bun and is waiting for chopped lettuce",
+  "... needs a plate". GRAB with empty
   hands takes out the finished dish, then anything spoiled or unwanted on the
   tray, then the dish being built.
 - **Ticket Assembler** is an assembler that reads the open tickets (below)
@@ -270,7 +281,12 @@ Star gates compare with the best rating the restaurant has ever reached
   batter for a waffle, flour and an egg for a muffin). "On the way" is every
   unit of it, or of what it becomes, on the line ahead: each belt, arm,
   station and assembler the line reaches, following arms that take from a
-  station (up to 24 parts).
+  station (up to 24 parts); a finished dish isn't counted (it already covers
+  its ticket). When the line ends at an assembler it also lets through no
+  more than that assembler will take now, so nothing waits at the
+  assembler's door blocking the belt for everything else. It holds one thing
+  at a time: give each kind its own valve. Waiting for a busy station in
+  front (a patty still on the grill) is amber, not red.
 - **Auto-Stirrer**, **Scoop Arm** and the self-running appliances: see the
   table below.
 - **Clockwork Arm** (Main Street) is a grabber that needs no power, so it
@@ -339,9 +355,15 @@ order, extras included. The rule against double-booking
    the ticket), or when the ticket goes away (served by hand, guests left).
    A half-built dish whose ticket went away is held until another ticket
    wants it, or a player takes it out (GRAB).
-5. It gathers ingredients for its ticket and the next three uncovered ones,
-   and refuses anything no open ticket needs ("has no open ticket that needs
-   it"). With no tickets it takes nothing and builds nothing.
+5. It gathers ingredients for its ticket and the next uncovered ones (at
+   most three) as far as its six-spot tray can hold them beside what the
+   claimed dish still needs, counting what is already on the tray. With no
+   tickets it takes nothing and builds nothing ("has no open ticket that
+   needs it"). While it has a ticket it also takes one stray thing at a
+   time that a dish on today's menu uses, if the tray has room to spare
+   beyond the claimed dish: food let through for a ticket that has since
+   gone (guests who gave up on dessert) waits on the tray for the next
+   ticket instead of blocking its belt for good.
 
 The order valve counts the same way but ignores claims (a claimed dish isn't
 made yet, and the valve is what feeds it).
@@ -520,6 +542,163 @@ fixture state, and the waiter's job in the worker's state (`t`).
 counts (`p`, `m`), a dishwasher's self-start timer (`f`), the board's tiles
 (`b`). A dish's time on a dining belt is not saved (it starts again).
 
+## A restaurant that runs itself
+
+Package X1 ran the three halves (moving, making, serving) together for the
+first time, in every place, and fixed what broke. `tests/autodiner_test`
+builds each restaurant from the live floor plan (`tests/
+autodiner_layout.gd`), opens the doors and lets guests walk in off the
+street; after that nobody touches anything. `tests/net_autodiner_test`
+shows the same diner to a joining client. `tools/dev/gd.sh shot out.png
+--scenario=autodiner --expand=kitchen_extension,kitchen_extension_2,corner_kitchen
+--delay=5` takes its picture.
+
+What the suite proves, each with every ticket made exactly and taken by
+the guest who ordered it, nobody walking out, no dish or unit of food made
+or lost, every plate and cup back in its dispenser, the day's money up and
+no machine left on red:
+
+- **Main Street diner, a whole service** (11 groups, about 23 burgers with
+  and without lettuce and tomato): pads, a ticket assembler fed through
+  order valves from crates, the grill and two auto-choppers, a plate
+  dispenser, a dining belt, the busser, dish drop, dishwasher, back to the
+  dispenser.
+- **A dessert round**: everybody orders a sundae on the pad after their
+  burger; the scoop arm and a fudge valve feed the same assembler.
+- **A partly automated kitchen**: the same line ends on a heated pass; a
+  player takes every order by hand and now and then carries a dish off the
+  pass; the waiter carries the rest and never goes for a dish the player
+  took.
+- **Coffee shop on the Dining Car Express**: coffee and croissants (with or
+  without jam). The line out crosses the galley's aisle on an **overhead
+  rail**; croissants wait chilled in an **ice-box larder**; a valve gives
+  the coffee machine a cup only for a coffee ticket; a sorter splits cups
+  from plates on the way back.
+- **Bar on the Orbital Galley**: beer and wings. The galley and lounge don't
+  touch, so two **pneumatic tubes** on different bands carry the food and
+  the beer to the dining belt; a **tractor pad** gathers a plate a gravity
+  hiccup knocks to the floor into the dish drop. Dip is crossed off the menu
+  board (the line has no way to add it).
+
+### The worked layout: Main Street burgers
+
+The hatch is in the wall between the kitchen and the dining room, between
+the two swing doors. One character a cell; the dining room on the left, the
+kitchen on the right, `|` wall, `/` doorway, `]` the item hatch.
+
+```
+     dining room   kitchen
+     012345678 |  9.......16
+  0  #...#...# |  ......#.
+  1  ......... |  ..C.....
+  2  ......... |  .GvC...#
+  3  .t..t.... /  .avH....
+  4  .~~~~~~~~ ]  =T===vH.
+  5  .t..t..t. |  .sPKK.b.
+  6  ......... /  .F=vvC..
+  7  ......... |  .CWHC..#
+  8  #..#.#... |  ..Db...#
+```
+
+`T` ticket assembler, facing the hatch. `=` belt and `~` dining belt, both
+running left. `v` order valve, `H` hopper, `C` cold hopper, `b` a buffer
+shelf of spare crates topping up the hopper beside it. `G` grill, `a` arm,
+`K` auto-chopper (tomato, lettuce), `s` scoop arm with `F` the ice cream
+freezer behind it (`C` below it holds spare tubs), `P` plate dispenser,
+`W` dishwasher, `D` dish drop. `t` a table with an order pad. `#` what was
+already there (plants, the menu board, the sign, the register, fridges,
+the extinguisher and mop).
+
+Why it is laid out that way:
+
+1. Every ingredient comes through its own order valve, so the line only
+   makes what tickets ask for and lets nothing onto the shared feed belt
+   that the assembler won't take straight away; that is what keeps a belt
+   carrying buns, lettuce, tomato, fudge and plates from jamming.
+2. Cooked and melting food never waits on a shared belt: the patty arm and
+   the scoop arm reach straight into the assembler's two sides, so a patty
+   can't burn on the grill behind a queue and a scoop can't melt.
+3. The plate dispenser feeds the last cell of the feed belt and only hands
+   out a plate when the assembler is ready for one, and the way back (dish
+   drop, dishwasher, belt) ends in that same dispenser, so the twelve
+   plates go round and round without anyone carrying them.
+4. The tables sit on both sides of the dining belt, one table every third
+   cell, so every guest reaches the belt across their own table, and the
+   belt stops a cell short of the far wall so guests can walk round it.
+5. The doorways, the cell by the dish drop and a corridor along the far
+   wall stay clear, so the busser, a new hire from the loading dock, and a
+   player bringing fresh crates can reach the dining room, the dish drop and
+   every hopper.
+
+### The two gaps the making package reported
+
+- **An assembler won't take a new plate until its finished dish has been
+  taken.** A bug, fixed: while a finished dish waits in its out spot
+  (nothing in front, or the counter in front full) the assembler takes the
+  next plate and builds the next dish, which waits on its work spot; the
+  lamp keeps saying "Done: take classic burger" (amber).
+- **One belt carrying three or more kinds into one assembler can jam.**
+  Both. With a *plain* assembler it is puzzle friction: it takes enough for
+  two dishes, so a third bun at its door blocks the lettuce behind it. The
+  belt now says exactly why, in red: "The assembler in front already has
+  enough burger bun and is waiting for chopped lettuce". The fix a player
+  makes: give each kind its own way in (behind and both sides; an arm or a
+  long arm into a side), or use a ticket assembler with an order valve on
+  each kind's line. With a *ticket* assembler and valves it was a bug, now
+  fixed: the valves let through more than the assembler could hold (it
+  gathered for at most four tickets, the valves for all of them), and later
+  tickets' food filled its tray while the claimed burger's last item waited
+  behind it. The assembler now gathers ahead only as far as its tray holds,
+  the valves let through no more than it will take, and a stray left over
+  from a ticket that went away waits on its tray instead of blocking the
+  belt. One valve still holds one thing at a time, so two kinds through one
+  valve wait behind each other: one kind per valve.
+
+### What else running the whole chain fixed
+
+- The order valve counted a finished dish twice (it covers its ticket and
+  was counted again as on the way), so the line ran only a dish or two ahead
+  of the guests. Eight queued tickets: 78 s before, 49 s after.
+- A crate poured into a hopper to its last unit stayed, empty, on the shelf
+  or belt it came from and blocked it; it is now stacked under the hopper.
+- The busser stood idle all service retrying a chair it couldn't walk to
+  (boxed in by a belt and a plant pot); staff now skip sides nobody can
+  reach.
+- Ice cream was scooped while the fudge was still on its way and melted on
+  the tray; it is now scooped once the rest of the sundae is in.
+- What is inside a pneumatic tube or cellar chute was hidden only on the
+  host; clients saw it sitting in the tube. Now timed on every screen.
+- Lamps: a hopper behind a valve holding on purpose, a tub waiting for the
+  freezer's to run out and a bag of beans waiting for room in the coffee
+  machine read amber, not red.
+
+### Throughput
+
+The Main Street line above, sixteen burgers (all four kinds) queued at once,
+each taken off the end of the dining belt as it arrives; measured by
+`autodiner_test` (`NUMBERS` lines):
+
+| Setup | Burgers a minute, once running | First burger after |
+|---|---|---|
+| Base speeds | 12.8 | 17 s |
+| Belt Gearbox and Servo Motors maxed (`belt_speed` x1.75, `arm_speed` x1.6) | 12.9 | 12 s |
+| ... and Hot Burners and Hardened Blades maxed (`cook_speed` x1.36, `auto_chop_speed` x1.6) | 17.6 | 10 s |
+
+The one grill is the bottleneck: belt and arm upgrades only shorten the
+wait for the first dish, cooking speed raises the rate. A second grill line
+(a second valve onto a second grill and arm) is the next step for a bigger
+dining room. In the whole-service run a two-guest table asked for 2.1
+dishes a visit and stayed 0.8 minutes, about 2.6 dishes a minute while
+occupied, so the base line keeps up with about five tables that are never
+empty (more in practice, with the gaps between guests).
+
+### Online
+
+Everything runs on the host. A joining client sees tickets appear and clear
+with nobody at the tables, dishes ride the belts, a guest take a dish off the
+dining belt, plates come back to the dispenser (its count is in the fixture
+state), and what is inside a chute or tube is hidden as on the host.
+
 ## Known limits
 
 - Bins are never fed by machines.
@@ -534,3 +713,13 @@ counts (`p`, `m`), a dishwasher's self-start timer (`f`), the board's tiles
   nothing there and is drawn only while the wall stands.
 - Lamps rely on colour plus the status words; there is no shape cue for
   colour-blind players yet.
+- An order valve holds one thing at a time: two kinds through one valve wait
+  behind each other. One kind per valve.
+- A self-running line runs on what its hoppers hold: for a whole service,
+  give each valve two or three hoppers (or a shelf of spare crates beside a
+  hopper; a warm shelf spoils meat and lettuce). Nothing restocks a hopper
+  from the dock by itself: a cellar chute (Main Street) brings crates down
+  from the storeroom, but someone puts them in at the top.
+- In a ticket-driven line most parts wait in amber most of the time (a valve
+  "holding: no ticket needs it", hoppers queued behind it): that is the line
+  waiting for guests, not a fault.
