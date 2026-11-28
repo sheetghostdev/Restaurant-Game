@@ -137,16 +137,12 @@ func _build(key: String) -> Dictionary:
 			n = Models.instance(id)
 			frame_size = 0.44 if id == &"plate" else (0.28 if id in [&"mug", &"glass"] else 1.0)
 		"staff":
+			# The same uniform the hired worker wears (a fixed face per job).
 			var sd: StaffDef = Content.staff.get(id)
 			var rig := CharacterRig.new()
-			var app := CharacterRig.random_appearance(RandomNumberGenerator.new())
-			app["apron"] = sd.uniform if sd else Color.GRAY
-			app["hat"] = &"cap"
-			app["hat_color"] = sd.uniform if sd else Color.GRAY
-			app["shirt"] = Color("e8e4dc")
-			rig.build(app)
+			rig.build(CharacterLooks.staff(sd.role if sd else id, sd.uniform if sd else Color.GRAY, 7 + String(id).hash() % 1000))
 			n = rig
-			frame_size = 1.5
+			return {"node": n, "size": 1.1, "target": Vector3(0, 0.75, 0)}
 	return {"node": n, "size": frame_size}
 
 

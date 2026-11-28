@@ -1,11 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <rect x="6" y="6" width="116" height="116" rx="18" fill="#2F7F7A"/>
-  <rect x="12" y="12" width="104" height="104" rx="14" fill="#F4E9D8"/>
-  <path d="M26 82 L64 34 L102 82 Z" fill="#C8643B"/>
-  <rect x="34" y="78" width="60" height="30" fill="#E3B23C"/>
-  <rect x="56" y="88" width="16" height="20" fill="#3A302B"/>
-  <rect x="38" y="84" width="12" height="10" fill="#9DD3E0"/>
-  <rect x="78" y="84" width="12" height="10" fill="#9DD3E0"/>
-  <circle cx="98" cy="36" r="10" fill="#E8412F"/>
-  <rect x="96" y="22" width="4" height="6" fill="#6CC24A"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+  <!-- Mise en Chaos app icon: a chef's hat knocked askew, a tomato slice flying off. Drawn by hand for this game. -->
+  <rect x="5" y="5" width="118" height="118" rx="24" fill="#2f7f7a" stroke="#2e2622" stroke-width="5"/>
+  <rect x="12" y="12" width="104" height="104" rx="18" fill="none" stroke="#fffaf0" stroke-opacity="0.28" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round"/>
+  <ellipse cx="60" cy="104" rx="34" ry="7" fill="#2e2622" fill-opacity="0.3"/>
+  <g transform="rotate(-14 58 70)">
+    <path d="M34 72 C20 70 20 46 38 46 C38 28 64 22 72 36 C84 26 102 38 94 54 C106 60 98 76 86 72 Z" fill="#fffaf0" stroke="#2e2622" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M38 70 L38 94 Q64 100 90 94 L88 70 Z" fill="#fffaf0" stroke="#2e2622" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M40 84 Q64 90 88 84" fill="none" stroke="#d24a3c" stroke-width="6" stroke-linecap="round"/>
+    <path d="M52 58 Q56 50 64 52" fill="none" stroke="#e8dcc6" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(98 30)">
+    <circle r="15" fill="#2e2622"/>
+    <circle r="12" fill="#d24a3c"/>
+    <circle r="8" fill="#f07a5e"/>
+    <circle cx="0" cy="-5" r="1.8" fill="#f6e2a0"/>
+    <circle cx="4.5" cy="2.5" r="1.8" fill="#f6e2a0"/>
+    <circle cx="-4.5" cy="2.5" r="1.8" fill="#f6e2a0"/>
+  </g>
+  <path d="M62 22 L80 18 M66 32 L80 30" stroke="#2e2622" stroke-width="4" stroke-linecap="round"/>
 </svg>

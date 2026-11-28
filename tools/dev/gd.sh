@@ -39,7 +39,10 @@ headless() { "$GD" --headless --path . "$@" 2>&1 | grep -v -E "$NOISE"; return "
 rendered() {
 	local icd=/opt/lavapipe/lvp_icd.json
 	[ -f "$icd" ] && export VK_ICD_FILENAMES="$icd"
-	timeout "${TMO:-240}" xvfb-run -a -s "-screen 0 1600x900x24" "$GD" --path . --resolution 1600x900 "$@" 2>&1 | grep -v -E "$NOISE"
+	# --win=WxH sizes the virtual screen and the window to match. # hook: V3
+	local res=1600x900 a
+	for a in "$@"; do case "$a" in --win=*x*) res="${a#--win=}" ;; esac; done   # hook: V3
+	timeout "${TMO:-240}" xvfb-run -a -s "-screen 0 ${res}x24" "$GD" --path . --resolution "$res" "$@" 2>&1 | grep -v -E "$NOISE"   # hook: V3
 }
 
 cmd="${1:-help}"; shift || true

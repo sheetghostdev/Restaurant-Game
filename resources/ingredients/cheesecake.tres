@@ -31,4 +31,4 @@ base_model = &"cake_tin"
 portion_style = "cake"
 cut_work = 1.6
 cut_model = &"cheesecake_cut"
-description = "Whisk it, bake it until set, then cut it into six slices on a dessert stand."
+description = "Whisk it, bake it until set, then cut it into six slices on a slicing stand."

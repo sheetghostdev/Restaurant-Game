@@ -31,4 +31,4 @@ portion_style = "cake"
 cut_work = 1.6
 cut_model = &"pizza_cut"
 made_of = Array[StringName]([&"pizza_tray", &"sauce", &"cheese", &"pepperoni"])
-description = "Bake it whole until golden, then cut it into six on a dessert stand."
+description = "Bake it whole until golden, then cut it into six on a slicing stand."

@@ -31,10 +31,7 @@ var _card: PanelContainer
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
-	var dim := ColorRect.new()
-	dim.color = Color(0.08, 0.07, 0.1, 0.45)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
+	add_child(UITheme.shade(0.5))
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
@@ -54,6 +51,7 @@ func _ready() -> void:
 	_money = UITheme.heading("$0", 30, Pal.UI_MONEY)
 	head.add_child(_money)
 	var close_btn := UITheme.button("Close ✕", close)
+	close_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(close_btn)
 	_tabs = HBoxContainer.new()
 	_tabs.add_theme_constant_override("separation", 6)
@@ -75,6 +73,7 @@ func _ready() -> void:
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content.add_theme_constant_override("separation", 8)
 	_scroll.add_child(_content)
+	v.add_child(UINav.hint_bar([["tabs_left", ""], ["tabs_right", "Tabs"], ["accept", "Buy or choose"], ["back", "Close"]]))
 	# Keep the whole row of the selected button in view, not just the button.
 	get_viewport().gui_focus_changed.connect(_on_focus_changed)
 
@@ -102,12 +101,35 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
 		close()
 		get_viewport().set_input_as_handled()
+		return
+	# Shoulder buttons (or Page Up / Down) switch tabs.
+	var dir := 0
+	if event is InputEventJoypadButton and event.pressed:
+		if event.button_index == JOY_BUTTON_LEFT_SHOULDER:
+			dir = -1
+		elif event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
+			dir = 1
+	elif event.is_action_pressed("ui_page_up"):
+		dir = -1
+	elif event.is_action_pressed("ui_page_down"):
+		dir = 1
+	if dir != 0:
+		next_tab(dir)
+		get_viewport().set_input_as_handled()
+
+
+## The tab DIR steps along (wrapping), keeping focus inside the catalog.
+func next_tab(dir: int) -> void:
+	var ids: Array = TABS.map(func(t): return t[0])
+	var i := ids.find(_tab)
+	_select(ids[posmod(i + dir, ids.size())])
+	Audio.play_ui(&"ui_tab")
 
 
 func _process(delta: float) -> void:
 	if not visible or hud == null:
 		return
-	_money.text = GameConst.money(hud.world.economy.money)
+	_money.text = "Free" if is_free() else GameConst.money(hud.world.economy.money)
 	_refresh_t -= delta
 	if _refresh_t <= 0.0:
 		_refresh_t = 0.5
@@ -202,18 +224,90 @@ func _row(icon_key: String, title: String, desc: String, right: Control, extra: 
 	if extra:
 		v.add_child(extra)
 	h.add_child(v)
-	right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(right)
+	h.add_child(_with_note(right))
 	_content.add_child(p)
 	return p
 
 
+## The buy button with its "$40 short" line under it.
+func _with_note(right: Control) -> Control:
+	right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if not (right is Button and (right.has_meta(&"price") or right.has_meta(&"cost"))):
+		return right
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	col.add_child(right)
+	var note := UITheme.label("", UITheme.CAPTION, "bold", Pal.UI_BAD.darkened(0.15))
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.visible = false
+	col.add_child(note)
+	right.set_meta(&"afford", note)
+	_afford_note(right as Button)
+	return col
+
+
 func _buy_button(text: String, price: float, cb: Callable, enabled := true) -> Button:
-	var b := UITheme.button("%s  %s" % [text, GameConst.money(price)], cb)
+	var b := UITheme.button("%s  %s" % [text, price_text(price)], cb)
 	b.custom_minimum_size = Vector2(170, 0)
-	b.set_meta(&"price", price)
+	b.set_meta(&"price", 0.0 if is_free() else price)
 	b.disabled = not enabled
 	return b
+
+
+## In a Test Kitchen everything is free, and says so.
+func is_free() -> bool:
+	return hud != null and hud.world != null and hud.world.sandbox != null and hud.world.sandbox.active
+
+
+func price_text(price: float) -> String:
+	return "Free" if is_free() or price <= 0.0 else GameConst.money(price)
+
+
+## Under a buy button: "$40 short" when you can't afford it yet, so it is
+## said in words and not only by the button fading.
+func _afford_note(b: Button) -> void:
+	var note: Label = b.get_meta(&"afford") if b.has_meta(&"afford") else null
+	if note == null or not is_instance_valid(note):
+		return
+	var price := float(b.get_meta(&"price")) if b.has_meta(&"price") else float(b.get_meta(&"cost", 0.0))
+	var short := price - hud.world.economy.money
+	var locked := b.has_meta(&"locked")
+	note.visible = not locked and short > 0.001 and not is_free()
+	if note.visible:
+		note.text = "%s short" % GameConst.money(ceilf(short))
+
+
+## Things that opened today (a plan bought, a day or a star reached) get a
+## NEW tag. What was open is noted when the day starts.
+var _open_at_start := {}
+var _start_day := -1
+
+
+func _note_open_today() -> void:
+	var w := hud.world
+	if w == null or _start_day == w.day.day:
+		return
+	_start_day = w.day.day
+	_open_at_start = {"plans": {}, "best": w.build.stars_best()}
+	for b in Content.blueprints.values():
+		if w.build.has_blueprint(b.id):
+			_open_at_start["plans"][b.id] = true
+
+
+func is_new_fixture(fd: FixtureDef) -> bool:
+	var w := hud.world
+	if w == null or w.day.day <= 1 or is_free():
+		return false
+	_note_open_today()
+	if fd.unlock_day == w.day.day and fd.unlock_day > 1:
+		return true
+	if fd.unlock_reputation > float(_open_at_start.get("best", 0.0)) + 0.001 and fd.unlock_reputation <= w.build.stars_best() + 0.001:
+		return true
+	for b in Content.blueprints.values():
+		if fd.id in (b as BlueprintDef).unlocks and w.build.has_blueprint(b.id) and not (_open_at_start["plans"] as Dictionary).has(b.id):
+			return true
+	return false
 
 
 ## Upgrades and plans bought by anyone (or arriving from the host) redraw
@@ -255,6 +349,7 @@ func _update_affordability() -> void:
 			b.disabled = hud.world.economy.money < float(b.get_meta(&"price"))
 		elif b.has_meta(&"cost"):   # hook: U1 (upgrades and plans stay focusable; they just dim)
 			b.modulate = Color.WHITE if hud.world.economy.money >= float(b.get_meta(&"cost")) - 0.001 else Color(1, 1, 1, 0.62)
+		_afford_note(b)
 
 
 func _all_buttons(n: Node) -> Array:
@@ -285,13 +380,14 @@ func _build_equipment() -> void:
 	_content.add_child(info)
 	_build_deals()
 	var hidden_parts := {}   ## category -> parts waiting on plans
+	var learned := equipment_dishes(w)
 	for fd in defs:
-		if fd.purchasable and (fd.only_theme == "" or fd.only_theme == theme) and not w.build.fixture_unlocked(fd) and appliance_offered(fd, w.format):   # hook: C2
+		if fd.purchasable and (fd.only_theme == "" or fd.only_theme == theme) and not w.build.fixture_unlocked(fd) and appliance_offered(fd, w.format, learned):   # hook: C2
 			hidden_parts[fd.category] = int(hidden_parts.get(fd.category, 0)) + 1
 	for fd in defs:
 		if not fd.purchasable or (fd.only_theme != "" and fd.only_theme != theme):
 			continue
-		if not appliance_offered(fd, w.format):   # hook: C2 (only what this kind of restaurant can use)
+		if not appliance_offered(fd, w.format, learned):   # hook: C2 (only what this kind of restaurant can use)
 			continue
 		if not w.build.fixture_unlocked(fd):
 			continue   # plans not bought yet: see the Workshop
@@ -301,13 +397,24 @@ func _build_equipment() -> void:
 			if hidden_parts.has(fd.category):
 				_content.add_child(_workshop_hint(int(hidden_parts[fd.category])))
 				hidden_parts.erase(fd.category)
-		var locked: bool = fd.unlock_day > w.day.day or fd.unlock_reputation > w.economy.reputation
+		var why := fixture_lock_reason(fd)
+		var locked := why != ""
 		var id: StringName = fd.id
 		var b := _buy_button("Buy", w.build.price_of(fd), func(): Net.request("buy_fixture", [String(id)]), not locked)
+		var extra: Control = null
 		if locked:
-			b.text = "Day %d · %.1f★" % [fd.unlock_day, fd.unlock_reputation]
+			b.text = "Day %d" % fd.unlock_day if fd.unlock_day > w.day.day else "%s needed" % BuildManager.stars_text(fd.unlock_reputation)
 			b.set_meta(&"locked", true)
-		_row("fixture:%s" % fd.id, fd.display_name + ("  · DEAL" if w.build.is_deal(fd.id) else ""), fd.description, b)
+			extra = _lock_line(why)
+		var tags: Control = null
+		if w.build.is_deal(fd.id) or (not locked and is_new_fixture(fd)):
+			tags = HBoxContainer.new()
+			tags.add_theme_constant_override("separation", 6)
+			if not locked and is_new_fixture(fd):
+				tags.add_child(UITheme.tag("NEW"))
+			if w.build.is_deal(fd.id):
+				tags.add_child(UITheme.tag("DEAL", Pal.UI_WARN))
+		_row("fixture:%s" % fd.id, fd.display_name, fd.description, b, extra, tags)
 	# A family whose every part still needs plans gets its heading here.
 	for cat in hidden_parts:
 		_content.add_child(UITheme.heading(String(cat).capitalize(), 22, Pal.UI_ACCENT))
@@ -315,24 +422,90 @@ func _build_equipment() -> void:
 
 
 ## Menu appliances (the ones some dish needs: soup pots, pasta pots, ale
-## taps ...) are only offered to a restaurant type whose starter menu or
-## cookbook uses them, or that starts out with one. Everyday kit that no dish
-## names (counters, fryers, sinks) is offered to everyone. # hook: C2
-static func appliance_offered(fd: FixtureDef, format: RestaurantFormatDef) -> bool:
+## taps, mixing bowls ...) are only offered to a restaurant type that has a
+## dish needing them: on its starter menu, in its cookbook or learned, or that
+## starts out with one. A dish needs an appliance if it names it, or if one of
+## its ingredients is made in it (a batter whisked in the mixing bowl, a
+## soup simmered in the pot). Everyday kit that no dish needs (counters,
+## fryers, sinks) is offered to everyone. # hook: C2
+static func appliance_offered(fd: FixtureDef, format: RestaurantFormatDef, learned: Array = []) -> bool:
 	if fd == null or format == null:
 		return true
 	var named := false
 	for r in Content.recipes.values():
-		if (r as RecipeDef).needs.has(fd.id):
+		if dish_needs(r as RecipeDef, fd.id):
 			named = true
 			break
 	if not named or format.stations.has(fd.id):
 		return true
-	for id in format.menu + format.cookbook:
-		var rd := Content.recipe(id)
-		if rd and rd.needs.has(fd.id):
+	for id in format.menu + format.cookbook + learned:
+		var rd := Content.recipe(StringName(id))
+		if rd and dish_needs(rd, fd.id):
 			return true
 	return false
+
+
+## The appliance kinds that make an item, by ItemDef.made_at.
+const MADE_AT := {&"pot": &"soup_pot", &"pan": &"milk_pan", &"blender": &"blender", &"shaker": &"cocktail_shaker"}
+
+
+## Does making this dish take that appliance, named or through an ingredient?
+static func dish_needs(r: RecipeDef, fixture_id: StringName) -> bool:
+	if r == null:
+		return false
+	if r.needs.has(fixture_id):
+		return true
+	for id in r.required + r.optional:
+		if _item_needs(StringName(id), fixture_id, 0):
+			return true
+	return false
+
+
+static func _item_needs(id: StringName, fixture_id: StringName, depth: int) -> bool:
+	var d := Content.item(id)
+	if d == null or depth > 4:
+		return false
+	if not d.mixed_from.is_empty() and fixture_id == &"mixing_bowl":
+		return true
+	if d.made_at != &"" and MADE_AT.get(d.made_at, &"") == fixture_id:
+		return true
+	for src in d.mixed_from + d.made_of:
+		if _item_needs(StringName(src), fixture_id, depth + 1):
+			return true
+	# A portion (a muffin, a slice) comes out of its batch (the tray, the pie).
+	var batch := RecipeBook.batch_of(id)
+	if batch and batch.id != id and _item_needs(batch.id, fixture_id, depth + 1):
+		return true
+	return false
+
+
+## Every dish this restaurant has learned (its starters and cookbook are
+## covered by the format itself).
+static func equipment_dishes(w: GameWorld) -> Array:
+	return w.orders.learned.duplicate() if w and w.orders else []
+
+
+## Why a piece of equipment can't be bought yet ("" if it can). Stars are
+## the best rating this restaurant has reached, not today's.
+func fixture_lock_reason(fd: FixtureDef) -> String:
+	var w := hud.world
+	if fd.unlock_day > w.day.day:
+		return "Opens on day %d (today is day %d)." % [fd.unlock_day, w.day.day]
+	if fd.unlock_reputation > w.build.stars_best() + 0.001:
+		return "Needs a best rating of %s. Your best so far is %s." % [BuildManager.stars_text(fd.unlock_reputation), BuildManager.stars_text(snappedf(w.build.stars_best(), 0.1))]
+	return ""
+
+
+## A padlock and the reason, under a locked row's description.
+func _lock_line(why: String) -> Control:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 6)
+	h.add_child(UIArt.Glyph.make("lock", 18))
+	var l := UITheme.label(why, UITheme.CAPTION, "bold", Pal.UI_BAD.darkened(0.15))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(l)
+	return h
 
 
 func _workshop_hint(n: int) -> Control:
@@ -355,7 +528,7 @@ func _build_deals() -> void:
 	v.add_child(row)
 	for id in w.build.deals:
 		var fd := Content.fixture(id)
-		if fd == null or not appliance_offered(fd, w.format):   # hook: C2
+		if fd == null or not appliance_offered(fd, w.format, equipment_dishes(w)):   # hook: C2
 			continue
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -624,7 +797,8 @@ func _build_staff() -> void:
 		if locked:
 			b.text = "Day %d" % sd.unlock_day
 			b.set_meta(&"locked", true)
-		_row("staff:%s" % sd.id, sd.display_name, "%s\nWage: %s/day" % [sd.description, GameConst.money(sd.daily_wage * Stats.mul_of(w, &"staff_wage"))], b)
+		var wage := "No wages in the test kitchen" if is_free() else "Wage: %s/day" % GameConst.money(sd.daily_wage * Stats.mul_of(w, &"staff_wage"))
+		_row("staff:%s" % sd.id, sd.display_name, "%s\n%s" % [sd.description, wage], b, _lock_line("Can be hired from day %d (today is day %d)." % [sd.unlock_day, w.day.day]) if locked else null)
 	var current := w.staff.workers()
 	if not current.is_empty():
 		_content.add_child(UITheme.heading("Your team", 22, Pal.UI_ACCENT))
@@ -795,13 +969,13 @@ func _upgrade_hint(all: Array, ready: Array) -> Control:
 	if not now.is_empty():
 		var names: Array[String] = []
 		for u in now.slice(0, 3):
-			names.push_back("%s (%s)" % [u.display_name, GameConst.money(w.build.upgrade_price(u))])
+			names.push_back("%s (%s)" % [u.display_name, price_text(w.build.upgrade_price(u))])
 		lines.push_back("You can buy now: %s." % ", ".join(names))
 	else:
 		lines.push_back("Nothing you can afford right now.")
 	if not later.is_empty():
 		var g: UpgradeDef = later[0]
-		lines.push_back("Save for: %s, %s. %s." % [g.display_name, GameConst.money(w.build.upgrade_price(g)), g.describe_level(w.build.upgrade_level(g.id) + 1)])
+		lines.push_back("Save for: %s, %s. %s." % [g.display_name, price_text(w.build.upgrade_price(g)), g.describe_level(w.build.upgrade_level(g.id) + 1)])
 	var opens := locked.filter(func(u): return (w.build.upgrade_lock_reason(u).contains("★") or w.build.upgrade_lock_reason(u).begins_with("From day")))
 	if not opens.is_empty():
 		var o: UpgradeDef = opens[0]
@@ -825,7 +999,7 @@ func _upgrade_row(ud: UpgradeDef) -> void:
 		return
 	var verb := "Buy" if lvl == 0 or ud.unlimited() else "Level %d" % (lvl + 1)
 	var price := w.build.upgrade_price(ud)
-	var b := _gate_button("%s  %s" % [verb, GameConst.money(price)], func(): Net.request("buy_upgrade", [String(id)]), price)
+	var b := _gate_button("%s  %s" % [verb, price_text(price)], func(): Net.request("buy_upgrade", [String(id)]), price)
 	b.set_meta(&"upgrade", id)
 	var info := VBoxContainer.new()
 	info.add_theme_constant_override("separation", 0)
@@ -1043,7 +1217,7 @@ func _show_plan(b: BlueprintDef) -> void:
 	_detail_icon.texture = IconRenderer.get_icon(b.icon_key())
 	_detail_title.text = b.display_name
 	var branch := _branch_name(b.branch)
-	_detail_tag.text = "%s plans · %s" % [branch, GameConst.money(b.price)]
+	_detail_tag.text = "%s plans · %s" % [branch, price_text(b.price)]
 	_detail_text.text = b.description
 	_detail_unlocks.text = "Gives you: %s" % _unlock_names(b)
 	var ups: Array[String] = []
@@ -1069,7 +1243,7 @@ func _show_plan(b: BlueprintDef) -> void:
 		_detail_state.add_theme_color_override("font_color", Pal.UI_GOOD)
 	elif why == "":
 		var afford := w.economy.money >= b.price - 0.001
-		_detail_state.text = "Press to buy for %s." % GameConst.money(b.price) if afford else "Ready to buy for %s: you have %s." % [GameConst.money(b.price), GameConst.money(w.economy.money)]
+		_detail_state.text = "Press to buy for %s." % price_text(b.price) if afford else "Ready to buy for %s: you have %s." % [price_text(b.price), GameConst.money(w.economy.money)]
 		_detail_state.add_theme_color_override("font_color", Pal.UI_ACCENT if afford else Pal.UI_WARN)
 	else:
 		_detail_state.text = "Locked. %s" % _gate_text(why, w)
@@ -1237,11 +1411,11 @@ func _next_up(plans: Array) -> Control:
 		var o: BlueprintDef = open[0]
 		var afford: Array = open.filter(func(b): return b.price <= w.economy.money)
 		if afford.is_empty():
-			lines.push_back("Next up: the %s plans, %s. They give you %s." % [o.display_name, GameConst.money(o.price), _unlock_names(o)])
+			lines.push_back("Next up: the %s plans, %s. They give you %s." % [o.display_name, price_text(o.price), _unlock_names(o)])
 		else:
 			afford.sort_custom(func(a, b): return a.price > b.price)
 			var a: BlueprintDef = afford[0]
-			lines.push_back("Next up: the %s plans, %s. They give you %s." % [a.display_name, GameConst.money(a.price), _unlock_names(a)])
+			lines.push_back("Next up: the %s plans, %s. They give you %s." % [a.display_name, price_text(a.price), _unlock_names(a)])
 	if not waiting.is_empty():
 		waiting.sort_custom(func(a, b): return a.unlock_stars < b.unlock_stars or (a.unlock_stars == b.unlock_stars and a.price < b.price))
 		var g: BlueprintDef = waiting[0]
@@ -1322,7 +1496,7 @@ func _plan_tile(b: BlueprintDef) -> Button:
 	nl.clip_text = false
 	nl.max_lines_visible = 2
 	top.add_child(nl)
-	var state := "Owned" if owned else (GameConst.money(b.price) if open else _tile_reason(b, why))
+	var state := "Owned" if owned else (price_text(b.price) if open else _tile_reason(b, why))
 	var color := Pal.UI_GOOD if owned else (Pal.UI_ACCENT if open else Pal.UI_BAD)
 	var sl := UITheme.label(state, 14, "bold", color)
 	sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1388,4 +1562,11 @@ func _build_expansions() -> void:
 		elif not calm:
 			b.text = "After closing"
 			b.set_meta(&"locked", true)
-		_row("model:for_sale_sign", e.display_name, e.description, b)
+		var why := ""
+		if e.unlock_day > w.day.day:
+			why = "Opens on day %d (today is day %d)." % [e.unlock_day, w.day.day]
+		elif e.unlock_stars > w.build.stars_best() + 0.001:
+			why = "Needs a best rating of %s. Your best so far is %s." % [BuildManager.stars_text(e.unlock_stars), BuildManager.stars_text(snappedf(w.build.stars_best(), 0.1))]
+		elif not calm:
+			why = "Building work waits until the doors are closed."
+		_row("model:for_sale_sign", e.display_name, e.description, b, _lock_line(why) if why != "" else null)

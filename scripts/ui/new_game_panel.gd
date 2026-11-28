@@ -50,13 +50,15 @@ func _ready() -> void:
 	var how := HBoxContainer.new()
 	how.add_theme_constant_override("separation", 10)
 	v.add_child(how)
-	for m in [["career", "Career", "Grow one restaurant to five stars and the Grand Review"], ["tour", "Franchise Tour", "%d places × %d days, each busier: hit the goal to move on" % [Tour.LEGS.size(), Tour.DAYS]],
+	for m in [["career", "Career", "One restaurant, all the way to five stars"], ["tour", "Franchise Tour", "%d places × %d days, each one busier" % [Tour.LEGS.size(), Tour.DAYS]],
 			["kitchen", "Test Kitchen", "Everything free, no guests unless you send them"]]:   # hook: T1
 		var mid: String = m[0]
 		var b := Button.new()
 		b.toggle_mode = true
-		b.text = "%s — %s" % [m[1], m[2]]
-		b.add_theme_font_size_override("font_size", 17)
+		b.text = "%s\n%s" % [m[1], m[2]]   # layout (V3): two lines, so the row fits a small screen
+		b.add_theme_font_size_override("font_size", 16)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(300, 0)
 		var on := UITheme.card(Pal.UI_ACCENT, Pal.UI_INK, 10, 3, false)
 		b.add_theme_stylebox_override("pressed", on)
 		b.add_theme_stylebox_override("hover_pressed", on)
@@ -68,7 +70,7 @@ func _ready() -> void:
 	_strike = CheckBox.new()
 	_strike.text = "One Strike: a single walkout ends the tour"
 	_strike.visible = false
-	how.add_child(_strike)
+	v.add_child(_strike)   # layout (V3): its own line under the modes
 	_where = UITheme.label("WHERE?", 18, "bold", Pal.UI_INK_SOFT)
 	v.add_child(_where)
 	var locs := HBoxContainer.new()

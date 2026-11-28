@@ -361,7 +361,7 @@ func _page_graphics() -> Control:
 	sync_preset.call()
 	_bind("quality_preset", sync_preset)
 	_choice(p, "3D resolution", "render_scale", [["50%", 0.5], ["60%", 0.6], ["67%", 0.67], ["75%", 0.75], ["85%", 0.85], ["100%", 1.0]], "Draws the world smaller and stretches it (sharpened). Faster on slow cards.")
-	_choice(p, "Anti-aliasing", "msaa", [["Off", 0], ["2x", 1], ["4x", 2], ["8x", 3]])
+	_choice(p, "Anti-aliasing", "msaa", [["Off", 0], ["2x", 1], ["4x", 2], ["8x", 3]], "While the miniature blur (tilt-shift) is on, 2x is drawn as 4x: the blur needs it.")
 	_toggle(p, "Edge smoothing (FXAA)", "fxaa")
 	_choice(p, "Ambient shadows", "ssao_level", [["Off", 0], ["Low", 1], ["Medium", 2], ["High", 3]], "Darkens corners and gaps for depth.")
 	_toggle(p, "Half-size ambient shadows", "ssao_half_size")
@@ -386,12 +386,18 @@ func _page_game() -> Control:
 	var opts := []
 	for i in Difficulty.NAMES.size():
 		opts.push_back([Difficulty.NAMES[i], i])
-	var blurb := UITheme.label(Difficulty.BLURBS[Difficulty.level()], 15, "regular", Pal.UI_INK_SOFT)
+	# The setting is the default for new restaurants; a restaurant keeps the
+	# level it was started on, which is said here too.
+	var blurb := UITheme.label(Difficulty.BLURBS[Difficulty.setting_level()], 15, "regular", Pal.UI_INK_SOFT)
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	blurb.custom_minimum_size = Vector2(300, 0)
-	_choice(p, "Difficulty", "difficulty", opts, "The host's choice applies to everyone in an online game.")
-	_bind("difficulty", func(): blurb.text = Difficulty.BLURBS[Difficulty.level()])
+	_choice(p, "Difficulty for new restaurants", "difficulty", opts, "Each restaurant keeps the level it was started on. The host's restaurant sets it for everyone online.")
+	_bind("difficulty", func(): blurb.text = Difficulty.BLURBS[Difficulty.setting_level()])
 	p.add_child(blurb)
+	var w := GameWorld.current
+	if w != null and is_instance_valid(w) and w.difficulty_started >= 0:
+		var now := UITheme.label("This restaurant: %s" % Difficulty.NAMES[Difficulty.level()], 17, "bold", Pal.UI_ACCENT)
+		p.add_child(now)
 	return p
 
 

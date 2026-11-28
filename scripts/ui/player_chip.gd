@@ -10,8 +10,21 @@ const GLYPH_H := 22.0
 var player: PlayerCharacter
 var _name: Label
 var _held: Label
-var _hints: HBoxContainer
+var _hints: HFlowContainer   ## wraps to a second line on a narrow card
 var _last := ""
+
+
+var _max_word := 150.0
+
+
+## The card's width: narrower when many players share the bottom edge (the
+## action words are then cut sooner).
+func set_width(w: float) -> void:
+	if absf(custom_minimum_size.x - w) < 1.0:
+		return
+	custom_minimum_size.x = w
+	_max_word = clampf(w * 0.3, 64.0, 150.0)
+	_last = ""
 
 
 func _ready() -> void:
@@ -19,7 +32,9 @@ func _ready() -> void:
 	var sb := UITheme.card(Color("fffaf0"), col, 12, 4)
 	sb.border_width_left = 12
 	add_theme_stylebox_override("panel", sb)
-	custom_minimum_size = Vector2(270, 0)
+	if custom_minimum_size.x <= 0.0:
+		custom_minimum_size = Vector2(270, 0)
+	clip_contents = true
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 1)
 	add_child(v)
@@ -27,14 +42,17 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 8)
 	v.add_child(row)
 	_name = UITheme.label(player.player_name, 18, "display", col.darkened(0.25))
+	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_name.custom_minimum_size = Vector2(minf(UITheme.font("display").get_string_size(player.player_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 2.0, 110.0), 0)
 	row.add_child(_name)
 	_held = UITheme.label("", 15, "bold", Pal.UI_INK_SOFT)
 	_held.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_held.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_held.custom_minimum_size = Vector2(120, 0)
+	_held.custom_minimum_size = Vector2(48, 0)
 	row.add_child(_held)
-	_hints = HBoxContainer.new()
-	_hints.add_theme_constant_override("separation", 12)
+	_hints = HFlowContainer.new()
+	_hints.add_theme_constant_override("h_separation", 12)
+	_hints.add_theme_constant_override("v_separation", 2)
 	v.add_child(_hints)
 	Inputs.bindings_changed.connect(func(): _last = "")
 
@@ -126,6 +144,6 @@ func _prompt(p: Array, reminder: bool) -> Control:
 	var wpx := UITheme.font("bold").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	t.clip_text = true
-	t.custom_minimum_size = Vector2(minf(ceilf(wpx) + 2.0, 210.0), 0)
+	t.custom_minimum_size = Vector2(minf(ceilf(wpx) + 2.0, _max_word), 0)
 	box.add_child(t)
 	return box

@@ -24,6 +24,10 @@ var _confirm_new := false
 var _left: Control
 var _new_panel: NewGamePanel
 var _preview_key := ""
+var _logo: GameLogo
+var _hints: Control
+var _nav: UINav
+var _name_card: Control
 
 
 func _ready() -> void:
@@ -114,6 +118,17 @@ func _build_backdrop(loc_id: StringName, fmt_id: StringName) -> void:
 	_cam.fov = 32
 	_backdrop.add_child(_cam)
 	_cam.current = true
+	_apply_blur()
+
+
+## The backdrop's miniature blur follows the tilt-shift setting, like the
+## game's own camera.
+func _apply_blur() -> void:
+	if _cam == null:
+		return
+	if not bool(Settings.get_value("tilt_shift")):
+		_cam.attributes = null
+		return
 	var attrs := CameraAttributesPractical.new()
 	attrs.dof_blur_far_enabled = true
 	attrs.dof_blur_far_distance = 34.0
@@ -132,45 +147,73 @@ func _build_ui() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.theme = UITheme.get_theme()
 	layer.add_child(root)
-	var shade := ColorRect.new()
+	# A soft shade on the left, so the menu reads over any backdrop.
+	var shade := TextureRect.new()
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.09, 0.07, 0.08, 0.72))
+	grad.set_color(1, Color(0.09, 0.07, 0.08, 0.0))
+	grad.add_point(0.55, Color(0.09, 0.07, 0.08, 0.5))
+	var gt := GradientTexture2D.new()
+	gt.gradient = grad
+	gt.width = 256
+	gt.height = 4
+	shade.texture = gt
+	shade.stretch_mode = TextureRect.STRETCH_SCALE
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	shade.anchor_bottom = 1.0
-	shade.offset_right = 620
-	shade.color = Color(0.1, 0.08, 0.07, 0.35)
+	shade.offset_right = 900
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(shade)
 	var v := VBoxContainer.new()
 	_left = v
-	v.position = Vector2(70, 70)
-	v.custom_minimum_size = Vector2(480, 0)
-	v.add_theme_constant_override("separation", 10)
+	v.position = Vector2(56, 34)
+	v.custom_minimum_size = Vector2(540, 0)
+	v.add_theme_constant_override("separation", UITheme.GAP_S)
 	root.add_child(v)
-	var title := UITheme.heading("MISE EN\nCHAOS", 92, Pal.UI_PAPER)
-	title.add_theme_constant_override("outline_size", 22)
-	title.add_theme_color_override("font_outline_color", Pal.UI_INK)
-	title.add_theme_constant_override("line_spacing", -18)
-	v.add_child(title)
-	var sub := UITheme.label("Build it. Stock it. Somehow keep it running.", 22, "bold", Pal.UI_PAPER)
-	sub.add_theme_constant_override("outline_size", 8)
-	sub.add_theme_color_override("font_outline_color", Pal.UI_INK)
+	_logo = GameLogo.new()
+	_logo.custom_minimum_size = Vector2(540, 270)
+	v.add_child(_logo)
+	var sub := UITheme.over_scene(UITheme.label("Build it. Stock it. Somehow keep it running.", 22, "bold", UITheme.CARD), 8)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
 	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 18)
+	gap.custom_minimum_size = Vector2(0, 6)
 	v.add_child(gap)
+	# The menu card: the restaurants first, then everything else.
+	var card := UITheme.panel()
+	var cs := UITheme.card()
+	cs.content_margin_left = 16
+	cs.content_margin_right = 16
+	cs.content_margin_top = 12
+	cs.content_margin_bottom = 14
+	card.add_theme_stylebox_override("panel", cs)
+	v.add_child(card)
 	_buttons = VBoxContainer.new()
-	_buttons.add_theme_constant_override("separation", 8)
-	v.add_child(_buttons)
+	_buttons.add_theme_constant_override("separation", UITheme.GAP_S)
+	card.add_child(_buttons)
+	_status = UITheme.over_scene(UITheme.label("", 18, "bold", Pal.MUSTARD), 6)
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(_status)
+	# Your name, top right: who you are when you play together.
+	var name_card := UITheme.panel()
+	_name_card = name_card
+	name_card.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	name_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	name_card.position = Vector2(-28, 28)
+	root.add_child(name_card)
 	var name_row := HBoxContainer.new()
-	name_row.add_child(UITheme.label("Your name ", 18, "bold", Pal.UI_PAPER))
+	name_row.add_theme_constant_override("separation", UITheme.GAP_S)
+	name_card.add_child(name_row)
+	var nl := UITheme.label("Playing as", UITheme.SMALL, "bold", UITheme.INK_SOFT)
+	nl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	name_row.add_child(nl)
 	_name = LineEdit.new()
 	_name.text = Settings.get_value("player_name")
-	_name.custom_minimum_size = Vector2(220, 0)
+	_name.max_length = 16
+	_name.custom_minimum_size = Vector2(200, 0)
+	_name.add_theme_font_override("font", UITheme.font("bold"))
 	_name.text_changed.connect(func(t): Settings.set_value("player_name", t.substr(0, 16)))
 	name_row.add_child(_name)
-	v.add_child(name_row)
-	_status = UITheme.label("", 18, "bold", Pal.MUSTARD)
-	_status.add_theme_constant_override("outline_size", 6)
-	_status.add_theme_color_override("font_outline_color", Pal.UI_INK)
-	v.add_child(_status)
 	var settings_card := UITheme.panel()
 	settings_card.visible = false
 	_settings = SettingsPanel.make(true)   # hook: F5
@@ -181,10 +224,19 @@ func _build_ui() -> void:
 	settings_card.grow_vertical = Control.GROW_DIRECTION_BOTH
 	root.add_child(settings_card)
 	_settings.set_meta(&"card", settings_card)
-	var foot := UITheme.label("v%s · Godot %s%s" % [ProjectSettings.get_setting("application/config/version"), Engine.get_version_info()["string"], " · F1 in game for debug tools" if Net.dev_tools_enabled() else ""], 14, "regular", Color(1, 1, 1, 0.75))  # hook: F2
-	foot.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	foot.position = Vector2(20, -34)
+	# Version, bottom right; button hints, bottom left.
+	var foot := UITheme.over_scene(UITheme.label("v%s%s" % [ProjectSettings.get_setting("application/config/version"), " · Godot %s · F1 in game for debug tools" % Engine.get_version_info()["string"] if Net.dev_tools_enabled() else ""], UITheme.CAPTION, "bold", Color(UITheme.CARD, 0.9)), 5)  # hook: F2
+	foot.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	foot.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	foot.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	foot.position = Vector2(-20, -32)
 	root.add_child(foot)
+	_hints = UINav.hint_bar([["accept", "Select"], ["back", "Back"]], true)
+	_hints.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_hints.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hints.position = Vector2(24, -40)
+	root.add_child(_hints)
 	_new_panel = NewGamePanel.make()
 	_new_panel.visible = false
 	_new_panel.set_anchors_preset(Control.PRESET_CENTER)
@@ -219,8 +271,33 @@ func _build_ui() -> void:
 			main.start_offline(false, setup))
 	_new_panel.set_meta(&"shade", shade)
 	_lobby_shade = shade
+	_nav = UINav.attach(root)
+	_nav.track(_left)
+	_nav.track(_new_panel)
+	_nav.track(settings_card)
+	Settings.changed.connect(func(k: String):
+		if k == "tilt_shift" or k == "quality_preset":
+			_apply_blur())
 	if "--lobby=join" in OS.get_cmdline_user_args() or "--lobby=host" in OS.get_cmdline_user_args():
 		_open_lobby.call_deferred("join" if "--lobby=join" in OS.get_cmdline_user_args() else "host")   # dev: screenshots
+	# The letters tumble into place (at once with reduced flashing).
+	if not Settings.reduce_flashing():
+		_logo.settle = 0.0
+		var tw := create_tween()
+		tw.tween_property(_logo, "settle", 1.0, 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Back closes whatever is open over the menu.
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed("ui_cancel"):
+		return
+	# The new-game and profile screens close themselves; the lobby and the
+	# settings are closed here.
+	if is_instance_valid(_lobby) and _lobby.visible:
+		_lobby.closed.emit()
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 
 ## Playing together: the host or join screen (LobbyPanel) in place of the menu.
@@ -319,48 +396,70 @@ func _show_settings(on: bool) -> void:
 
 func refresh() -> void:
 	for c in _buttons.get_children():
+		_buttons.remove_child(c)
 		c.queue_free()
 	_confirm_new = false
 	_pick_active_slot()
 	var first: Control = null
 	var first_detail := ""
+	var any_save := false
 	for info in Saves.list_slots():
 		var row := _slot_row(info)
 		_buttons.add_child(row)
+		if info["status"] in [Saves.ST_OK, Saves.ST_BACKUP]:
+			any_save = true
 		if first == null or info["slot"] == Saves.active_slot:
 			first = row.get_child(0) as Control
 			first_detail = _slot_detail_text(info)
-	_slot_detail = UITheme.label(first_detail, 16, "bold", Pal.UI_PAPER)
-	_slot_detail.add_theme_constant_override("outline_size", 6)
-	_slot_detail.add_theme_color_override("font_outline_color", Pal.UI_INK)
+	_slot_detail = UITheme.label(first_detail, UITheme.CAPTION, "bold", UITheme.INK_SOFT)
+	_slot_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_slot_detail.custom_minimum_size = Vector2(500, 0)
 	_buttons.add_child(_slot_detail)
-	_buttons.add_child(UITheme.button("New Restaurant", func():
+	var rule := HSeparator.new()
+	var rs := StyleBoxLine.new()
+	rs.color = UITheme.PAPER_DEEP
+	rs.thickness = 2
+	rule.add_theme_stylebox_override("separator", rs)
+	_buttons.add_child(rule)
+	var new_btn := UITheme.button("New Restaurant", func():
 		var free := Saves.first_empty_slot()
 		if free == "":
 			set_status("All %d slots are in use. Delete one first, or pick a slot to play." % Saves.slots.size())
 			Audio.play_ui(&"error")
 			return
 		Saves.active_slot = free
-		_new_game(), 24))
+		_new_game(), 24)
+	if not any_save:
+		UITheme.primary(new_btn)
+	_buttons.add_child(new_btn)
 	var has_save: bool = Saves.has_save()
 	_host_picked = false
-	if has_save:
-		_buttons.add_child(UITheme.button("Host Online (this restaurant)", func(): _open_lobby("host"), 22))
-	else:
-		_buttons.add_child(UITheme.button("Host Online Game", func(): _open_lobby("host"), 22))
-	_buttons.add_child(UITheme.button("Join Online Game", func(): _open_lobby("join"), 22))
-	_profile_btn = UITheme.button("Profile & Medals", func(): show_profile(true), 22)   # hook: P1
-	_buttons.add_child(_profile_btn)   # hook: P1
+	var online := HBoxContainer.new()
+	online.add_theme_constant_override("separation", UITheme.GAP_S)
+	_buttons.add_child(online)
+	var host := UITheme.button("Host (this restaurant)" if has_save else "Host Online", func(): _open_lobby("host"), 20)
+	var join := UITheme.button("Join Online", func(): _open_lobby("join"), 20)
+	for b in [host, join]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		online.add_child(b)
+	var more := HBoxContainer.new()
+	more.add_theme_constant_override("separation", UITheme.GAP_S)
+	_buttons.add_child(more)
+	_profile_btn = UITheme.button("Profile & Medals", func(): show_profile(true), 20)   # hook: P1
+	_settings_btn = UITheme.button("Settings", func(): _show_settings(true), 20)   # hook: F5
+	var quit := UITheme.button("Quit", func(): get_tree().quit(), 20)
+	_profile_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_settings_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	quit.custom_minimum_size = Vector2(96, 0)
+	for b in [_profile_btn, _settings_btn, quit]:
+		more.add_child(b)
 	if _rejoin_label != "":
-		var rj := UITheme.button("Rejoin %s" % _rejoin_label, func():
+		var rj := UITheme.primary(UITheme.button("Rejoin %s" % _rejoin_label, func():
 			_rejoin_label = ""
-			main.rejoin(), 22)
+			main.rejoin(), 22))
 		_buttons.add_child(rj)
 		_buttons.move_child(rj, 0)
 		first = rj
-	_settings_btn = UITheme.button("Settings", func(): _show_settings(true), 22)   # hook: F5
-	_buttons.add_child(_settings_btn)
-	_buttons.add_child(UITheme.button("Quit", func(): get_tree().quit(), 22))
 	first.grab_focus.call_deferred()
 
 
@@ -379,10 +478,12 @@ const PHASE_LABELS := {"morning": "morning", "results": "end of day", "evening":
 func _slot_detail_text(info: Dictionary) -> String:
 	match String(info["status"]):
 		Saves.ST_NONE:
-			return "An empty slot."
+			return "An empty slot: choose it to start a new restaurant there."
 		Saves.ST_OK, Saves.ST_BACKUP:
 			var t: Dictionary = info["tour"]
-			var mode := "Career" if t.is_empty() else "Franchise Tour, leg %d of %d" % [Tour.leg(t) + 1, Tour.LEGS.size()]
+			var mode := "Career"
+			if not t.is_empty():
+				mode = "Endless tour, place %d" % (Tour.leg(t) + 1) if Tour.is_loop(t) else "Franchise Tour, leg %d of %d" % [Tour.leg(t) + 1, Tour.LEGS.size()]
 			var out := "%s · %s · %s · %.1f stars" % [String(info["place"]), String(info["type"]), mode, float(info["stars"])]
 			if String(info["saved_at"]) != "":
 				out += " · saved %s" % String(info["saved_at"]).replace("T", " ").substr(0, 16)
@@ -408,7 +509,7 @@ func _slot_row(info: Dictionary) -> HBoxContainer:
 	var play: Callable
 	match status:
 		Saves.ST_NONE:
-			text = "Slot %d — empty: start a new restaurant" % n
+			text = "Slot %d — empty" % n
 			play = func():
 				Saves.active_slot = slot
 				_new_game()
@@ -434,6 +535,12 @@ func _slot_row(info: Dictionary) -> HBoxContainer:
 	var b := UITheme.button(text, play, 18)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	b.custom_minimum_size = Vector2(240, 0)
+	if status == Saves.ST_NONE:
+		b.add_theme_color_override("font_color", UITheme.INK_SOFT)
+	elif status in [Saves.ST_OK, Saves.ST_BACKUP] and slot == Saves.active_slot:
+		UITheme.primary(b)
 	var detail := _slot_detail_text(info)
 	b.tooltip_text = detail
 	b.focus_entered.connect(func(): _show_slot_detail(detail))
@@ -451,7 +558,7 @@ func _slot_row(info: Dictionary) -> HBoxContainer:
 			else:
 				set_status("Could not copy that save."), 16))
 	if status != Saves.ST_NONE:
-		var del := UITheme.button("Delete", func(): pass, 16)
+		var del := UITheme.danger(UITheme.button("Delete", func(): pass, 16))
 		del.pressed.connect(func():
 			if not del.has_meta(&"armed"):
 				del.set_meta(&"armed", true)
@@ -503,6 +610,8 @@ func clear_rejoin() -> void:
 
 
 func _process(delta: float) -> void:
+	if _name_card:
+		_name_card.visible = _left.visible
 	if _cam == null:
 		return
 	_angle += delta * 0.05

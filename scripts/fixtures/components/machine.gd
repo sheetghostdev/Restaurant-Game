@@ -59,6 +59,7 @@ func _build_lamp() -> void:
 func _show_lamp() -> void:
 	if _lamp_mi:
 		_lamp_mi.material_override = Models.mat_emissive(LAMP_COLORS[lamp], 2.2 if lamp != Lamp.OFF else 0.0)
+		LampSign.update(_lamp_mi, lamp)   # hook: V3 (a shape as well as a colour)
 
 
 func registry() -> MachineRegistry:

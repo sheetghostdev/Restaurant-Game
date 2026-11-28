@@ -31,4 +31,4 @@ portion_style = "cake"
 cut_work = 1.6
 cut_model = &"apple_pie_cut"
 made_of = Array[StringName]([&"pie_shell", &"apple_sliced", &"apple_sliced"])
-description = "Bake it whole until golden, then cut it into six slices on a dessert stand."
+description = "Bake it whole until golden, then cut it into six slices on a slicing stand."

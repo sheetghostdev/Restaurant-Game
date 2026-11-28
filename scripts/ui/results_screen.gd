@@ -1,11 +1,14 @@
 class_name ResultsScreen
 extends Control
-## The end of the day, as an occasion: the rating moving to where it ended,
-## the day's milestones and medals, the till (rent and loan included), the
-## guests and the kitchen, what tomorrow looks like and why, any warning
-## from the bank, and the Tour's verdict. Everything is reachable with a
-## keyboard or a gamepad (the main button has focus; the others are beside
-## it), and the card scrolls if it can't fit (1280×800 at 120% fits as is).
+## The end of the day, as an occasion. In order: the stars fill half a star
+## at a time to where the day left them, the takings count up, the day's
+## goals tick, the best moment of the day gets its line, milestones and
+## medals land with a flourish, and then the buttons appear. One press (or a
+## click) skips to the end; while the story plays the only button is Skip, so
+## focus is never empty. Also on the card: the till (rent and loan
+## included), the guests (desserts served and missed), the kitchen, what
+## tomorrow looks like and why, any warning from the bank and the Tour's
+## verdict. The card scrolls if it can't fit.
 
 var hud: HUD
 var _card: PanelContainer
@@ -20,6 +23,13 @@ var _chips: Array[Control] = []
 var _r := {}
 var _tours_recorded := {}
 var _anim: Tween
+var _counts: Array = []        ## [Label, final value]
+var _goal_boxes: Array = []    ## [UIArt.Glyph, done]
+var _best: Control             ## the best moment's line
+var _buttons_row: HBoxContainer
+var _skip: Button
+var _animating := false
+var _star_seen := 0
 
 const CARD_W := 1180.0
 
@@ -27,10 +37,7 @@ const CARD_W := 1180.0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
-	var dim := ColorRect.new()
-	dim.color = Color(0.1, 0.08, 0.12, 0.6)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
+	add_child(UITheme.shade(0.6))
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
@@ -41,7 +48,7 @@ func _ready() -> void:
 	_scroll.follow_focus = true
 	_card.add_child(_scroll)
 	_body = VBoxContainer.new()
-	_body.add_theme_constant_override("separation", 8)
+	_body.add_theme_constant_override("separation", 10)
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_body)
 	get_viewport().size_changed.connect(_fit)
@@ -59,15 +66,21 @@ func show_results(r: Dictionary) -> void:
 	if _anim and _anim.is_valid():
 		_anim.kill()   # its callbacks point at the cards being replaced
 	for c in _body.get_children():
+		_body.remove_child(c)
 		c.queue_free()
 	_chips.clear()
+	_counts.clear()
+	_goal_boxes.clear()
+	_best = null
 	_loan_btn = null
 	_loan_line = null
 	var cr: Dictionary = r.get("career", {})
 	var trouble: Dictionary = cr.get("trouble", {})
 	var closed := String(trouble.get("state", "")) == "closed"
 	_header(r, closed)
+	_best_line(r)
 	_moments(r)
+	_goals(r)
 	_columns(r)
 	_tomorrow(r, closed)
 	if not trouble.is_empty() and String(trouble.get("state", "")) != "":
@@ -79,11 +92,11 @@ func show_results(r: Dictionary) -> void:
 	visible = true
 	_fit()
 	_fit.call_deferred()
-	_card.scale = Vector2(0.92, 0.92)
 	_card.pivot_offset = _card.size * 0.5
-	create_tween().tween_property(_card, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if not Settings.reduce_flashing():
+		_card.scale = Vector2(0.92, 0.92)
+		create_tween().tween_property(_card, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_animate(r)
-	_continue.grab_focus.call_deferred()
 	Audio.play_ui(&"day_end")
 	var c := _career()
 	if c and not c.changed.is_connected(_on_career_changed):
@@ -123,8 +136,8 @@ func _header(r: Dictionary, closed: bool) -> void:
 	stars.add_theme_constant_override("separation", 0)
 	top.add_child(stars)
 	_meter = StarMeter.new()
-	_meter.star_size = 30.0
-	_meter.custom_minimum_size = Vector2(30.0 * 5.6, 30.0 * 1.2)
+	_meter.star_size = 40.0
+	_meter.custom_minimum_size = Vector2(40.0 * 5.6, 40.0 * 1.2)
 	_meter.value = float(r.get("rep_start", r.get("reputation", 0.0)))
 	stars.add_child(_meter)
 	_rep_label = UITheme.label("", 20, "bold", Pal.UI_INK)
@@ -140,13 +153,52 @@ func _set_rep_label(v: float, r: Dictionary) -> void:
 	_rep_label.add_theme_color_override("font_color", Pal.UI_GOOD if d > 0.004 else (Pal.UI_BAD if d < -0.004 else Pal.UI_INK))
 
 
-## Chips for the day's moments: milestones, a new medal, bouncing back, the
-## review, goals done.
+## The best moment of the day, in one line.
+func _best_line(r: Dictionary) -> void:
+	var text := best_moment(r)
+	if text == "":
+		return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", UITheme.GAP_S)
+	row.add_child(UIArt.Glyph.make("new", 24))
+	row.add_child(UITheme.label("Best moment: " + text, 19, "bold", Pal.UI_ACCENT))
+	_body.add_child(row)
+	_best = row
+
+
+static func best_moment(r: Dictionary) -> String:
+	var cr: Dictionary = r.get("career", {})
+	if String((cr.get("review", {}) as Dictionary).get("state", "")) == "passed":
+		return "the Grand Review, passed."
+	var streak := int(r.get("best_streak", 0))
+	var perfect := int(r.get("perfect", 0))
+	var desserts := int(r.get("desserts", 0))
+	var sat := float(r.get("satisfaction", 0.0))
+	var served := int(r.get("people_served", 0))
+	if streak >= 5:
+		return "%d happy tables in a row." % streak
+	if int(r.get("fires", 0)) > 0 and sat > 0.7:
+		return "a fire, and the guests still loved it."
+	if perfect >= 3:
+		return "%d dishes served just right." % perfect
+	if streak >= 3:
+		return "%d happy tables in a row." % streak
+	if desserts >= 2:
+		return "%d desserts went out." % desserts
+	if int(r.get("groups_lost", 0)) == 0 and served >= 4:
+		return "%d guests fed and nobody walked out." % served
+	if served > 0:
+		return "%d guest%s fed." % [served, "" if served == 1 else "s"]
+	return ""
+
+
+## Chips for the day's big moments: milestones, a new medal, bouncing back,
+## the review, the best streak.
 func _moments(r: Dictionary) -> void:
 	var cr: Dictionary = r.get("career", {})
 	var items := []
 	for m in cr.get("milestones", []):
-		var t := "★ %s  +%s" % [String(m.get("title", "")), GameConst.money(float(m.get("reward", 0.0)))]
+		var t := "%s  +%s" % [String(m.get("title", "")), GameConst.money(float(m.get("reward", 0.0)))]
 		var cos := String(m.get("cosmetic", ""))
 		if cos != "" and Profile.COSMETICS.has(StringName(cos)):
 			t += "  · %s" % Profile.cosmetic_name(StringName(cos))
@@ -162,25 +214,47 @@ func _moments(r: Dictionary) -> void:
 			items.push_back(["The Grand Review: passed. Legendary!", Pal.UI_STAR.darkened(0.2)])
 		else:
 			items.push_back(["The Grand Review: not this time (%d walked out, %d%% happy)" % [int(rv.get("lost", 0)), roundi(float(rv.get("sat", 0.0)) * 100.0)], Pal.UI_BAD])
-	for g in r.get("goals", []):
-		if g.get("done", false):
-			items.push_back(["Goal: %s  +%s" % [String(g["text"]), GameConst.money(g["reward"])], Pal.UI_ACCENT])
 	var best := int(r.get("best_streak", 0))
 	if best >= 3:
 		items.push_back(["Best streak ×%d" % best, Pal.UI_GOOD])
 	if items.is_empty():
 		return
 	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", 8)
-	flow.add_theme_constant_override("v_separation", 6)
+	flow.add_theme_constant_override("h_separation", 10)
+	flow.add_theme_constant_override("v_separation", 8)
 	_body.add_child(flow)
 	for it in items:
 		var chip := PanelContainer.new()
-		chip.add_theme_stylebox_override("panel", UITheme.card(Color("fffaf0"), it[1], 10, 3, false))
-		chip.add_child(UITheme.label(String(it[0]), 17, "bold", Pal.UI_INK))
+		chip.add_theme_stylebox_override("panel", UITheme.card(Color("fff6dc"), it[1], 12, 4))
+		var ch := HBoxContainer.new()
+		ch.add_theme_constant_override("separation", UITheme.GAP_S)
+		chip.add_child(ch)
+		ch.add_child(UIArt.Glyph.make("new", 24))
+		ch.add_child(UITheme.label(String(it[0]), 18, "bold", Pal.UI_INK))
 		flow.add_child(chip)
 		chip.modulate.a = 0.0
 		_chips.push_back(chip)
+
+
+## Today's goals: a box each that ticks (or crosses) as the day is told.
+func _goals(r: Dictionary) -> void:
+	var gl: Array = r.get("goals", [])
+	if gl.is_empty():
+		return
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", UITheme.GAP_L)
+	row.add_theme_constant_override("v_separation", 4)
+	_body.add_child(row)
+	row.add_child(UITheme.label("Today's goals", 18, "bold", Pal.UI_ACCENT))
+	for g in gl:
+		var done: bool = g.get("done", false)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 6)
+		var box := UIArt.Glyph.make("box", 22)
+		h.add_child(box)
+		h.add_child(UITheme.label("%s  +%s" % [String(g["text"]), GameConst.money(g["reward"])], 17, "bold", Pal.UI_INK if done else Pal.UI_INK_SOFT))
+		row.add_child(h)
+		_goal_boxes.push_back([box, done])
 
 
 func _columns(r: Dictionary) -> void:
@@ -189,7 +263,7 @@ func _columns(r: Dictionary) -> void:
 	_body.add_child(cols)
 	var till := _column(cols, "The Till")
 	var cr: Dictionary = r.get("career", {})
-	_row(till, "Takings (with tips)", GameConst.money(r.get("revenue", 0.0)), Pal.UI_MONEY)
+	_count_row(till, "Takings (with tips)", float(r.get("revenue", 0.0)), Pal.UI_MONEY)
 	_row(till, "Costs", GameConst.money(-float(r.get("expenses", 0.0))), Pal.UI_BAD)
 	var rent: Dictionary = cr.get("rent", {})
 	if not rent.is_empty():
@@ -198,7 +272,7 @@ func _columns(r: Dictionary) -> void:
 	if not lp.is_empty():
 		_row(till, "   of which loan (%d left)" % int(lp.get("left", 0)), GameConst.money(-float(lp.get("amount", 0.0))), Pal.UI_BAD)
 	var profit: float = r.get("profit", 0.0)
-	_row(till, "Profit", GameConst.money(profit), Pal.UI_MONEY if profit >= 0 else Pal.UI_BAD, true)
+	_count_row(till, "Profit", profit, Pal.UI_MONEY if profit >= 0 else Pal.UI_BAD, true)
 	var rewards := float(r.get("milestone_cash", 0.0))
 	for g in r.get("goals", []):
 		if g.get("done", false):
@@ -206,12 +280,16 @@ func _columns(r: Dictionary) -> void:
 	if rewards > 0.0:
 		_row(till, "Rewards", "+" + GameConst.money(rewards), Pal.UI_MONEY)
 	var cash := float(r.get("money", 0.0))
-	_row(till, "Cash on hand", GameConst.money(cash), Pal.UI_INK if cash >= 0 else Pal.UI_BAD, true)
+	_count_row(till, "Cash on hand", cash, Pal.UI_INK if cash >= 0 else Pal.UI_BAD, true)
 	var guests := _column(cols, "The Guests")
 	_row(guests, "Guests served", str(r.get("people_served", 0)))
 	_row(guests, "Tables that walked out", str(r.get("groups_lost", 0)), Pal.UI_BAD if r.get("groups_lost", 0) > 0 else Pal.UI_INK)
 	_row(guests, "Turned away by the line", str(r.get("balked", 0)))
 	_row(guests, "Dishes sent back", str(r.get("refused", 0)), Pal.UI_BAD if r.get("refused", 0) > 0 else Pal.UI_INK)
+	var ds := int(r.get("desserts", 0))
+	var dm := int(r.get("desserts_missed", 0))
+	if ds > 0 or dm > 0 or RecipeManager.has_course("dessert"):
+		_row(guests, "Desserts served · missed", "%d · %d" % [ds, dm], Pal.UI_BAD if dm > ds else Pal.UI_INK)
 	_row(guests, "Happiness", "%d%%" % roundi(r.get("satisfaction", 0.0) * 100.0))
 	var lost := int(r.get("groups_lost", 0))
 	if lost > 0:
@@ -228,10 +306,14 @@ func _columns(r: Dictionary) -> void:
 
 
 func _column(parent: Control, title: String) -> VBoxContainer:
+	var box := PanelContainer.new()
+	var st := UITheme.card(UITheme.CARD, UITheme.PAPER_DEEP, 12, 2, false)
+	box.add_theme_stylebox_override("panel", st)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(box)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 1)
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	parent.add_child(v)
+	box.add_child(v)
 	v.add_child(UITheme.heading(title, 22, Pal.UI_ACCENT))
 	return v
 
@@ -288,13 +370,16 @@ func _trouble(t: Dictionary) -> void:
 			title = "The restaurant has to close"
 			line = "%s for %d days in a row. Try today again from this morning, or close the restaurant: your profile keeps how far it got (best %.1f★)." % [_cap(what), int(t.get("days", 0)), float((_r.get("career", {}) as Dictionary).get("best", 0.0))]
 	var box := PanelContainer.new()
-	box.add_theme_stylebox_override("panel", UITheme.card(Color("fde3d9"), Pal.UI_BAD, 10, 3, false))
+	box.add_theme_stylebox_override("panel", UITheme.card(UITheme.BAD_TINT, Pal.UI_BAD, 10, 3, false))
 	_body.add_child(box)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
 	box.add_child(v)
-	var h := UITheme.heading(title, 24, Pal.UI_BAD)
-	v.add_child(h)
+	var hrow := HBoxContainer.new()
+	hrow.add_theme_constant_override("separation", UITheme.GAP_S)
+	hrow.add_child(UIArt.Glyph.make("warn", 26))
+	hrow.add_child(UITheme.heading(title, 24, Pal.UI_BAD))
+	v.add_child(hrow)
 	var l := UITheme.label(line, 17, "bold", Pal.UI_INK)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(l)
@@ -328,6 +413,7 @@ func _on_career_changed() -> void:
 
 func _buttons(r: Dictionary, closed: bool) -> void:
 	var row := HBoxContainer.new()
+	_buttons_row = row
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 14)
 	_body.add_child(row)
@@ -355,6 +441,16 @@ func _buttons(r: Dictionary, closed: bool) -> void:
 		for c in row.get_children():
 			(c as Button).disabled = true
 		_continue.text = "Waiting for the host…"
+	else:
+		UITheme.primary(_continue)
+	# While the day is told, the only button is Skip.
+	var skip_row := HBoxContainer.new()
+	skip_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	skip_row.add_theme_constant_override("separation", 14)
+	_skip = UITheme.button("Skip  ▸▸", _finish_anim, 18)
+	_skip.custom_minimum_size = Vector2(160, 0)
+	skip_row.add_child(_skip)
+	_body.add_child(skip_row)
 
 
 ## Franchise Tour: where the run stands, and the verdict on a leg's last day.
@@ -388,7 +484,7 @@ func _tour_banner(t: Dictionary) -> void:
 			var left := int(t.get("days", 0)) - int(t.get("day", 0))
 			line = "%.1f★ now; reach %.1f★ by the end of day %d (%d day%s to go)." % [rep, target, int(t.get("days", 0)), left, "" if left == 1 else "s"]
 	var box := PanelContainer.new()
-	box.add_theme_stylebox_override("panel", UITheme.card(Color("fffaf0"), col, 10, 3, false))
+	box.add_theme_stylebox_override("panel", UITheme.card(UITheme.CARD, col, 10, 3, false))
 	var vb := VBoxContainer.new()
 	box.add_child(vb)
 	var h := UITheme.heading(title, 26, col)
@@ -419,40 +515,163 @@ func _tour_banner(t: Dictionary) -> void:
 # Animation
 # -----------------------------------------------------------------------------
 
-## The rating counts from the morning's to tonight's, then the moments pop in.
+## The story of the day, one beat at a time (see the class comment). Every
+## beat's final state is also set by _finish_anim, so skipping is safe.
 func _animate(r: Dictionary) -> void:
 	var from := float(r.get("rep_start", r.get("reputation", 0.0)))
 	var to := float(r.get("reputation", from))
 	_meter.value = from
+	_star_seen = int(floor(from * 2.0))
+	_animating = true
+	_buttons_row.visible = false
+	_skip.get_parent().visible = true
+	for c in _counts:
+		(c[0] as Label).text = GameConst.money(0.0)
+	if _best:
+		_best.modulate.a = 0.0
+	_skip.grab_focus.call_deferred()
+	var calm := Settings.reduce_flashing()
 	var tw := create_tween()
 	_anim = tw
 	tw.tween_interval(0.35)
+	# The stars, half a star at a time: each one lands with a ding.
 	tw.tween_method(func(x: float):
 		_meter.value = x
-		_set_rep_label(x, r), from, to, 1.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_set_rep_label(x, r)
+		var half := int(floor(x * 2.0))
+		if half != _star_seen:
+			_star_seen = half
+			Audio.play_ui(&"ding", -8.0)
+			if not calm:
+				_pop(_meter, 1.08), from, to, clampf(absf(to - from) * 3.0, 0.6, 1.8)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_callback(func():
 		if to > from + 0.004:
 			Audio.play_ui(&"level_up")
-		_meter.pivot_offset = _meter.size * 0.5
-		var p := create_tween()
-		p.tween_property(_meter, "scale", Vector2.ONE * 1.12, 0.1)
-		p.tween_property(_meter, "scale", Vector2.ONE, 0.2))
+		if not calm:
+			_pop(_meter, 1.12))
+	# The till counts up.
+	if not _counts.is_empty():
+		tw.tween_method(func(k: float):
+			for c in _counts:
+				if is_instance_valid(c[0]):
+					(c[0] as Label).text = GameConst.money(roundf(float(c[1]) * k)), 0.0, 1.0, 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_callback(func():
+			for c in _counts:
+				if is_instance_valid(c[0]):
+					(c[0] as Label).text = GameConst.money(float(c[1]))
+			Audio.play_ui(&"cash_register", -6.0))
+	# The goals tick (or cross), one by one.
+	for g in _goal_boxes:
+		var box: UIArt.Glyph = g[0]
+		var done: bool = g[1]
+		tw.tween_interval(0.22)
+		tw.tween_callback(func():
+			if is_instance_valid(box):
+				box.kind = "tick" if done else "no"
+				if done:
+					Audio.play_ui(&"ding", -4.0)
+				if not calm:
+					_pop(box, 1.4))
+	# The best moment.
+	if _best:
+		tw.tween_interval(0.2)
+		tw.tween_property(_best, "modulate:a", 1.0, 0.3)
+	# Milestones and medals land with a flourish.
 	for i in _chips.size():
 		var chip := _chips[i]
+		tw.tween_interval(0.25)
 		tw.tween_callback(func():
-			if is_instance_valid(chip):
-				chip.pivot_offset = chip.size * 0.5
-				chip.scale = Vector2(0.6, 0.6)
-				var ct := create_tween()
-				ct.tween_property(chip, "modulate:a", 1.0, 0.15)
-				ct.parallel().tween_property(chip, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-				Audio.play_ui(&"ding", -6.0))
-		tw.tween_interval(0.18)
+			if not is_instance_valid(chip):
+				return
+			chip.pivot_offset = chip.size * 0.5
+			Audio.play_ui(&"level_up" if i == 0 else &"ding", -4.0)
+			if calm:
+				chip.modulate.a = 1.0
+				return
+			chip.scale = Vector2(1.6, 1.6)
+			chip.rotation = deg_to_rad(-6.0)
+			var ct := create_tween()
+			ct.tween_property(chip, "modulate:a", 1.0, 0.12)
+			ct.parallel().tween_property(chip, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			ct.parallel().tween_property(chip, "rotation", 0.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
+	tw.tween_interval(0.3)
+	tw.tween_callback(_finish_anim)
+
+
+## Everything in its final place, the buttons out, focus on the main one.
+func _finish_anim() -> void:
+	if not _animating:
+		return
+	_animating = false
+	if _anim and _anim.is_valid():
+		_anim.kill()
+	var to := float(_r.get("reputation", 0.0))
+	_meter.value = to
+	_meter.scale = Vector2.ONE
+	_set_rep_label(to, _r)
+	for c in _counts:
+		if is_instance_valid(c[0]):
+			(c[0] as Label).text = GameConst.money(float(c[1]))
+	for g in _goal_boxes:
+		if is_instance_valid(g[0]):
+			(g[0] as UIArt.Glyph).kind = "tick" if g[1] else "no"
+			(g[0] as Control).scale = Vector2.ONE
+	if _best:
+		_best.modulate.a = 1.0
+	for chip in _chips:
+		if is_instance_valid(chip):
+			chip.modulate.a = 1.0
+			chip.scale = Vector2.ONE
+			chip.rotation = 0.0
+	var had_focus := is_instance_valid(_skip) and _skip.has_focus()
+	if is_instance_valid(_skip):
+		_skip.get_parent().visible = false
+	_buttons_row.visible = true
+	if not Settings.reduce_flashing():
+		_buttons_row.modulate.a = 0.0
+		create_tween().tween_property(_buttons_row, "modulate:a", 1.0, 0.2)
+	if had_focus or visible:
+		_continue.grab_focus.call_deferred()
+
+
+func is_animating() -> bool:
+	return _animating
+
+
+## One press skips the story: accept presses the focused Skip button, and
+## anything else pressed (or a click) skips too. Pause is left alone.
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or not _animating:
+		return
+	var pressed := (event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton) and event.is_pressed() and not event.is_echo()
+	if pressed and not event.is_action_pressed("pause"):
+		_finish_anim()
+		get_viewport().set_input_as_handled()
+
+
+func _pop(c: Control, k: float) -> void:
+	if not is_instance_valid(c):
+		return
+	c.pivot_offset = c.size * 0.5
+	var p := create_tween()
+	p.tween_property(c, "scale", Vector2.ONE * k, 0.08)
+	p.tween_property(c, "scale", Vector2.ONE, 0.18)
 
 
 # -----------------------------------------------------------------------------
 # Helpers
 # -----------------------------------------------------------------------------
+
+## A row whose money value counts up from zero (wide enough for the final
+## value from the start, so nothing jumps).
+func _count_row(parent: Control, k: String, v: float, col := Pal.UI_INK, big := false) -> void:
+	_row(parent, k, GameConst.money(v), col, big)
+	var h := parent.get_child(parent.get_child_count() - 1)
+	var val := h.get_child(1) as Label
+	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	val.custom_minimum_size.x = val.get_combined_minimum_size().x + 6.0
+	_counts.push_back([val, v])
+
 
 func _row(parent: Control, k: String, v: String, col := Pal.UI_INK, big := false) -> void:
 	var h := HBoxContainer.new()
@@ -509,3 +728,4 @@ func _verdict(r: Dictionary) -> String:
 func _process(_delta: float) -> void:
 	if visible and hud and hud.world and hud.world.day.phase != GameConst.Phase.RESULTS:
 		visible = false
+		_animating = false

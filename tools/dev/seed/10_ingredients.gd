@@ -270,7 +270,7 @@ static func _cookbook_items(s) -> void:
 	s._item("apple_pie", "Apple Pie", "food", "apple_pie", Color("d99a55"), ["ovenable", "batch", "cuttable"],
 		{"cook_profile": pie_bake, "base_model": &"pie_tin", "portions": 6, "portion_item": &"pie_slice", "portion_style": "cake",
 		"cut_work": 1.6, "cut_model": &"apple_pie_cut", "made_of": [&"pie_shell", &"apple_sliced", &"apple_sliced"], "unit_cost": 1.7,
-		"description": "Bake it whole until golden, then cut it into six slices on a dessert stand."})
+		"description": "Bake it whole until golden, then cut it into six slices on a slicing stand."})
 	s._item("pie_slice", "Slice of Apple Pie", "food", "pie_slice", Color("d99a55"), ["plateable", "prepared"],
 		{"cook_profile": pie_bake, "unit_cost": 0.3, "plate_style": &"pie", "plate_rank": 25,
 		"plating": {"pie": {"pos": Vector3(-0.03, 0, -0.01), "order": 0}}})
@@ -318,7 +318,7 @@ static func _cookbook_items(s) -> void:
 	s._item("cheesecake", "Cheesecake", "food", "cheesecake", Color("fff0d0"), ["ovenable", "batch", "cuttable"],
 		{"cook_profile": cake_bake, "base_model": &"cake_tin", "mixed_from": [&"biscuits", &"cream_cheese", &"egg"], "mix_work": 2.5,
 		"portions": 6, "portion_item": &"cheesecake_slice", "portion_style": "cake", "cut_work": 1.6, "cut_model": &"cheesecake_cut",
-		"unit_cost": 0.85, "description": "Whisk it, bake it until set, then cut it into six slices on a dessert stand."})
+		"unit_cost": 0.85, "description": "Whisk it, bake it until set, then cut it into six slices on a slicing stand."})
 	s._item("cheesecake_slice", "Slice of Cheesecake", "food", "cheesecake_slice", Color("fff0d0"), ["plateable", "prepared"],
 		{"cook_profile": cake_bake, "unit_cost": 0.15, "plate_style": &"cake", "plate_rank": 25,
 		"plating": {"cake": {"pos": Vector3(-0.03, 0, -0.01), "height": 0.055, "order": 0}}})
@@ -460,7 +460,7 @@ static func _menu2_items(s) -> void:
 	s._item("pizza_pie", "Whole Pizza", "food", "pizza_pie", Color("e8b060"), ["ovenable", "batch", "cuttable"],
 		{"cook_profile": pie_bake, "base_model": &"pizza_pan", "portions": 6, "portion_item": &"pizza_slice", "portion_style": "cake",
 		"cut_work": 1.6, "cut_model": &"pizza_cut", "made_of": [&"pizza_tray", &"sauce", &"cheese", &"pepperoni"], "unit_cost": 2.8,
-		"description": "Bake it whole until golden, then cut it into six on a dessert stand."})
+		"description": "Bake it whole until golden, then cut it into six on a slicing stand."})
 	s._item("pizza_slice", "Slice of Pizza", "food", "pizza_slice", Color("e8b060"), ["plateable", "prepared"],
 		{"cook_profile": pie_bake, "unit_cost": 0.5, "plate_style": &"pizza_slice", "plate_rank": 25,
 		"plating": {"pizza_slice": {"pos": Vector3(-0.03, 0, -0.01), "order": 0}}})
@@ -571,7 +571,7 @@ static func _menu2_items(s) -> void:
 	s._item("brownie_tray", "Brownie Tray", "food", "brownie_tray", Color("c8a080"), ["ovenable", "batch", "cuttable"],
 		{"cook_profile": brownie_bake, "base_model": &"brownie_tin", "mixed_from": [&"flour", &"egg", &"cocoa"], "mix_work": 2.5,
 		"portions": 6, "portion_item": &"brownie", "portion_style": "cake", "cut_work": 1.6, "cut_model": &"brownie_cut", "unit_cost": 0.9,
-		"description": "Whisk it, bake it until fudgy, then cut it into six on a dessert stand."})
+		"description": "Whisk it, bake it until fudgy, then cut it into six on a slicing stand."})
 	s._item("brownie", "Brownie", "food", "brownie_slice", Color("c8a080"), ["plateable", "prepared"],
 		{"cook_profile": brownie_bake, "unit_cost": 0.2, "plate_style": &"cake", "plate_rank": 25,
 		"plating": {"cake": {"pos": Vector3(-0.03, 0, -0.01), "scale": 1.2, "height": 0.05, "order": 0}}})

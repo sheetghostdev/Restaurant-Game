@@ -9,6 +9,8 @@ var hud: HUD
 var _grid: GridContainer
 var _built_for := ""
 var _hint: Label
+var _pages_label: Label
+var _glyph_box: HBoxContainer
 ## A long menu is shown a few cards at a time; the book key turns the page.
 var page := 0
 
@@ -45,8 +47,19 @@ func _ready() -> void:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sp)
-	_hint = UITheme.label("%s: close" % _book_key(), 16, "regular", Pal.UI_INK_SOFT)   # hook: C2
-	head.add_child(_hint)
+	# The page hint: the book's real button, drawn, and what it does now.
+	var hint_row := HBoxContainer.new()
+	hint_row.add_theme_constant_override("separation", 8)
+	hint_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(hint_row)
+	_pages_label = UITheme.label("", UITheme.SMALL, "bold", Pal.UI_INK_SOFT)
+	_pages_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hint_row.add_child(_pages_label)
+	_glyph_box = HBoxContainer.new()
+	hint_row.add_child(_glyph_box)
+	_hint = UITheme.label("%s: close" % _book_key(), 16, "bold", Pal.UI_INK_SOFT)   # hook: C2
+	_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hint_row.add_child(_hint)
 	_grid = GridContainer.new()
 	_grid.add_theme_constant_override("h_separation", 12)
 	_grid.add_theme_constant_override("v_separation", 12)
@@ -132,9 +145,15 @@ func _rebuild() -> void:
 	page = clampi(page, 0, n - 1)
 	if n > 1:
 		menu = menu.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
-		_hint.text = "Page %d of %d · %s: %s" % [page + 1, n, _book_key(), "next page" if page + 1 < n else "close"]   # hook: C2
+		_hint.text = "Next page" if page + 1 < n else "Close"   # hook: C2
+		_pages_label.text = "Page %d of %d  " % [page + 1, n]
 	else:
-		_hint.text = "%s: close" % _book_key()   # hook: C2
+		_hint.text = "Close"   # hook: C2
+		_pages_label.text = ""
+	for c in _glyph_box.get_children():
+		_glyph_box.remove_child(c)
+		c.queue_free()
+	_glyph_box.add_child(InputGlyph.make(Inputs.p1_device if Inputs.p1_device >= 0 else Inputs.KB_A, "recipe_book", 26.0))
 	_grid.columns = 3 if menu.size() == 3 else 2
 	for r in menu:
 		_grid.add_child(make_card(r))
