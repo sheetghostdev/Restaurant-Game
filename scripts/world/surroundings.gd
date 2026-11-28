@@ -39,10 +39,23 @@ func _ready() -> void:
 	match world.location.theme if world.location else "street":
 		"train":
 			_build_country()
+			_bare_lot(false)
 		"space":
 			_build_orbit()
 		_:
 			_build_town()
+			_bare_lot(true)
+
+
+## The world carries on past the lot: no display plinth (and on the train no
+## lot grass either: the countryside slides by underneath).
+func _bare_lot(grass: bool) -> void:
+	var b := world.builder
+	if b == null or (not b.plinth and b.lot_grass == grass):
+		return
+	b.plinth = false
+	b.lot_grass = grass
+	b.rebuild()
 
 
 func _process(delta: float) -> void:
@@ -311,7 +324,7 @@ func _build_country() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(lot.size.x + EXTENT * 2.0, lot.size.y + EXTENT * 2.0)
 	plane.mesh = pm
-	plane.position = Vector3(lot.get_center().x, gy - 0.08, lot.get_center().y)
+	plane.position = Vector3(lot.get_center().x, gy - 0.01, lot.get_center().y)
 	_land = ShaderMaterial.new()
 	_land.shader = load("res://shaders/landscape.gdshader")
 	_land.set_shader_parameter(&"detail", 0.0 if WorldLook.tier() == 0 else 1.0)

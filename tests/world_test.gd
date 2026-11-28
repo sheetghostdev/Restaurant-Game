@@ -131,7 +131,7 @@ func t_weather() -> void:
 	_story("rain")
 	await wait(1.0)
 	check(wx.kind == "rain" and wx.is_raining() and w.lighting.weather == "rain", "the paper's rain story brings rain")
-	check(wx._roofs != null and wx._roofs.get_child_count() >= 3, "with a dry roof over each room (%d)" % (wx._roofs.get_child_count() if wx._roofs else 0))
+	check(wx.dry_rooms >= 3, "and the rooms stay dry (%d)" % wx.dry_rooms)
 	await wait(3.0)
 	check(wx.wet > 0.2 and float(Models.mat_main().get_shader_parameter(&"wetness")) > 0.2, "the ground is getting wet (%.2f)" % wx.wet)
 	check(w.lighting.rain_k > 0.3 and w.lighting.sun.light_energy < 1.3, "and the light goes grey (sun %.2f)" % w.lighting.sun.light_energy)

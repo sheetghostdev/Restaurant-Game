@@ -28,7 +28,7 @@ func _ready() -> void:
 	if _flame_shader == null:
 		_flame_shader = load("res://shaders/flame.gdshader")
 	# Three tongues: a big one in the middle and two smaller beside it.
-	var spots := [[Vector3(0, -0.05, 0), Vector2(1.25, 2.3), 0.0], [Vector3(0.3, -0.05, 0.12), Vector2(0.8, 1.5), 3.7], [Vector3(-0.28, -0.05, -0.08), Vector2(0.85, 1.7), 7.1]]
+	var spots := [[Vector3(0, -0.05, 0.05), Vector2(1.5, 2.6), 0.0], [Vector3(0.32, -0.05, 0.15), Vector2(1.0, 1.7), 3.7], [Vector3(-0.3, -0.05, -0.05), Vector2(1.05, 1.9), 7.1]]
 	for s in spots:
 		var q := QuadMesh.new()
 		var sz: Vector2 = s[1]
@@ -94,7 +94,7 @@ func _ready() -> void:
 	_smoke.mesh = _smoke_mesh
 	_smoke.amount = maxi(10, int(round(30 * n)))
 	_smoke.lifetime = 4.5
-	_smoke.position = Vector3(0, 1.1, 0)
+	_smoke.position = Vector3(0, 1.7, -0.1)
 	_smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	_smoke.emission_sphere_radius = 0.25
 	_smoke.direction = Vector3.UP
@@ -113,10 +113,10 @@ func _ready() -> void:
 	curve.add_point(Vector2(1, 3.4))
 	_smoke.scale_amount_curve = curve
 	var sg := Gradient.new()
-	sg.set_color(0, Color(0.18, 0.15, 0.13, 0.0))
-	sg.add_point(0.12, Color(0.16, 0.14, 0.13, 0.7))
-	sg.add_point(0.6, Color(0.3, 0.29, 0.28, 0.42))
-	sg.set_color(sg.get_point_count() - 1, Color(0.45, 0.44, 0.43, 0.0))
+	sg.set_color(0, Color(0.25, 0.22, 0.2, 0.0))
+	sg.add_point(0.15, Color(0.24, 0.22, 0.21, 0.42))
+	sg.add_point(0.6, Color(0.38, 0.37, 0.36, 0.32))
+	sg.set_color(sg.get_point_count() - 1, Color(0.5, 0.5, 0.5, 0.0))
 	_smoke.color_ramp = sg
 	add_child(_smoke)
 	_light = OmniLight3D.new()
@@ -149,7 +149,7 @@ func _process(delta: float) -> void:
 			f = 1.0 + 0.08 * sin(_t * 1.3)
 		else:
 			f = 1.0 + 0.22 * sin(_t * 23.0) + 0.16 * sin(_t * 9.0 + 1.3) + 0.1 * sin(_t * 41.0)
-		_light.light_energy = 3.2 * intensity * f
+		_light.light_energy = 4.5 * intensity * f
 		_light.omni_range = 4.5 + 3.0 * intensity
 	else:
 		_light.light_energy = move_toward(_light.light_energy, 0.0, delta * 4.0)

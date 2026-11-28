@@ -77,6 +77,12 @@ func _ready() -> void:
 		if a.begins_with("--hazard=") and _world():  # hook: L1
 			var hz := a.substr(9).split(":")  # hook: L1
 			_world().disasters.hazards.start(StringName(hz[0]))  # hook: L1
+			if hz.size() > 1 and hz[1] == "active":   # V2: however slow the frames, catch it biting
+				var t0 := Time.get_ticks_msec()
+				while _world().disasters.hazards.phase != PlaceHazards.Phase.ACTIVE and Time.get_ticks_msec() - t0 < 120000:
+					await get_tree().process_frame
+				await get_tree().create_timer(2.5).timeout
+				continue
 			await get_tree().create_timer(float(hz[1]) if hz.size() > 1 else 8.0).timeout  # hook: L1
 	for a in OS.get_cmdline_user_args():
 		# --at=x,z moves the first player (and so the camera focus) there.
@@ -106,7 +112,7 @@ func _ready() -> void:
 	if "--overview" in OS.get_cmdline_user_args() and _world():
 		_world().camera.overview = true
 	if "--closeup" in OS.get_cmdline_user_args() and _world():
-		_world().camera.zoom_bias = -0.55
+		_world().camera.zoom_bias = -0.35
 		_world().camera.player_focus = 0.9
 	await get_tree().create_timer(delay).timeout
 	if "--perf" in OS.get_cmdline_user_args():
@@ -293,6 +299,21 @@ func _run_scenario() -> void:
 			p.global_position = Vector3(12.4, 0, 2.2)
 			p.rotation.y = PI
 			p.facing = Vector3(0, 0, -1)
+		"blaze":
+			# V2: a kitchen fire that has had time to take hold, the crew
+			# rushing over, a spill and a broken dishwasher sparking.
+			w.debug_command("start_service", [])
+			var fl := w.grid.fixtures_of(&"grill")[0].get_component("Flammable") as Flammable
+			fl.ignite()
+			fl.intensity = 0.95
+			w.disasters.trigger(&"dishwasher_breakdown")
+			w.disasters.trigger(&"pipe_leak")
+			var pl0: PlayerCharacter = w.players()[0]
+			pl0.global_position = Vector3(12.0, 0, 3.6)
+			for i in 2:
+				var pl := w.add_local_player(Inputs.PAD_BASE + 1 + i)
+				pl.global_position = Vector3(10.5 + i * 2.6, 0, 5.2)
+			await get_tree().create_timer(5.0).timeout
 		"expanded":
 			w.economy.earn(5000.0, "shot")
 			for e in [&"patio", &"dining_annex", &"dish_room", &"walk_in_cooler"]:

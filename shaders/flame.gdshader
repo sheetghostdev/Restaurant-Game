@@ -40,14 +40,14 @@ void fragment() {
 	float n2 = vnoise(vec2(p.x * 8.0 + 3.1, p.y * 5.5 - t * 4.1));
 	float d = n1 * 0.65 + n2 * 0.35;
 	float sway = (d - 0.5) * 0.32 * p.y + sin(t * 1.7 + p.y * 3.0) * 0.03 * p.y;
-	float w = mix(0.4, 0.02, pow(clamp(p.y, 0.0, 1.0), 0.75)) * (0.75 + 0.55 * d);
+	float w = mix(0.27, 0.015, pow(clamp(p.y, 0.0, 1.0), 0.7)) * (0.8 + 0.5 * d);
 	float x = abs(p.x - sway);
-	float body = 1.0 - smoothstep(w * 0.55, w, x);
-	body *= smoothstep(0.0, 0.06, p.y);
-	body *= 1.0 - smoothstep(0.45 + 0.4 * d, 0.98, p.y);
-	float core = (1.0 - smoothstep(w * 0.12, w * 0.6, x)) * (1.0 - smoothstep(0.05, 0.5 + 0.15 * d, p.y));
-	vec3 col = mix(vec3(0.85, 0.16, 0.04), vec3(1.0, 0.5, 0.08), smoothstep(0.1, 0.8, body));
-	col = mix(col, vec3(1.0, 0.9, 0.55), core);
-	ALBEDO = col * (1.1 + 1.8 * core) * (0.6 + 0.4 * intensity);
-	ALPHA = clamp(body * (0.75 + 0.25 * core), 0.0, 1.0) * clamp(intensity * 1.5, 0.0, 1.0);
+	float body = 1.0 - smoothstep(w * 0.5, w, x);
+	body *= smoothstep(0.0, 0.05, p.y);
+	body *= 1.0 - smoothstep(0.4 + 0.45 * d, 0.97, p.y);
+	float core = (1.0 - smoothstep(w * 0.1, w * 0.55, x)) * (1.0 - smoothstep(0.04, 0.45 + 0.15 * d, p.y));
+	vec3 col = mix(vec3(0.9, 0.2, 0.03), vec3(1.0, 0.5, 0.07), smoothstep(0.15, 0.85, body));
+	col = mix(col, vec3(1.0, 0.82, 0.4), core);
+	ALBEDO = col * (1.05 + 0.9 * core) * (0.75 + 0.25 * intensity);
+	ALPHA = clamp(body * (0.8 + 0.2 * core), 0.0, 1.0) * clamp(intensity * 1.5, 0.0, 1.0);
 }

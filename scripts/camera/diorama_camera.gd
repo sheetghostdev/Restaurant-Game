@@ -20,7 +20,7 @@ extends Camera3D
 ## everyone to a few pixels).
 @export var spread_cap := 1.25
 ## Space kept around the group of players, in metres.
-@export var player_pad := 3.6
+@export var player_pad := 4.2
 ## The framing ignores the players' movement until the wanted focus has moved
 ## this far (metres), then follows only the excess.
 @export var dead_zone := 0.9

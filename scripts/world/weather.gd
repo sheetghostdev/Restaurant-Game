@@ -3,8 +3,9 @@ extends Node3D
 ## The Morning Paper's weather, made visible (purely presentation: every peer
 ## runs its own from the replicated day). On a rain day streaks fall around
 ## the camera, drops splash on the ground, outdoor surfaces darken and shine
-## with puddles, and the light turns grey and soft. Rooms stay dry: an
-## invisible roof over each room stops the rain at wall height. In a
+## with puddles, and the light turns grey and soft. Rooms stay dry: no drop
+## is drawn over a room (the diorama cuts the roofs away, the rain doesn't
+## know that). In a
 ## heatwave the light turns harsh and bleached and the air over the street
 ## shimmers. In orbit there is no weather.
 
@@ -14,7 +15,9 @@ var kind := ""
 var wet := 0.0
 var _rain: GPUParticles3D
 var _splash: GPUParticles3D
-var _roofs: Node3D
+var _drop_mat: ShaderMaterial
+## How many rooms are kept dry right now (tests read it).
+var dry_rooms := 0
 var _shimmer: Node3D
 var _roof_sig := -1
 var _check_t := 0.0
@@ -59,7 +62,7 @@ func _process(delta: float) -> void:
 			var pm := _rain.process_material as ParticleProcessMaterial
 			pm.emission_box_extents = Vector3(ext * 1.3, 0.5, ext)
 	if _rain and _roof_sig != _sig():
-		_build_roofs()
+		_keep_rooms_dry()
 
 
 ## Switches the weather (the paper's story picks it; tests call it directly).
@@ -109,17 +112,12 @@ func _start_rain() -> void:
 	pm.initial_velocity_min = 13.0
 	pm.initial_velocity_max = 16.0
 	pm.gravity = Vector3(0, -4, 0)
-	pm.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT
 	_rain.process_material = pm
 	var q := QuadMesh.new()
-	q.size = Vector2(0.018, 0.55)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(0.82, 0.88, 0.95, 0.38)
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.disable_receive_shadows = true
-	q.material = m
+	q.size = Vector2(0.026, 0.65)
+	_drop_mat = ShaderMaterial.new()
+	_drop_mat.shader = load("res://shaders/rain.gdshader")
+	q.material = _drop_mat
 	_rain.draw_pass_1 = q
 	_rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_rain)
@@ -153,7 +151,7 @@ func _start_rain() -> void:
 		_splash.draw_pass_1 = sq
 		_splash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_splash)
-	_build_roofs()
+	_keep_rooms_dry()
 
 
 func _stop_rain() -> void:
@@ -163,9 +161,7 @@ func _stop_rain() -> void:
 	if _splash:
 		_splash.queue_free()
 		_splash = null
-	if _roofs:
-		_roofs.queue_free()
-		_roofs = null
+	dry_rooms = 0
 
 
 ## A layout signature, so the roofs follow the building as it grows.
@@ -173,23 +169,26 @@ func _sig() -> int:
 	return hash(world.grid.rooms.map(func(r): return r["rect"])) if world and world.grid else 0
 
 
-## An invisible roof over each room: rain stops at the top of the walls.
-func _build_roofs() -> void:
+## Every indoor room (and its walls) is kept dry: its rectangle goes to the
+## drop shader.
+func _keep_rooms_dry() -> void:
 	_roof_sig = _sig()
-	if _roofs:
-		_roofs.queue_free()
-	_roofs = Node3D.new()
-	_roofs.name = "Roofs"
-	add_child(_roofs)
+	# (A PackedColorArray carries vec4s to the shader on every 4.x version.)
+	var rects := PackedColorArray()
 	for room in world.grid.rooms:
 		var rt: RoomTypeDef = Content.room_type(room["type"])
 		if rt == null or rt.outdoor:
 			continue
-		var r := Rect2(room["rect"])
-		var box := GPUParticlesCollisionBox3D.new()
-		box.size = Vector3(r.size.x + 0.4, 3.0, r.size.y + 0.4)
-		box.position = Vector3(r.get_center().x, 1.2, r.get_center().y)
-		_roofs.add_child(box)
+		var r := Rect2(room["rect"]).grow(0.15)
+		rects.push_back(Color(r.position.x, r.position.y, r.end.x, r.end.y))
+		if rects.size() >= 24:
+			break
+	dry_rooms = rects.size()
+	while rects.size() < 24:
+		rects.push_back(Color(0, 0, 0, 0))
+	if _drop_mat:
+		_drop_mat.set_shader_parameter(&"dry", rects)
+		_drop_mat.set_shader_parameter(&"dry_count", dry_rooms)
 
 
 ## Where drops may splash: random spots outdoors around the restaurant.

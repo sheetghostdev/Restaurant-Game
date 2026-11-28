@@ -35,6 +35,10 @@ var _space := false
 ## Height of the grass and street. The train sits up on its wheels: its
 ## track bed is lower than the floor (the platform is raised to the doors).
 var ground_y := GROUND_Y
+## The display plinth under the lot and the lot's own grass. Surroundings
+## turn them off where the world carries on past the lot (V2).
+var plinth := true
+var lot_grass := true
 var sign_text := "DINER"           ## Big word on the pole sign (the restaurant type).
 var sliding_doors: Array[SlidingDoor] = []
 ## Sunlight through each back-wall window: [wall centre, along_x, into the room].
@@ -126,13 +130,15 @@ func _build_plinth_and_ground() -> void:
 	# Display plinth: dark wood with a lighter trim line, like a model base.
 	var dy := ground_y - GROUND_Y
 	b.surface = MeshBuilder.Surf.WOOD
-	b.box(Vector3(cx, -0.45 + dy, cz), Vector3(x1 - x0, 0.8, z1 - z0), Pal.PLINTH, 0.06)
-	b.box(Vector3(cx, -0.12 + dy, cz), Vector3(x1 - x0 + 0.04, 0.05, z1 - z0 + 0.04), Pal.PLINTH.lightened(0.25), 0.015)
+	if plinth:
+		b.box(Vector3(cx, -0.45 + dy, cz), Vector3(x1 - x0, 0.8, z1 - z0), Pal.PLINTH, 0.06)
+		b.box(Vector3(cx, -0.12 + dy, cz), Vector3(x1 - x0 + 0.04, 0.05, z1 - z0 + 0.04), Pal.PLINTH.lightened(0.25), 0.015)
 	# Ground (grass) top
 	b.outdoor = true
 	b.surface = MeshBuilder.Surf.GRASS
 	var lc := Rect2(lot).get_center()
-	b.box(Vector3(lc.x, ground_y - 0.05, lc.y), Vector3(lot.size.x, 0.1, lot.size.y), Pal.GRASS, 0.02)
+	if lot_grass:
+		b.box(Vector3(lc.x, ground_y - 0.05, lc.y), Vector3(lot.size.x, 0.1, lot.size.y), Pal.GRASS, 0.02)
 	# Ground details from the layout (sidewalks, roads, lots). Each layer sits
 	# ON the grass at its own height (_layer) so no two surfaces of different
 	# colour ever share a plane: coplanar faces flicker (z-fighting).
@@ -817,7 +823,9 @@ func set_light_level(interior: float, street_lights: float, window_glow: float) 
 	_last_light = Vector3(interior, street_lights, window_glow)
 	var dk := clampf(dark, 0.0, 1.0)
 	var dim := 1.0
-	var reach := 1.0
+	# At night the lamps light the room in warm pools, with darker corners.
+	var night := clampf(window_glow, 0.0, 1.0)
+	var reach := lerpf(1.0, 0.8, night)
 	if dk > 0.0:
 		# Lights out in a tunnel: the daylight is gone and the battery lamps
 		# carry the room, in tighter, warmer pools (a soft flicker unless the
@@ -828,7 +836,7 @@ func set_light_level(interior: float, street_lights: float, window_glow: float) 
 			flick = 0.9 + 0.1 * sin(t * 17.0) * sin(t * 5.3)
 		interior = maxf(interior, 1.0)
 		dim = lerpf(1.0, 0.85, dk) * flick
-		reach = lerpf(1.0, 0.62, dk)
+		reach = lerpf(reach, 0.62, dk)
 	if power_dim > 0.0:
 		dim = 0.15 + 0.1 * absf(sin(Time.get_ticks_msec() * 0.013)) if not Settings.reduce_flashing() else 0.2
 	for i in room_lights.size():
@@ -837,7 +845,7 @@ func set_light_level(interior: float, street_lights: float, window_glow: float) 
 		if i < _lamp_ranges.size():
 			l.omni_range = _lamp_ranges[i] * reach
 	if _pool_lamp:
-		_pool_lamp.set_shader_parameter(&"level", clampf(interior * dim, 0.0, 2.0) * (0.12 + 0.25 * dk))
+		_pool_lamp.set_shader_parameter(&"level", clampf(interior * dim, 0.0, 2.0) * (0.1 + 0.16 * night + 0.25 * dk))
 	if _pool_street:
 		_pool_street.set_shader_parameter(&"level", clampf(street_lights, 0.0, 2.0) * 0.32)
 	for l in get_tree().get_nodes_in_group(&"street_lights"):

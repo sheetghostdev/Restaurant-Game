@@ -66,8 +66,8 @@ const KEYS := {
 	15.5: [Color("ffe9cc"), 1.52, -50.0, 12.0, Color("efe2d0"), 0.42, Color("eadfcd"), Color("f7e8d2"), Color("90a6a2"), 0.4, 0.0, 0.0],
 	18.5: [Color("ffae6a"), 1.3, -27.0, 35.0, Color("e6c8ad"), 0.37, Color("e3c0a2"), Color("f4c99c"), Color("7d8f9a"), 0.85, 0.55, 0.5],
 	20.0: [Color("e08a7a"), 0.7, -18.0, 40.0, Color("b6a6c4"), 0.31, Color("6a5f86"), Color("c08a8a"), Color("3e4660"), 1.15, 1.2, 0.85],
-	21.5: [Color("9fb2e0"), 0.34, -45.0, 40.0, Color("9eaad0"), 0.25, Color("3f4c6e"), Color("6a6a8a"), Color("2c3448"), 1.35, 1.5, 1.0],
-	23.0: [Color("8fa3d6"), 0.3, -50.0, 40.0, Color("94a2c8"), 0.24, Color("323c5a"), Color("54587a"), Color("232a3c"), 1.4, 1.6, 1.0],
+	21.5: [Color("8ea4dc"), 0.26, -45.0, 40.0, Color("8a98c8"), 0.19, Color("3f4c6e"), Color("6a6a8a"), Color("2c3448"), 1.3, 1.5, 1.0],
+	23.0: [Color("8fa3d6"), 0.24, -50.0, 40.0, Color("8494c4"), 0.17, Color("323c5a"), Color("54587a"), Color("232a3c"), 1.35, 1.6, 1.0],
 }
 
 ## Each place's grade: saturation, contrast, glow strength, how much warmer
