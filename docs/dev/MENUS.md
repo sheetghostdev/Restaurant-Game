@@ -327,3 +327,11 @@ nachos, ale and corn dogs. `tests/menu2_test` checks it.
 --page=1` puts every cookbook dish on the menu and shows that page of the
 recipe book. The page hint names the first player's real binding for the
 book (`Inputs.glyph`), so it follows rebinding.
+
+Other pictures: `gd.sh shot out.png --scenario=menu2 --closeup --format=bar`
+stages the new appliances mid-job in the kitchen; `dish_gallery.tscn --format=bar
+--orders=nachos+jalapeno_sliced` draws dishes with their extras; and
+`tools/dev/icon_dump.tscn -- --out=dir --keys=station:toaster,recipe:pizza`
+renders icons exactly as the game does, in seconds. (`shot --delay` counts
+engine time: a slow software frame advances it only a fraction of a second, so
+use `--delay=6 --quality=low --win=1280x720` for UI pages.)
