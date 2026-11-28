@@ -53,6 +53,8 @@ var _layout := {}
 var _started := false
 var show_ai_states := false
 var _nav_debug: MeshInstance3D
+var _players: Array = []
+var _players_ok := false
 var _state_labels := {}
 
 const KIND_ORDER := ["fixture", "plot", "player", "staff", "customer", "item", "mess", "truck"]
@@ -89,6 +91,7 @@ func _ready() -> void:
 	lighting.builder = builder
 	lighting.camera = camera
 	grid.layout_changed.connect(_on_layout_changed)
+	actors_root.child_order_changed.connect(func(): _players_ok = false)
 	Inputs.device_join_requested.connect(_on_join_requested)
 	camera.tilt_shift = Settings.get_value("tilt_shift")
 
@@ -780,12 +783,17 @@ func place_item(it: Item, loc: Dictionary) -> void:
 # Queries
 # -----------------------------------------------------------------------------
 
+## The players, in the order they joined (Actors' children). Kept between
+## calls and redone when Actors' children change (Q1: it is asked for
+## several times a frame); callers get their own copy.
 func players() -> Array:
-	var out := []
-	for c in actors_root.get_children():
-		if c is PlayerCharacter:
-			out.push_back(c)
-	return out
+	if not _players_ok:
+		_players_ok = true
+		_players.clear()
+		for c in actors_root.get_children():
+			if c is PlayerCharacter:
+				_players.push_back(c)
+	return _players.duplicate()
 
 
 func all_of_kind(kind: StringName) -> Array:

@@ -9,6 +9,7 @@ class_name Models
 
 static var _meshes := {}
 static var _materials := {}
+static var _authored := {}     ## key -> path of an authored scene, or ""
 
 
 static func mat_main() -> ShaderMaterial:
@@ -132,9 +133,15 @@ static func mesh(key: StringName) -> Mesh:
 ## Creates a MeshInstance3D for `key`. If an authored scene exists at
 ## res://art/models/<key>.tscn it is instanced instead.
 static func instance(key: StringName) -> Node3D:
-	var scene_path := "res://art/models/%s.tscn" % key
-	if ResourceLoader.exists(scene_path):
-		return (load(scene_path) as PackedScene).instantiate()
+	# Whether an authored scene exists is asked of the file system once per
+	# key, not on every instance (Q1).
+	var authored = _authored.get(key)
+	if authored == null:
+		var scene_path := "res://art/models/%s.tscn" % key
+		authored = scene_path if ResourceLoader.exists(scene_path) else ""
+		_authored[key] = authored
+	if authored != "":
+		return (load(authored) as PackedScene).instantiate()
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh(key)
 	mi.name = String(key)
