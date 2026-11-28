@@ -256,7 +256,8 @@ func t_blueprints() -> void:
 	check(w.build.buy_blueprint(&"bp_grabber") and w.build.buy_blueprint(&"bp_auto_chopper"), "bought the arm and chopper plans")
 	# The rest of the machine tree (package A1's parts).
 	rich()
-	for pass_n in 4:   # plans that need other plans come in a later pass
+	w.day.day = 10   # hook: A2 (Machines II plans go up to day 8 and 4.5★, five steps deep)
+	for pass_n in 6:   # plans that need other plans come in a later pass
 		for b in Content.blueprints.values():
 			if not w.build.has_blueprint((b as BlueprintDef).id):
 				w.build.buy_blueprint((b as BlueprintDef).id)
