@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scripts/resources/cook_profile.gd" id="1_btngo"]
 [ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_fumlr"]
 
-[sub_resource type="Resource" id="Resource_hweua"]
+[sub_resource type="Resource" id="Resource_853kr"]
 script = ExtResource("1_btngo")
 heat = &"oven"
 rate = 0.1111111111111111
@@ -23,5 +23,5 @@ model = &"muffin"
 color = Color(0.6901961, 0.45490196, 0.2509804, 1)
 tags = PackedStringArray("plateable", "bread")
 unit_cost = 0.15
-cook_profile = SubResource("Resource_hweua")
+cook_profile = SubResource("Resource_853kr")
 description = "Take one from a baked muffin tray."
