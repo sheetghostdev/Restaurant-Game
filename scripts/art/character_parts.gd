@@ -53,6 +53,7 @@ static var _parts := {}
 static var _meshes := {}
 static var _mesh_order: Array[String] = []
 static var _skin: Skin
+static var _material: ShaderMaterial
 const MESH_CACHE := 96
 
 
@@ -137,6 +138,16 @@ static func parent(bone: int) -> int:
 	return FORE_R
 
 
+## People's material: the game's model shader plus a thin ink outline.
+static func material() -> ShaderMaterial:
+	if _material == null:
+		_material = Models.mat_main().duplicate() as ShaderMaterial
+		var outline := ShaderMaterial.new()
+		outline.shader = load("res://shaders/character_outline.gdshader")
+		_material.next_pass = outline
+	return _material
+
+
 ## One shared skin: vertices are stored in their bone's space, so every bind
 ## is the identity.
 static func skin() -> Skin:
@@ -204,7 +215,7 @@ static func assemble(parts: Array, palette: Array, key := "") -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	if not v.is_empty():
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		mesh.surface_set_material(0, Models.mat_main())
+		mesh.surface_set_material(0, material())
 	mesh.custom_aabb = AABB(Vector3(-0.9, -0.2, -0.9), Vector3(1.8, 2.6, 1.8))
 	if key != "":
 		_meshes[key] = mesh
@@ -630,8 +641,8 @@ static func hat(b: MeshBuilder, kind: StringName) -> void:
 	match kind:
 		&"toque", &"chef":
 			b.cyl(Vector3(0, y0 - 0.06, 0), 0.235, 0.09, c2, 8, 0.02)
-			b.cyl(Vector3(0, y0 + 0.02, 0), 0.22, 0.12, c, 8, 0.02, Color(0, 0, 0, 0), 0.27)
-			b.sphere(Vector3(0, y0 + 0.19, 0), Vector3(0.29, 0.13, 0.27), c, 1)
+			b.cyl(Vector3(0, y0 + 0.02, 0), 0.21, 0.12, c, 8, 0.02, Color(0, 0, 0, 0), 0.25)
+			b.sphere(Vector3(0, y0 + 0.18, 0), Vector3(0.26, 0.12, 0.245), c, 1)
 		&"tall_toque":
 			b.cyl(Vector3(0, y0 - 0.06, 0), 0.235, 0.09, c2, 8, 0.02)
 			b.cyl(Vector3(0, y0 + 0.02, 0), 0.21, 0.32, c, 8, 0.02, Color(0, 0, 0, 0), 0.25)

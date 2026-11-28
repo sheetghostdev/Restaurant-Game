@@ -26,7 +26,9 @@ const BASE_SCALE := 1.22
 const HIP_Y := 0.37
 ## World height of a chair or bench seat.
 const SEAT_Y := 0.49
-const FAR_DIST := 34.0
+## Farther than this from the camera (or than 1.35 × the overhead camera's
+## own distance, if more) counts as far away.
+const FAR_DIST := 48.0
 ## Seconds between poses: on screen near, on screen far, off screen.
 const TIER_INTERVAL := [0.0, 1.0 / 30.0, 1.0 / 6.0]
 const WORK_ANIMS := [Anim.CHOP, Anim.SCRUB, Anim.REPAIR, Anim.WIPE, Anim.SPRAY, Anim.COOK, Anim.MOP]
@@ -187,7 +189,7 @@ func _update_tier() -> void:
 			var p := global_position + Vector3(0, 0.8, 0)
 			if not cam.is_position_in_frustum(p) and not cam.is_position_in_frustum(global_position) and not cam.is_position_in_frustum(p + Vector3(0, 1.2, 0)):
 				t = 2
-			elif cam.global_position.distance_to(p) > FAR_DIST:
+			elif cam.global_position.distance_to(p) > maxf(FAR_DIST, float(cam.call("distance")) * 1.35 if cam.has_method("distance") else 0.0):
 				t = 1
 	if t != _tier:
 		_tier = t

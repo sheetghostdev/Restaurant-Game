@@ -59,7 +59,7 @@ func _ready() -> void:
 	var center := Vector3((cols - 1) * sp * 0.5, 0, (rows - 1) * sp * 0.5)
 	var dist := maxf(cols, rows * 1.6) * sp * 1.15 + 1.0
 	if view == "game":   # hook: V1: the gameplay camera's usual distance
-		dist = 21.0
+		dist = 36.0
 	cam.position = center + Vector3(0, sin(deg_to_rad(54)), cos(deg_to_rad(54))) * dist
 	cam.look_at(center, Vector3.UP)
 	cam.current = true
