@@ -4,7 +4,7 @@ extends Control
 
 var hud: HUD
 var _list: VBoxContainer
-var _settings: VBoxContainer
+var _settings: SettingsPanel
 var _help: Label
 
 
@@ -43,8 +43,9 @@ func _ready() -> void:
 	_list.add_child(UITheme.button("Quit to title", func():
 		close()
 		get_tree().call_group(&"main", "return_to_menu")))
-	_settings = SettingsPanel.make()
+	_settings = SettingsPanel.make(true)   # hook: F5
 	_settings.visible = false
+	_settings.back_requested.connect(_toggle_settings)   # hook: F5
 	v.add_child(_settings)
 
 
@@ -67,8 +68,15 @@ func open() -> void:
 func close() -> void:
 	visible = false
 	_settings.visible = false
+	_list.visible = true   # hook: F5
 	get_tree().paused = false
 
 
 func _toggle_settings() -> void:
 	_settings.visible = not _settings.visible
+	# hook: F5 (the settings take the place of the menu buttons, so they fit)
+	_list.visible = not _settings.visible
+	if _settings.visible:
+		_settings.focus_first.call_deferred()
+	else:
+		(_list.get_child(0) as Button).grab_focus.call_deferred()

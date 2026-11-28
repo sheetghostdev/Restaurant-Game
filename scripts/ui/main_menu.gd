@@ -12,6 +12,7 @@ var _join_box: HBoxContainer
 var _addr: LineEdit
 var _name: LineEdit
 var _settings: SettingsPanel
+var _settings_btn: Button   # hook: F5
 var _center := Vector3(11, 0, 4)
 var _radius := 27.0
 var _confirm_new := false
@@ -176,10 +177,12 @@ func _build_ui() -> void:
 	v.add_child(_status)
 	var settings_card := UITheme.panel()
 	settings_card.visible = false
-	_settings = SettingsPanel.make()
+	_settings = SettingsPanel.make(true)   # hook: F5
 	settings_card.add_child(_settings)
-	settings_card.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	settings_card.position = Vector2(-560, -220)
+	_settings.back_requested.connect(func(): _show_settings(false))   # hook: F5
+	settings_card.set_anchors_preset(Control.PRESET_CENTER)   # hook: F5 (centred, grows both ways)
+	settings_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	settings_card.grow_vertical = Control.GROW_DIRECTION_BOTH
 	root.add_child(settings_card)
 	_settings.set_meta(&"card", settings_card)
 	var foot := UITheme.label("v%s · Godot %s · F1 in game for debug tools" % [ProjectSettings.get_setting("application/config/version"), Engine.get_version_info()["string"]], 14, "regular", Color(1, 1, 1, 0.75))
@@ -205,6 +208,17 @@ func _build_ui() -> void:
 		else:
 			main.start_offline(false, setup))
 	_new_panel.set_meta(&"shade", shade)
+
+
+## hook: F5. The settings take the place of the menu while they are open.
+func _show_settings(on: bool) -> void:
+	(_settings.get_meta(&"card") as Control).visible = on
+	_left.visible = not on
+	(_new_panel.get_meta(&"shade") as Control).visible = not on
+	if on:
+		_settings.focus_first.call_deferred()
+	elif is_instance_valid(_settings_btn):
+		_settings_btn.grab_focus.call_deferred()
 
 
 func refresh() -> void:
@@ -233,9 +247,8 @@ func refresh() -> void:
 		_join_box.visible = not _join_box.visible
 		if _join_box.visible:
 			_addr.grab_focus(), 22))
-	_buttons.add_child(UITheme.button("Settings", func():
-		var card: Control = _settings.get_meta(&"card")
-		card.visible = not card.visible, 22))
+	_settings_btn = UITheme.button("Settings", func(): _show_settings(true), 22)   # hook: F5
+	_buttons.add_child(_settings_btn)
 	_buttons.add_child(UITheme.button("Quit", func(): get_tree().quit(), 22))
 	(_buttons.get_child(0) as Button).grab_focus.call_deferred()
 
