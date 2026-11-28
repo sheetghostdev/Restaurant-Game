@@ -113,6 +113,8 @@ func open() -> void:
 	_fill_locals()
 	LobbyPanel.fill_people(_people)   # hook: N2
 	_people_card.visible = _people.visible or _locals.get_child_count() > 0
+	if hud:
+		hud._toasts.visible = false   # (the HUD stops while paused; it shows them again after)
 	if not Net.is_online():
 		get_tree().paused = true
 	(_list.get_child(0) as Button).grab_focus.call_deferred()

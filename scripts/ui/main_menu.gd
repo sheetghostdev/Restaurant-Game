@@ -217,7 +217,13 @@ func _build_ui() -> void:
 	var settings_card := UITheme.panel()
 	settings_card.visible = false
 	_settings = SettingsPanel.make(true)   # hook: F5
-	settings_card.add_child(_settings)
+	var sv := VBoxContainer.new()
+	sv.add_theme_constant_override("separation", UITheme.GAP_S)
+	settings_card.add_child(sv)
+	var st := UITheme.heading("Settings", UITheme.H1)
+	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sv.add_child(st)
+	sv.add_child(_settings)
 	_settings.back_requested.connect(func(): _show_settings(false))   # hook: F5
 	settings_card.set_anchors_preset(Control.PRESET_CENTER)   # hook: F5 (centred, grows both ways)
 	settings_card.grow_horizontal = Control.GROW_DIRECTION_BOTH

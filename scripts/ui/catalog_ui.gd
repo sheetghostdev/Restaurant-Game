@@ -379,7 +379,8 @@ func _build_equipment() -> void:
 		17, "body", Pal.UI_ACCENT if summary != "" else Pal.UI_INK_SOFT)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_content.add_child(info)
-	_build_deals()
+	if not is_free():   # (deals mean nothing when everything is free)
+		_build_deals()
 	var hidden_parts := {}   ## category -> parts waiting on plans
 	var learned := equipment_dishes(w)
 	for fd in defs:

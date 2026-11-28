@@ -110,6 +110,8 @@ func _ready() -> void:
 	_nav = UINav.attach(self)
 	for m in [catalog, pause_menu, results, paper]:
 		_nav.track(m)
+	# Toasts draw over the catalog, so what a purchase did is seen.
+	move_child(_toasts, get_child_count() - 1)
 
 
 # -----------------------------------------------------------------------------
@@ -236,7 +238,6 @@ func _build_toasts() -> void:
 	_toasts.custom_minimum_size = Vector2(RIGHT_W, 0)
 	_toasts.add_theme_constant_override("separation", 6)
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toasts.z_index = 5   # above the catalog, so what a purchase did is seen
 	add_child(_toasts)
 
 
@@ -361,7 +362,8 @@ func _process(delta: float) -> void:
 		_streak.text = "STREAK ×%d · tips +%d%%" % [sk, roundi(world.day.tip_bonus() * 100.0)]
 	Sandbox.dress_hud(self)   # hook: T1
 	_update_chips()
-	_forecast.visible = (d.phase == GameConst.Phase.MORNING or d.phase == GameConst.Phase.EVENING) and not paper.visible
+	_forecast.visible = (d.phase == GameConst.Phase.MORNING or d.phase == GameConst.Phase.EVENING) and not paper.visible \
+		and not (world.sandbox and world.sandbox.active)   # a test kitchen has no day to plan
 	_toasts.visible = not paper.visible and not pause_menu.visible and not results.visible
 	if _forecast.visible:
 		_update_today(delta)
@@ -610,6 +612,7 @@ func _refresh_forecast() -> void:
 	_today_full.visible = true
 	_today_strip.visible = false
 	_apply_today()
+	_forecast.reset_size.call_deferred()   # a panel never keeps the height of what it showed before
 
 
 ## The panel's title row: the word, and the button that opens or folds it.
