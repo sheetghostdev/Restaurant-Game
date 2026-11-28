@@ -27,9 +27,11 @@ var _x1 := 38.0
 
 func _ready() -> void:
 	_rng.seed = 4242
+	world.lighting.place = "street"
 	var lot := world.grid.lot
-	_x0 = lot.position.x
-	_x1 = lot.end.x
+	# The pavements run on into the town (Surroundings): so do the walkers.
+	_x0 = lot.position.x - 22.0
+	_x1 = lot.end.x + 22.0
 	for p in world.layout_data().get("props", []):
 		if String(p.get("m", "")) == "utility_pole":
 			_pole = Vector3(float(p["p"][0]), 0, float(p["p"][1]))

@@ -47,6 +47,7 @@ func remove(m: Machine) -> void:
 
 
 func hatch_root() -> Node3D:
+	if world and world.builder and world.builder.has_method(&"hatch_root"): return world.builder.hatch_root()   # hook: V2 (the builder draws hatches)
 	return _hatch_root
 
 
@@ -88,6 +89,7 @@ func tick(delta: float) -> void:
 func _draw_hatches() -> void:
 	if world == null or world.grid == null:
 		return
+	if world.builder and world.builder.has_method(&"hatch_root"): return   # hook: V2 (RestaurantBuilder draws them with their walls)
 	if _hatch_root:
 		_hatch_root.get_parent().remove_child(_hatch_root)
 		_hatch_root.queue_free()

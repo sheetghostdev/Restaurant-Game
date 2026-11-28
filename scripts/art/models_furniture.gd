@@ -46,12 +46,16 @@ static func _chair(b: MeshBuilder) -> void:
 		for z in [-0.17, 0.17]:
 			b.block(Vector3(x, 0, z), Vector3(0.06, 0.42, 0.06), wood, 0.012)
 	b.block(Vector3(0, 0.38, 0), Vector3(0.46, 0.05, 0.44), wood, 0.015)
+	b.surface = MeshBuilder.Surf.FABRIC
 	b.block(Vector3(0, 0.42, 0.005), Vector3(0.44, 0.07, 0.41), vinyl, 0.03)
+	b.surface = -1
 	# Backrest posts and a chunky upholstered back
 	for x in [-0.17, 0.17]:
 		b.block(Vector3(x, 0.42, -0.19), Vector3(0.06, 0.42, 0.06), wood, 0.012)
+	b.surface = MeshBuilder.Surf.FABRIC
 	b.box(Vector3(0, 0.72, -0.2), Vector3(0.44, 0.22, 0.09), vinyl, 0.03)   # 5 mm proud of the posts
 	b.box(Vector3(0, 0.72, -0.25), Vector3(0.38, 0.16, 0.02), vinyl.darkened(0.12), 0.006)
+	b.surface = -1
 
 
 static func _terminal(b: MeshBuilder) -> void:
@@ -143,6 +147,7 @@ static func _jukebox_glow(b: MeshBuilder) -> void:
 ## A diamond-set cloth on the table top. Built white; each table multiplies it
 ## by its own colour (the colour that names the table on order tickets).
 static func _table_cloth(b: MeshBuilder) -> void:
+	b.surface = MeshBuilder.Surf.FABRIC
 	b.push_at(Vector3.ZERO, PI * 0.25)
 	b.block(Vector3.ZERO, Vector3(0.5, 0.008, 0.5), Color(0.96, 0.96, 0.96), 0.003)
 	b.block(Vector3.ZERO, Vector3(0.36, 0.014, 0.36), Color(0.82, 0.82, 0.82), 0.003)
@@ -198,6 +203,7 @@ static func _painting(b: MeshBuilder) -> void:
 
 ## A woven rug with a border, lying flat (walk over it).
 static func _rug(b: MeshBuilder) -> void:
+	b.surface = MeshBuilder.Surf.CARPET
 	b.block(Vector3(0, 0.004, 0), Vector3(0.94, 0.008, 0.94), Color("8e3c42"))
 	b.block(Vector3(0, 0.012, 0), Vector3(0.76, 0.004, 0.76), Color("c9a24a"))
 	b.block(Vector3(0, 0.016, 0), Vector3(0.6, 0.004, 0.6), Color("2f5d6a"))

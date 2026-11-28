@@ -67,6 +67,11 @@ static func build(key: StringName, b: MeshBuilder) -> bool:
 
 static func cabinet(b: MeshBuilder, body := CAB, door := CAB_DOOR, doors := 2, h := H - TOP_T, w := 0.94, d := 0.88) -> void:
 	b.block(Vector3(0, 0, -0.03), Vector3(w - 0.08, 0.09, d - 0.1), Pal.RUBBER, 0.01)
+	# A brushed kick-plate along the toe recess, so a run of counters has a
+	# clean base line instead of a dark gap.
+	b.surface = MeshBuilder.Surf.METAL
+	b.block(Vector3(0, 0.012, d * 0.5 - 0.06), Vector3(w - 0.06, 0.07, 0.02), Pal.STEEL_DARK, 0.006)
+	b.surface = -1
 	b.block(Vector3(0, 0.08, 0), Vector3(w, h - 0.08, d), body, 0.03)
 	if doors <= 0:
 		return
@@ -75,7 +80,12 @@ static func cabinet(b: MeshBuilder, body := CAB, door := CAB_DOOR, doors := 2, h
 	var dh := h - 0.08 - 0.1
 	for k in doors:
 		var x := -w * 0.5 + 0.05 + dw * (k + 0.5)
+		b.surface = MeshBuilder.Surf.PAINT
 		b.box(Vector3(x, y0 + dh * 0.5, d * 0.5 + 0.015), Vector3(dw - 0.04, dh, 0.04), door, 0.015)
+		# A recessed panel in each door (a shadow line all round it).
+		b.box(Vector3(x, y0 + dh * 0.5, d * 0.5 + 0.037), Vector3(dw - 0.12, dh - 0.12, 0.006), door.darkened(0.07), 0.002)
+		b.box(Vector3(x, y0 + dh * 0.5, d * 0.5 + 0.041), Vector3(dw - 0.15, dh - 0.15, 0.006), door.lightened(0.03), 0.002)
+		b.surface = -1
 		var hx := x + (dw * 0.28 if k % 2 == 0 else -dw * 0.28)
 		if doors == 1:
 			hx = x
@@ -83,7 +93,16 @@ static func cabinet(b: MeshBuilder, body := CAB, door := CAB_DOOR, doors := 2, h
 
 
 static func worktop(b: MeshBuilder, col: Color, y := H - TOP_T, w := 1.0, d := 0.97) -> void:
+	var keep := b.surface
+	if b.surface < 0:
+		b.surface = MeshBuilder.Surf.METAL if col.s < 0.2 else MeshBuilder.Surf.WOOD
 	b.block(Vector3(0, y, 0), Vector3(w, TOP_T, d), col, 0.022)
+	# A darker nosing along the front edge and a thin trim strip under it:
+	# the line that makes a run of counters read as a worktop.
+	b.block(Vector3(0, y - 0.004, d * 0.5 - 0.012), Vector3(w - 0.003, TOP_T + 0.008, 0.035), col.darkened(0.16), 0.012)
+	b.surface = MeshBuilder.Surf.METAL
+	b.block(Vector3(0, y - 0.03, d * 0.5 - 0.03), Vector3(w - 0.02, 0.026, 0.03), Pal.STEEL_DARK.lightened(0.1), 0.006)
+	b.surface = keep
 
 
 static func steel_cabinet(b: MeshBuilder, doors := 2) -> void:

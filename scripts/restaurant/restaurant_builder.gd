@@ -35,8 +35,22 @@ var _space := false
 ## Height of the grass and street. The train sits up on its wheels: its
 ## track bed is lower than the floor (the platform is raised to the doors).
 var ground_y := GROUND_Y
+## The display plinth under the lot and the lot's own grass. Surroundings
+## turn them off where the world carries on past the lot (V2).
+var plinth := true
+var lot_grass := true
 var sign_text := "DINER"           ## Big word on the pole sign (the restaurant type).
 var sliding_doors: Array[SlidingDoor] = []
+## Sunlight through each back-wall window: [wall centre, along_x, into the room].
+var _window_spots: Array = []
+## Soft additive pools of light on the floor (V2): sun through the windows,
+## under the room lamps, and under the street lamps.
+var _pool_window: ShaderMaterial
+var _pool_lamp: ShaderMaterial
+var _pool_street: ShaderMaterial
+var _lamp_ranges: Array[float] = []
+var _hatches: Node3D
+var _daylight := 0.0
 
 
 func setup(g: RestaurantGrid, layout: Dictionary) -> void:
@@ -54,6 +68,8 @@ func rebuild() -> void:
 		remove_child(c)
 		c.queue_free()
 	room_lights.clear()
+	_lamp_ranges.clear()
+	_window_spots.clear()
 	window_glass.clear()
 	swing_doors.clear()
 	sliding_doors.clear()
@@ -80,6 +96,8 @@ func rebuild() -> void:
 	_build_lights()
 	_build_props()
 	_build_bounds()
+	_build_pools()
+	_build_hatches()
 
 
 func _mi(mesh: Mesh, parent: Node3D = null, cast_shadows := true) -> MeshInstance3D:
@@ -111,11 +129,16 @@ func _build_plinth_and_ground() -> void:
 	var cz := (z0 + z1) * 0.5
 	# Display plinth: dark wood with a lighter trim line, like a model base.
 	var dy := ground_y - GROUND_Y
-	b.box(Vector3(cx, -0.45 + dy, cz), Vector3(x1 - x0, 0.8, z1 - z0), Pal.PLINTH, 0.06)
-	b.box(Vector3(cx, -0.12 + dy, cz), Vector3(x1 - x0 + 0.04, 0.05, z1 - z0 + 0.04), Pal.PLINTH.lightened(0.25), 0.015)
+	b.surface = MeshBuilder.Surf.WOOD
+	if plinth:
+		b.box(Vector3(cx, -0.45 + dy, cz), Vector3(x1 - x0, 0.8, z1 - z0), Pal.PLINTH, 0.06)
+		b.box(Vector3(cx, -0.12 + dy, cz), Vector3(x1 - x0 + 0.04, 0.05, z1 - z0 + 0.04), Pal.PLINTH.lightened(0.25), 0.015)
 	# Ground (grass) top
+	b.outdoor = true
+	b.surface = MeshBuilder.Surf.GRASS
 	var lc := Rect2(lot).get_center()
-	b.box(Vector3(lc.x, ground_y - 0.05, lc.y), Vector3(lot.size.x, 0.1, lot.size.y), Pal.GRASS, 0.02)
+	if lot_grass:
+		b.box(Vector3(lc.x, ground_y - 0.05, lc.y), Vector3(lot.size.x, 0.1, lot.size.y), Pal.GRASS, 0.02)
 	# Ground details from the layout (sidewalks, roads, lots). Each layer sits
 	# ON the grass at its own height (_layer) so no two surfaces of different
 	# colour ever share a plane: coplanar faces flicker (z-fighting).
@@ -126,18 +149,22 @@ func _build_plinth_and_ground() -> void:
 		var rect := Rect2(r[0], r[1], r[2], r[3])
 		match String(g["type"]):
 			"sidewalk":
+				b.surface = MeshBuilder.Surf.STONE
 				for x in range(int(rect.position.x), int(rect.end.x)):
 					for z in range(int(rect.position.y), int(rect.end.y)):
 						var c := Pal.SIDEWALK.darkened(rng.randf() * 0.04)
 						b.box(Vector3(x + 0.5, ground_y + 0.01, z + 0.5), Vector3(0.96, 0.06, 0.96), c, 0.015)
 			"road":
+				b.surface = MeshBuilder.Surf.ASPHALT
 				_layer(b, rect, 0.008, Pal.ASPHALT)
+				b.surface = MeshBuilder.Surf.PAINT
 				if rect.size.x > rect.size.y:
 					var mid := rect.get_center().y
 					var x := rect.position.x + 0.5
 					while x < rect.end.x - 0.5:
 						_layer(b, Rect2(x, mid - 0.06, 0.8, 0.12), 0.014, Pal.ROAD_LINE)
 						x += 1.8
+					b.surface = MeshBuilder.Surf.STONE
 					b.box(Vector3(rect.get_center().x, ground_y + 0.0, rect.position.y + 0.06), Vector3(rect.size.x - 0.02, 0.08, 0.12), Pal.CURB)
 				else:
 					var midx := rect.get_center().x
@@ -146,11 +173,14 @@ func _build_plinth_and_ground() -> void:
 						_layer(b, Rect2(midx - 0.06, z, 0.12, 0.8), 0.014, Pal.ROAD_LINE)
 						z += 1.8
 			"asphalt":
+				b.surface = MeshBuilder.Surf.ASPHALT
 				_layer(b, rect, 0.008, Pal.ASPHALT.lightened(0.06))
 			"dirt":
+				b.surface = MeshBuilder.Surf.STONE
 				_layer(b, rect, 0.005, Pal.DIRT)
 			"ballast":
 				# Railway gravel: speckled stones on a grey bed.
+				b.surface = MeshBuilder.Surf.STONE
 				_layer(b, rect, 0.012, Color("8d877c"))
 				for x in range(int(rect.position.x), int(rect.end.x)):
 					for z in range(int(rect.position.y), int(rect.end.y)):
@@ -158,9 +188,12 @@ func _build_plinth_and_ground() -> void:
 							var sp := Vector3(x + rng.randf(), ground_y + 0.012, z + rng.randf())
 							b.block(sp, Vector3(0.12, 0.012, 0.1), Color("a29b8e").darkened(rng.randf() * 0.2))
 			"hull":
+				b.surface = MeshBuilder.Surf.METAL
 				_layer(b, rect, 0.01, Color("4a5260"))
 			"parking":
+				b.surface = MeshBuilder.Surf.ASPHALT
 				_layer(b, rect, 0.008, Pal.ASPHALT.lightened(0.04))
+				b.surface = MeshBuilder.Surf.PAINT
 				var px := rect.position.x
 				while px <= rect.end.x:
 					_layer(b, Rect2(px - 0.04, rect.position.y + 0.2, 0.08, rect.size.y - 0.4), 0.014, Pal.ROAD_LINE)
@@ -173,6 +206,7 @@ func _build_plinth_and_ground() -> void:
 func _build_hull() -> void:
 	var b := MeshBuilder.new()
 	b.ao_strength = 0.0
+	b.surface = MeshBuilder.Surf.METAL
 	var trim := MeshBuilder.new()
 	for room in grid.rooms:
 		var r: Rect2 = Rect2(room["rect"]).grow(0.12)
@@ -216,7 +250,10 @@ func _build_floors() -> void:
 		if rt.floor_style == "none":
 			continue   # drawn by the theme (the train's sliding platform)
 		var rc := Rect2(rect).get_center()
+		b.surface = MeshBuilder.Surf.STONE
+		b.outdoor = rt.outdoor
 		b.box(Vector3(rc.x, FLOOR_Y - 0.06, rc.y), Vector3(rect.size.x, 0.1, rect.size.y), rt.floor_b.darkened(0.25))
+		b.surface = FLOOR_SURF.get(rt.floor_style, MeshBuilder.Surf.STONE)
 		for x in range(rect.position.x, rect.end.x):
 			for z in range(rect.position.y, rect.end.y):
 				_floor_cell(b, rt, Vector2i(x, z), rng)
@@ -227,27 +264,58 @@ func _build_floors() -> void:
 					var col := Pal.HAZARD if (z + k) % 2 == 0 else Pal.CHARCOAL
 					b.box(Vector3(rect.position.x + 0.1, FLOOR_Y + 0.002, z + 0.25 + k * 0.5), Vector3(0.16, 0.012, 0.48), col)
 	# Delivery pads
+	b.surface = MeshBuilder.Surf.PAINT
+	b.outdoor = true
 	for c in grid.delivery_zone:
 		b.block(Vector3(c.x + 0.5, FLOOR_Y, c.y + 0.5), Vector3(0.9, 0.007, 0.9), Pal.HAZARD.darkened(0.05))
 		b.block(Vector3(c.x + 0.5, FLOOR_Y, c.y + 0.5), Vector3(0.76, 0.014, 0.76), Pal.CONCRETE)
 	_mi(b.commit(Models.mat_main()), _static, false)
 
 
+## What each floor style is made of, for the shader's surface detail.
+const FLOOR_SURF := {
+	"tile_checker": MeshBuilder.Surf.TILE, "cold_tile": MeshBuilder.Surf.TILE, "planks": MeshBuilder.Surf.WOOD,
+	"concrete": MeshBuilder.Surf.STONE, "patio": MeshBuilder.Surf.STONE, "loading": MeshBuilder.Surf.STONE,
+	"carpet": MeshBuilder.Surf.CARPET, "deck": MeshBuilder.Surf.METAL, "grate": MeshBuilder.Surf.METAL,
+}
+
+
 func _floor_cell(b: MeshBuilder, rt: RoomTypeDef, c: Vector2i, rng: RandomNumberGenerator) -> void:
 	var x := float(c.x)
 	var z := float(c.y)
+	# Some rooms lay their floor their own way, so each place reads differently.
+	match rt.id:
+		&"dining_car":
+			_parquet(b, rt, c, rng)
+			return
+		&"galley":
+			for i in 4:
+				for j in 4:
+					var col0 := rt.floor_a if (c.x * 4 + i + c.y * 4 + j) % 2 == 0 else rt.floor_b
+					b.box(Vector3(x + 0.125 + i * 0.25, FLOOR_Y - 0.01, z + 0.125 + j * 0.25), Vector3(0.235, 0.02, 0.235), col0.darkened(rng.randf() * 0.03), 0.004)
+			return
+		&"space_galley":
+			_deck_panel(b, rt, c, rng, true)
+			return
 	match rt.floor_style:
 		"tile_checker":
 			for i in 2:
 				for j in 2:
 					var col := rt.floor_a if (c.x * 2 + i + c.y * 2 + j) % 2 == 0 else rt.floor_b
+					col = col.darkened(rng.randf() * 0.045)
 					b.box(Vector3(x + 0.25 + i * 0.5, FLOOR_Y - 0.01, z + 0.25 + j * 0.5), Vector3(0.48, 0.02, 0.48), col, 0.006)
 		"planks":
+			# Boards of different lengths: each row breaks at its own place in
+			# the cell, so the joints stagger instead of lining up in a grid.
 			for k in 4:
 				var row := c.y * 4 + k
-				var shade := [Pal.PLANK_A, Pal.PLANK_B, Pal.PLANK_C][(row * 7 + c.x * 3) % 3] as Color
-				shade = shade.lerp(rt.floor_a, 0.35).darkened(rng.randf() * 0.05)
-				b.box(Vector3(x + 0.5, FLOOR_Y - 0.01, z + 0.125 + k * 0.25), Vector3(0.995, 0.02, 0.235), shade, 0.006)
+				var cut := 0.2 + fposmod(row * 0.37, 0.6)
+				for part in 2:
+					var x0 := 0.0 if part == 0 else cut
+					var x1 := cut if part == 0 else 1.0
+					var shade := [Pal.PLANK_A, Pal.PLANK_B, Pal.PLANK_C][(row * 7 + c.x * 3 + part * 2) % 3] as Color
+					shade = shade.lerp(rt.floor_a, 0.35).darkened(rng.randf() * 0.07)
+					b.box(Vector3(x + (x0 + x1) * 0.5, FLOOR_Y - 0.01, z + 0.125 + k * 0.25), Vector3(x1 - x0 - 0.008, 0.02, 0.235), shade, 0.006)
 		"concrete":
 			var col2 := rt.floor_a.darkened(rng.randf() * 0.05)
 			b.box(Vector3(x + 0.5, FLOOR_Y - 0.01, z + 0.5), Vector3(0.985, 0.02, 0.985), col2, 0.004)
@@ -267,18 +335,47 @@ func _floor_cell(b: MeshBuilder, rt: RoomTypeDef, c: Vector2i, rng: RandomNumber
 			b.box(Vector3(x + 0.5, FLOOR_Y - 0.01, z + 0.5), Vector3(1.0, 0.02, 1.0), rt.floor_a)
 			b.block(Vector3(x + 0.5, FLOOR_Y, z + 0.5), Vector3(0.22, 0.006, 0.22), rt.floor_b)
 		"deck":
-			# Ship deck plating with rivets at the corners.
-			var col6 := rt.floor_a.lerp(rt.floor_b, 0.15 if (c.x + c.y) % 2 == 0 else 0.0)
-			b.box(Vector3(x + 0.5, FLOOR_Y - 0.01, z + 0.5), Vector3(0.97, 0.02, 0.97), col6, 0.01)
-			for dx in [0.15, 0.85]:
-				for dz in [0.15, 0.85]:
-					b.block(Vector3(x + dx, FLOOR_Y, z + dz), Vector3(0.05, 0.006, 0.05), rt.floor_b.darkened(0.2))
+			_deck_panel(b, rt, c, rng, false)
 		"grate":
 			b.box(Vector3(x + 0.5, FLOOR_Y - 0.01, z + 0.5), Vector3(0.98, 0.02, 0.98), rt.floor_b, 0.004)
 			for k in 4:
 				b.block(Vector3(x + 0.5, FLOOR_Y, z + 0.17 + k * 0.22), Vector3(0.9, 0.006, 0.06), rt.floor_a)
 		_:
 			b.box(Vector3(x + 0.5, FLOOR_Y - 0.01, z + 0.5), Vector3(0.98, 0.02, 0.98), rt.floor_a, 0.005)
+
+
+## The dining car's parquet: in each half-metre square three slats lie one
+## way, and the next square's lie across them (a basket weave).
+func _parquet(b: MeshBuilder, rt: RoomTypeDef, c: Vector2i, rng: RandomNumberGenerator) -> void:
+	for i in 2:
+		for j in 2:
+			var across := (c.x * 2 + i + c.y * 2 + j) % 2 == 0
+			var o := Vector3(c.x + 0.25 + i * 0.5, FLOOR_Y - 0.01, c.y + 0.25 + j * 0.5)
+			for k in 3:
+				var off := (k - 1) * 0.1633
+				var shade := rt.floor_a.lerp(rt.floor_b, rng.randf() * 0.8).darkened(rng.randf() * 0.05)
+				var pos := o + (Vector3(0, 0, off) if across else Vector3(off, 0, 0))
+				var size := Vector3(0.49, 0.02, 0.155) if across else Vector3(0.155, 0.02, 0.49)
+				b.box(pos, size, shade, 0.005)
+
+
+## Deck plating: a big plate per cell with an anti-slip tread, rivets at the
+## corners and, in the station's galley, a lit guide strip every few cells.
+func _deck_panel(b: MeshBuilder, rt: RoomTypeDef, c: Vector2i, rng: RandomNumberGenerator, galley: bool) -> void:
+	var x := float(c.x)
+	var z := float(c.y)
+	var col6 := rt.floor_a.lerp(rt.floor_b, 0.15 if (c.x + c.y) % 2 == 0 else 0.0).darkened(rng.randf() * 0.03)
+	b.box(Vector3(x + 0.5, FLOOR_Y - 0.01, z + 0.5), Vector3(0.97, 0.02, 0.97), col6, 0.01)
+	var tread := col6.darkened(0.1)
+	for i in 3:
+		for j in 3:
+			var p := Vector3(x + 0.27 + i * 0.23, FLOOR_Y, z + 0.27 + j * 0.23)
+			b.block(p, Vector3(0.09, 0.005, 0.025) if (i + j) % 2 == 0 else Vector3(0.025, 0.005, 0.09), tread)
+	for dx in [0.08, 0.92]:
+		for dz in [0.08, 0.92]:
+			b.block(Vector3(x + dx, FLOOR_Y, z + dz), Vector3(0.05, 0.006, 0.05), rt.floor_b.darkened(0.2))
+	if galley and posmod(c.x, 4) == 0:
+		b.block(Vector3(x + 0.03, FLOOR_Y, z + 0.5), Vector3(0.03, 0.006, 0.9), Color("7fd6e6"))
 
 
 # -----------------------------------------------------------------------------
@@ -296,8 +393,11 @@ func _build_walls() -> void:
 	var b := MeshBuilder.new()
 	b.ao_strength = 0.12
 	b.contact_shade = 0.0
+	b.fallback = MeshBuilder.Surf.PAINT
 	var glass := MeshBuilder.new()
 	var fence := MeshBuilder.new()
+	fence.surface = MeshBuilder.Surf.PAINT
+	fence.outdoor = true
 	var done := {}
 	var posts := {}   ## grid vertex -> height of the tallest wall meeting there
 	for room in grid.rooms:
@@ -403,6 +503,8 @@ func _wall_segment(b: MeshBuilder, glass: MeshBuilder, a: Vector2i, n: Vector2i)
 		if rt and not rt.outdoor and rt.has_windows:
 			var coord := inner.x if along_x else inner.y
 			window = posmod(coord, _window_step) == 1 % _window_step
+			if window:
+				_window_spots.push_back([center, along_x, signf(float(inner.y) + 0.5 - center.z)])
 	var half := Vector3(length if along_x else WALL_T * 0.5, h, WALL_T * 0.5 if along_x else length)
 	var off := side_a * WALL_T * 0.25
 	if window:
@@ -616,6 +718,7 @@ func _build_lights() -> void:
 				l.light_specular = 0.2
 				_lights.add_child(l)
 				room_lights.push_back(l)
+				_lamp_ranges.push_back(l.omni_range)
 
 
 ## Rough footprint of the bigger scenery: an expansion built over its spot
@@ -718,14 +821,176 @@ func set_dark(v: float) -> void:
 ## Time-of-day hook: interior & street lights and window glow.
 func set_light_level(interior: float, street_lights: float, window_glow: float) -> void:
 	_last_light = Vector3(interior, street_lights, window_glow)
-	var dim := 1.0 - 0.9 * clampf(dark, 0.0, 1.0)
+	var dk := clampf(dark, 0.0, 1.0)
+	var dim := 1.0
+	# At night the lamps light the room in warm pools, with darker corners.
+	var night := clampf(window_glow, 0.0, 1.0)
+	var reach := lerpf(1.0, 0.8, night)
+	if dk > 0.0:
+		# Lights out in a tunnel: the daylight is gone and the battery lamps
+		# carry the room, in tighter, warmer pools (a soft flicker unless the
+		# player asked for less flashing).
+		var flick := 1.0
+		if not Settings.reduce_flashing():
+			var t := Time.get_ticks_msec() * 0.001
+			flick = 0.9 + 0.1 * sin(t * 17.0) * sin(t * 5.3)
+		interior = maxf(interior, 1.0)
+		dim = lerpf(1.0, 0.85, dk) * flick
+		reach = lerpf(reach, 0.62, dk)
 	if power_dim > 0.0:
-		dim = 0.15 + 0.1 * absf(sin(Time.get_ticks_msec() * 0.013))
-	for l in room_lights:
+		dim = 0.15 + 0.1 * absf(sin(Time.get_ticks_msec() * 0.013)) if not Settings.reduce_flashing() else 0.2
+	for i in room_lights.size():
+		var l := room_lights[i]
 		l.light_energy = interior * dim
+		if i < _lamp_ranges.size():
+			l.omni_range = _lamp_ranges[i] * reach
+	if _pool_lamp:
+		_pool_lamp.set_shader_parameter(&"level", clampf(interior * dim, 0.0, 2.0) * (0.1 + 0.16 * night + 0.25 * dk))
+	if _pool_street:
+		_pool_street.set_shader_parameter(&"level", clampf(street_lights, 0.0, 2.0) * 0.32)
 	for l in get_tree().get_nodes_in_group(&"street_lights"):
 		(l as OmniLight3D).light_energy = street_lights
 	for g in window_glass:
 		var m := Models.mat_emissive(Color("cfeaf2"), 0.25)
 		g.material_override = null
 		g.set_surface_override_material(0, Models.mat_emissive(Color("cfeaf2").lerp(Color("ffcf8a"), clampf(window_glow, 0, 1)), 0.25 + window_glow * 1.2))
+
+
+
+## How strongly the sun falls through the windows onto the floor (0..1).
+func set_daylight(k: float) -> void:
+	_daylight = k
+	if _pool_window:
+		_pool_window.set_shader_parameter(&"level", 0.36 * k)
+
+
+# -----------------------------------------------------------------------------
+# Pools of light (V2)
+# -----------------------------------------------------------------------------
+
+static var _pool_shader: Shader
+
+
+func _pool_material(col: Color, shape: int) -> ShaderMaterial:
+	if _pool_shader == null:
+		_pool_shader = load("res://shaders/light_pool.gdshader")
+	var m := ShaderMaterial.new()
+	m.shader = _pool_shader
+	m.set_shader_parameter(&"color", col)
+	m.set_shader_parameter(&"shape", shape)
+	m.set_shader_parameter(&"level", 0.0)
+	return m
+
+
+## Each a single mesh (one draw call): the sun's patches under the windows,
+## a warm pool under every room lamp, and one under every street lamp.
+func _build_pools() -> void:
+	_pool_window = null
+	_pool_lamp = null
+	_pool_street = null
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	for w in _window_spots:
+		var c: Vector3 = w[0]
+		var inward := Vector3(0, 0, float(w[2]))
+		if not bool(w[1]):
+			continue
+		var axis := Vector3(1, 0, 0)
+		var skew := axis * 0.35
+		var y := Vector3(0, FLOOR_Y + 0.008, 0)
+		var a0 := c + inward * 0.12 - axis * 0.32 + y
+		var a1 := c + inward * 0.12 + axis * 0.32 + y
+		var b1 := c + inward * 2.3 + axis * 0.5 + skew + y
+		var b0 := c + inward * 2.3 - axis * 0.5 + skew + y
+		_pool_quad(v, uv, a0, a1, b1, b0, Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1))
+	if not v.is_empty():
+		_pool_window = _pool_material(Color("ffe2b0"), 0)
+		_pool_mesh(v, uv, _pool_window, "WindowLight")
+	v = PackedVector3Array()
+	uv = PackedVector2Array()
+	for l in room_lights:
+		var room := grid.room_at(Vector2i(floori(l.position.x), floori(l.position.z)))
+		var rect := Rect2(room["rect"]) if not room.is_empty() else Rect2(l.position.x - 2, l.position.z - 2, 4, 4)
+		var r := l.omni_range * 0.55
+		_round_pool(v, uv, Vector2(l.position.x, l.position.z), r, rect.grow(-0.1), FLOOR_Y + 0.009)
+	if not v.is_empty():
+		_pool_lamp = _pool_material(Color("ffc987"), 1)
+		_pool_mesh(v, uv, _pool_lamp, "LampLight")
+	v = PackedVector3Array()
+	uv = PackedVector2Array()
+	for n in _props.get_children():
+		var ol := n as OmniLight3D
+		if ol == null or not ol.is_in_group(&"street_lights"):
+			continue
+		var c2 := Vector2(ol.position.x, ol.position.z)
+		_round_pool(v, uv, c2, 2.4, Rect2(c2 - Vector2(2.4, 2.4), Vector2(4.8, 4.8)), ground_y + 0.05)
+	if not v.is_empty():
+		_pool_street = _pool_material(Color("ffd59a"), 1)
+		_pool_mesh(v, uv, _pool_street, "StreetLight")
+	if _last_light.x >= 0.0:
+		set_light_level(_last_light.x, _last_light.y, _last_light.z)
+	set_daylight(_daylight)
+
+
+## A round pool of radius r around c, clipped to `clip` (it never spills
+## through a wall into the next room).
+func _round_pool(v: PackedVector3Array, uv: PackedVector2Array, c: Vector2, r: float, clip: Rect2, y: float) -> void:
+	var q := Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0).intersection(clip)
+	if q.size.x <= 0.01 or q.size.y <= 0.01:
+		return
+	var f := func(p: Vector2) -> Vector2: return (p - (c - Vector2(r, r))) / (2.0 * r)
+	var p0 := q.position
+	var p1 := Vector2(q.end.x, q.position.y)
+	var p2 := q.end
+	var p3 := Vector2(q.position.x, q.end.y)
+	_pool_quad(v, uv, Vector3(p0.x, y, p0.y), Vector3(p1.x, y, p1.y), Vector3(p2.x, y, p2.y), Vector3(p3.x, y, p3.y), f.call(p0), f.call(p1), f.call(p2), f.call(p3))
+
+
+func _pool_quad(v: PackedVector3Array, uv: PackedVector2Array, a: Vector3, b: Vector3, c: Vector3, d: Vector3, ua: Vector2, ub: Vector2, uc: Vector2, ud: Vector2) -> void:
+	# Two triangles, wound to face up.
+	for t in [[a, ua], [c, uc], [b, ub], [a, ua], [d, ud], [c, uc]]:
+		v.push_back(t[0])
+		uv.push_back(t[1])
+
+
+func _pool_mesh(v: PackedVector3Array, uv: PackedVector2Array, m: ShaderMaterial, nm: String) -> void:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	var n := PackedVector3Array()
+	n.resize(v.size())
+	n.fill(Vector3.UP)
+	arrays[Mesh.ARRAY_NORMAL] = n
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mi := _mi(mesh, _lights, false)
+	mi.name = nm
+	mi.material_override = m
+
+
+# -----------------------------------------------------------------------------
+# Item hatches (V2: drawn here, so they come and go with their walls)
+# -----------------------------------------------------------------------------
+
+## The node holding one model per item hatch (MachineRegistry.hatch_root()).
+func hatch_root() -> Node3D:
+	return _hatches
+
+
+func _build_hatches() -> void:
+	_hatches = Node3D.new()
+	_hatches.name = "Hatches"
+	add_child(_hatches)
+	for k in grid.hatches:
+		var e: Vector4i = k
+		var a := Vector2i(e.x, e.y)
+		var n := Vector2i(e.z, e.w)
+		if grid.opening_type(a, n) != "" or not grid.wall_between(a, n):
+			continue   # knocked through since: the hatch has nothing to sit in
+		var m := Models.instance(&"item_hatch_low" if _is_low(a, n) else &"item_hatch")
+		var along_x := a.x == n.x
+		m.position = Vector3(a.x + 0.5, FLOOR_Y, maxi(a.y, n.y)) if along_x else Vector3(maxi(a.x, n.x), FLOOR_Y, a.y + 0.5)
+		# The model's faces look along ±Z: turn it when the wall runs along Z.
+		m.rotation.y = 0.0 if along_x else PI * 0.5
+		_hatches.add_child(m)
