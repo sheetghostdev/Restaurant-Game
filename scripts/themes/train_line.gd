@@ -692,9 +692,10 @@ func _build_tunnel() -> void:
 		var b := MeshBuilder.new()
 		var h := rng.randf_range(2.9, 3.6)
 		# Behind the track: a tall cutting with grass on top.
-		b.block(Vector3(1.0, _ground, -2.0), Vector3(2.0, h - _ground, 2.6), rock.darkened(rng.randf() * 0.1), 0.05, Pal.GRASS_DARK)
+		# (Its top is the tunnel's sooty lining, not grass: we're inside. V2)
+		b.block(Vector3(1.0, _ground, -2.0), Vector3(2.0, h - _ground, 2.6), rock.darkened(rng.randf() * 0.1), 0.05, Color("2c2a27"))
 		# In front: a low wall of rock (cut away so the cars stay in view).
-		b.block(Vector3(1.0, _ground, 8.2), Vector3(2.0, 1.1 - _ground, 3.0), rock_dark, 0.04, Pal.GRASS_DARK)
+		b.block(Vector3(1.0, _ground, 8.2), Vector3(2.0, 1.1 - _ground, 3.0), rock_dark, 0.04, Color("26241f"))
 		var mi := MeshInstance3D.new()
 		mi.mesh = b.commit(Models.mat_main())
 		mi.position.x = x

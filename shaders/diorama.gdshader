@@ -121,7 +121,7 @@ void fragment() {
 			float patch = vnoise(st * 0.45) * 0.6 + vnoise(st * 1.7) * 0.4;
 			col = mix(col, col * vec3(1.06, 1.04, 0.86), smoothstep(0.6, 0.9, patch) * 0.5 * broad);
 			k += (patch - 0.5) * 0.18 * broad + (hash12(floor(st * 40.0)) - 0.5) * 0.1 * fine;
-			k += step(0.5, fract(st.x * 0.25)) * 0.04 * broad;
+			k += (step(0.5, fract(st.x * 0.25)) - 0.5) * 0.08 * broad;
 			rough = 0.95;
 		} else if (kind == 9) {   // asphalt: aggregate and patched repairs
 			k += (hash12(floor(st * 55.0)) - 0.5) * 0.16 * fine;
@@ -155,7 +155,7 @@ void fragment() {
 		if (outside && cloud_shadow > 0.0) {
 			vec2 cp = v_world.xz * 0.035 + vec2(TIME * 0.018, TIME * 0.006);
 			float cl = vnoise(cp) * 0.65 + vnoise(cp * 2.3 + 5.0) * 0.35;
-			col *= 1.0 - 0.3 * cloud_shadow * smoothstep(0.52, 0.7, cl);
+			col *= 1.0 - 0.32 * cloud_shadow * smoothstep(0.42, 0.62, cl);
 		}
 		// Rain: outdoor surfaces darken and turn glossy, with puddles.
 		if (outside && wetness > 0.0) {

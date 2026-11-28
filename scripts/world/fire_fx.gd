@@ -13,6 +13,8 @@ var _flame_mats: Array[ShaderMaterial] = []
 var _embers: CPUParticles3D
 var _smoke: CPUParticles3D
 var _light: OmniLight3D
+var _glow: MeshInstance3D
+var _glow_mat: ShaderMaterial
 var _t := 0.0
 var _calm := false
 
@@ -28,7 +30,7 @@ func _ready() -> void:
 	if _flame_shader == null:
 		_flame_shader = load("res://shaders/flame.gdshader")
 	# Three tongues: a big one in the middle and two smaller beside it.
-	var spots := [[Vector3(0, -0.05, 0.05), Vector2(1.5, 2.6), 0.0], [Vector3(0.32, -0.05, 0.15), Vector2(1.0, 1.7), 3.7], [Vector3(-0.3, -0.05, -0.05), Vector2(1.05, 1.9), 7.1]]
+	var spots := [[Vector3(0, -0.05, 0.05), Vector2(1.9, 3.3), 0.0], [Vector3(0.36, -0.05, 0.18), Vector2(1.25, 2.2), 3.7], [Vector3(-0.34, -0.05, -0.05), Vector2(1.3, 2.4), 7.1]]
 	for s in spots:
 		var q := QuadMesh.new()
 		var sz: Vector2 = s[1]
@@ -66,7 +68,7 @@ func _ready() -> void:
 		sm.albedo_texture = UIArt.soft_dot(64)
 		sm.disable_receive_shadows = true
 		_smoke_mesh = QuadMesh.new()
-		_smoke_mesh.size = Vector2(0.9, 0.9)
+		_smoke_mesh.size = Vector2(1.25, 1.25)
 		_smoke_mesh.material = sm
 	_embers = CPUParticles3D.new()
 	_embers.mesh = _ember_mesh
@@ -92,7 +94,7 @@ func _ready() -> void:
 	# The smoke column: big soft puffs that grow as they climb and drift.
 	_smoke = CPUParticles3D.new()
 	_smoke.mesh = _smoke_mesh
-	_smoke.amount = maxi(10, int(round(30 * n)))
+	_smoke.amount = maxi(12, int(round(40 * n)))
 	_smoke.lifetime = 4.5
 	_smoke.position = Vector3(0, 1.7, -0.1)
 	_smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
@@ -113,12 +115,26 @@ func _ready() -> void:
 	curve.add_point(Vector2(1, 3.4))
 	_smoke.scale_amount_curve = curve
 	var sg := Gradient.new()
-	sg.set_color(0, Color(0.25, 0.22, 0.2, 0.0))
-	sg.add_point(0.15, Color(0.24, 0.22, 0.21, 0.42))
-	sg.add_point(0.6, Color(0.38, 0.37, 0.36, 0.32))
-	sg.set_color(sg.get_point_count() - 1, Color(0.5, 0.5, 0.5, 0.0))
+	sg.set_color(0, Color(0.12, 0.1, 0.09, 0.0))
+	sg.add_point(0.12, Color(0.13, 0.11, 0.1, 0.72))
+	sg.add_point(0.55, Color(0.25, 0.24, 0.23, 0.5))
+	sg.set_color(sg.get_point_count() - 1, Color(0.42, 0.41, 0.4, 0.0))
 	_smoke.color_ramp = sg
 	add_child(_smoke)
+	# A hot glow on the floor around the fire.
+	var gq := QuadMesh.new()
+	gq.size = Vector2(5.0, 5.0)
+	gq.orientation = PlaneMesh.FACE_Y
+	_glow_mat = ShaderMaterial.new()
+	_glow_mat.shader = load("res://shaders/light_pool.gdshader")
+	_glow_mat.set_shader_parameter(&"color", Color("ff7a2a"))
+	_glow_mat.set_shader_parameter(&"shape", 1)
+	_glow = MeshInstance3D.new()
+	_glow.mesh = gq
+	_glow.material_override = _glow_mat
+	_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_glow.position = Vector3(0, -0.83, 0.45)
+	add_child(_glow)
 	_light = OmniLight3D.new()
 	_light.light_color = Color("ff8a3a")
 	_light.omni_range = 6.5
@@ -151,8 +167,10 @@ func _process(delta: float) -> void:
 			f = 1.0 + 0.22 * sin(_t * 23.0) + 0.16 * sin(_t * 9.0 + 1.3) + 0.1 * sin(_t * 41.0)
 		_light.light_energy = 4.5 * intensity * f
 		_light.omni_range = 4.5 + 3.0 * intensity
+		_glow_mat.set_shader_parameter(&"level", 0.55 * intensity * f)
 	else:
 		_light.light_energy = move_toward(_light.light_energy, 0.0, delta * 4.0)
+		_glow_mat.set_shader_parameter(&"level", 0.0)
 
 
 func is_finished() -> bool:

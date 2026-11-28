@@ -46,8 +46,8 @@ void fragment() {
 	body *= smoothstep(0.0, 0.05, p.y);
 	body *= 1.0 - smoothstep(0.4 + 0.45 * d, 0.97, p.y);
 	float core = (1.0 - smoothstep(w * 0.1, w * 0.55, x)) * (1.0 - smoothstep(0.04, 0.45 + 0.15 * d, p.y));
-	vec3 col = mix(vec3(0.9, 0.2, 0.03), vec3(1.0, 0.5, 0.07), smoothstep(0.15, 0.85, body));
-	col = mix(col, vec3(1.0, 0.82, 0.4), core);
-	ALBEDO = col * (1.05 + 0.9 * core) * (0.75 + 0.25 * intensity);
+	vec3 col = mix(vec3(0.8, 0.1, 0.02), vec3(1.0, 0.36, 0.04), smoothstep(0.15, 0.85, body));
+	col = mix(col, vec3(1.0, 0.68, 0.22), core);
+	ALBEDO = col * (0.95 + 0.7 * core) * (0.75 + 0.25 * intensity);
 	ALPHA = clamp(body * (0.8 + 0.2 * core), 0.0, 1.0) * clamp(intensity * 1.5, 0.0, 1.0);
 }

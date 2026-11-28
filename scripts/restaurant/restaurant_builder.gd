@@ -861,7 +861,7 @@ func set_light_level(interior: float, street_lights: float, window_glow: float) 
 func set_daylight(k: float) -> void:
 	_daylight = k
 	if _pool_window:
-		_pool_window.set_shader_parameter(&"level", 0.26 * k)
+		_pool_window.set_shader_parameter(&"level", 0.36 * k)
 
 
 # -----------------------------------------------------------------------------

@@ -5,7 +5,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 // ends, and is not drawn over the rooms (they have roofs, as far as the rain
 // is concerned, even though the diorama cuts them away).
 
-uniform vec4 color : source_color = vec4(0.82, 0.88, 0.95, 0.42);
+uniform vec4 color : source_color = vec4(0.84, 0.9, 0.97, 0.5);
 // Up to 24 room rectangles (x, z, end x, end z) kept dry.
 uniform vec4 dry[24];
 uniform int dry_count = 0;

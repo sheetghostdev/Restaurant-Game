@@ -55,7 +55,9 @@ func _process(delta: float) -> void:
 		WorldLook.set_wetness(wet)
 	if _rain and world.camera:
 		var f := world.camera.focus_point()
-		_rain.global_position = Vector3(f.x, 11.0, f.z - 2.0)
+		# Drops start low: seen from above at a slant, a drop high over the
+		# street would look as if it fell inside the dining room.
+		_rain.global_position = Vector3(f.x, 4.8, f.z - 1.0)
 		var ext := snappedf(clampf(world.camera.distance() * 0.85, 10.0, 40.0), 2.0)
 		if ext != _extent:
 			_extent = ext
@@ -101,8 +103,8 @@ func _start_rain() -> void:
 	_rain = GPUParticles3D.new()
 	_rain.name = "Rain"
 	_rain.amount = RAIN_AMOUNT[tier]
-	_rain.lifetime = 1.0
-	_rain.preprocess = 1.0
+	_rain.lifetime = 0.4
+	_rain.preprocess = 0.5
 	_rain.visibility_aabb = AABB(Vector3(-60, -20, -60), Vector3(120, 40, 120))
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX

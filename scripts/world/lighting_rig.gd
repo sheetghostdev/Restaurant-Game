@@ -49,6 +49,8 @@ var weather := ""
 var rain_k := 0.0
 var heat_k := 0.0
 var dark_k := 0.0
+## A solar flare's glare (0..1, set by the station's scenery).
+var flare_k := 0.0
 
 ## The sun moves in steps this small (in hours, about 1.2 game minutes) at most.
 const HOUR_STEP := 0.02
@@ -60,8 +62,8 @@ const GLOW_STEPS := 16.0
 const KEYS := {
 	# hour: [sun_color, sun_energy, sun_pitch, sun_yaw, ambient_color, ambient_energy, sky_top, sky_horizon, sky_bottom, interior, street, windows]
 	5.0: [Color("ff9e6b"), 0.75, -16.0, -55.0, Color("b8b4cc"), 0.34, Color("8e93b8"), Color("f0b48e"), Color("6d7d8c"), 1.0, 0.9, 0.6],
-	7.0: [Color("ffc58a"), 1.35, -28.0, -46.0, Color("e6d6c6"), 0.4, Color("e9d9c4"), Color("f7d8b4"), Color("8fa7a3"), 0.55, 0.0, 0.15],
-	9.5: [Color("ffe6c4"), 1.5, -46.0, -36.0, Color("ece2d6"), 0.42, Color("e8e2d4"), Color("f6eadb"), Color("93aaa6"), 0.38, 0.0, 0.0],
+	7.0: [Color("ffb877"), 1.35, -26.0, -48.0, Color("d8d6e2"), 0.4, Color("e9d9c4"), Color("f7d8b4"), Color("8fa7a3"), 0.55, 0.0, 0.15],
+	9.5: [Color("ffdcb2"), 1.5, -42.0, -38.0, Color("e6e0dc"), 0.42, Color("e8e2d4"), Color("f6eadb"), Color("93aaa6"), 0.38, 0.0, 0.0],
 	12.5: [Color("fff4e4"), 1.62, -62.0, -18.0, Color("efe8de"), 0.43, Color("e8e2d4"), Color("f6eee0"), Color("93aaa6"), 0.32, 0.0, 0.0],
 	15.5: [Color("ffe9cc"), 1.52, -50.0, 12.0, Color("efe2d0"), 0.42, Color("eadfcd"), Color("f7e8d2"), Color("90a6a2"), 0.4, 0.0, 0.0],
 	18.5: [Color("ffae6a"), 1.3, -27.0, 35.0, Color("e6c8ad"), 0.37, Color("e3c0a2"), Color("f4c99c"), Color("7d8f9a"), 0.85, 0.55, 0.5],
@@ -145,6 +147,14 @@ func set_hour(hour: float, instant := false) -> void:
 		_settled = true
 		_apply(_current)
 	else:
+		_settled = false
+
+
+## How strongly a solar flare's glare floods the station (0..1).
+func set_flare(k: float) -> void:
+	k = snappedf(k, 0.02)
+	if k != flare_k:
+		flare_k = k
 		_settled = false
 
 
@@ -281,8 +291,9 @@ func _apply(s: Dictionary) -> void:
 	var daylight := 1.0 - 0.95 * dark_k
 	# Rain: a soft grey overcast. Heat: a hard, bleaching sun.
 	var sun_col: Color = (s["sun_color"] as Color).lerp(Color("c8d0dc"), 0.55 * rain_k).lerp(Color("fff1c9"), 0.35 * heat_k)
+	sun_col = sun_col.lerp(Color("ffa94d"), 0.6 * flare_k)
 	sun.light_color = sun_col
-	sun.light_energy = float(s["sun_energy"]) * daylight * lerpf(1.0, 0.42, rain_k) * lerpf(1.0, 1.22, heat_k)
+	sun.light_energy = float(s["sun_energy"]) * daylight * lerpf(1.0, 0.42, rain_k) * lerpf(1.0, 1.22, heat_k) * (1.0 + 0.7 * flare_k)
 	sun.shadow_opacity = lerpf(1.0, 0.55, rain_k)
 	sun.rotation_degrees = Vector3(s["pitch"], s["yaw"], 0)
 	env.ambient_light_color = (s["amb_color"] as Color).lerp(Color("b9c4cf"), 0.5 * rain_k).lerp(Color("f2e2c4"), 0.25 * heat_k)
@@ -295,7 +306,10 @@ func _apply(s: Dictionary) -> void:
 	env.adjustment_saturation = float(g["sat"]) * lerpf(1.0, 0.82, rain_k) * lerpf(1.0, 0.93, heat_k)
 	env.adjustment_contrast = float(g["con"]) * lerpf(1.0, 0.96, rain_k) * lerpf(1.0, 1.08, heat_k)
 	env.adjustment_brightness = lerpf(1.0, 1.05, heat_k) if not _flashing else env.adjustment_brightness
-	env.glow_intensity = float(g["glow"]) + 0.15 * dark_k
+	env.glow_intensity = float(g["glow"]) + 0.15 * dark_k + 0.5 * flare_k
+	if flare_k > 0.0:
+		env.ambient_light_color = env.ambient_light_color.lerp(Color("ffc38a"), 0.5 * flare_k)
+		env.ambient_light_energy *= 1.0 + 0.6 * flare_k
 	var grey := Color("9aa3ad")
 	var top: Color = (s["sky_top"] as Color).lerp(grey, 0.6 * rain_k)
 	var hor: Color = (s["sky_hor"] as Color).lerp(grey.lightened(0.2), 0.6 * rain_k)

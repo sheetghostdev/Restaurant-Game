@@ -177,7 +177,9 @@ func _animate_hazards(delta: float) -> void:
 		if _hz == &"solar_flare":
 			want = 0.45 if _hz_phase == PlaceHazards.Phase.WARNING else (1.0 if _hz_phase == PlaceHazards.Phase.ACTIVE else 0.0)
 		_flare_k = move_toward(_flare_k, want, delta * 0.4)
+		world.lighting.set_flare(_flare_k)   # its glare floods the station (V2)
 		_flare.scale = Vector3.ONE * maxf(_flare_k * (1.0 + 0.06 * sin(_t * 3.0)), 0.001)
 		if _flare_k <= 0.0 and want <= 0.0:
 			_flare.queue_free()
 			_flare = null
+			world.lighting.set_flare(0.0)
