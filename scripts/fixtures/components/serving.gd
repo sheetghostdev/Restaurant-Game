@@ -165,7 +165,7 @@ static func placement_refusal(w: GameWorld, c: Vector2i, def: FixtureDef, ignore
 	if not w.grid.is_customer_area(c):
 		return ""
 	var ep := w.machines.epoch if w.machines else 0
-	var key := "%d|%s|%s|%d" % [ep, c, def.id, ignore.net_id if ignore else 0]
+	var key := "%d|%d|%s|%s|%d" % [w.get_instance_id(), ep, c, def.id, ignore.net_id if ignore else 0]
 	if key == _reach_key:
 		return _reach_hit
 	_reach_key = key

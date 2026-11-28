@@ -327,7 +327,7 @@ func _pad_query(held: Item, seated: bool) -> Dictionary:
 	if held != null or seated or w == null or w.day == null or not w.is_calm():
 		return {}
 	if pad:
-		return {"label": "Take off the order pad"}
+		return {"label": "Take off the order pad (+%s back)" % GameConst.money(PAD_PRICE)}
 	if w.build and w.build.has_blueprint(PAD_PLANS):
 		return {"label": "Fit an order pad (%s)" % GameConst.money(PAD_PRICE)}
 	return {}
@@ -337,6 +337,9 @@ func _pad_perform(held: Item, seated: bool) -> bool:
 	if _pad_query(held, seated).is_empty():
 		return false
 	if pad:
+		# Refunded in full (an undone expense, not income), so fitting one by
+		# mistake costs nothing.
+		world().economy.charge(-PAD_PRICE, "Order pad taken off")
 		set_pad(false)
 	else:
 		if not world().economy.spend(PAD_PRICE, "Order pad"):

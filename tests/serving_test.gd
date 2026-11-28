@@ -519,9 +519,9 @@ func t_pad_fitting() -> void:
 	w.interaction._perform(t, p, GameConst.Verb.USE, 0.0)
 	check(st.pad and is_equal_approx(w.economy.money, money - SeatingTable.PAD_PRICE), "fitted for %s" % GameConst.money(SeatingTable.PAD_PRICE))
 	check(st.get_state().get("p", false) and st.status_text().contains("order pad"), "saved and shown: \"%s\"" % st.status_text())
-	check(String(w.interaction._query(t, p, GameConst.Verb.USE).get("label", "")) == "Take off the order pad", "and can be taken off again")
+	check(String(w.interaction._query(t, p, GameConst.Verb.USE).get("label", "")).begins_with("Take off the order pad"), "and can be taken off again")
 	w.interaction._perform(t, p, GameConst.Verb.USE, 0.0)
-	check(not st.pad, "taken off")
+	check(not st.pad and is_equal_approx(w.economy.money, money), "taken off, money back (so a pad fitted by mistake costs nothing)")
 	st.set_pad(true)
 	park_player()
 

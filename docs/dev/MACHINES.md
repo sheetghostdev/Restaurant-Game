@@ -238,7 +238,8 @@ machine rules below.
 **Order pads.** USE with empty hands on an empty table before opening (or in
 the evening) fits a pad for $40; USE again takes it off. A table with a pad
 orders by itself `CustomerGroup.PAD_DELAY` (8 s) after it is ready, dessert
-round included; the tickets look like any others. The trade-off: a person
+round included; the tickets look like any others. (Taking a pad off gives
+the $40 back, so one fitted by mistake costs nothing.) The trade-off: a person
 who gets there first takes the order at once, and dishes ordered on a pad
 tip `PAD_TIP` (70%) of a hand-taken order. The pad's screen glows amber
 while the table is ordering on it, and the table says "Ordering on the pad".
