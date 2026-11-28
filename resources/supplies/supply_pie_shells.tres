@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_asnr6"]
+
+[resource]
+script = ExtResource("1_asnr6")
+id = &"supply_pie_shells"
+display_name = "Pie Shells"
+item_id = &"pie_shell"
+quantity = 4
+price = 5.0
+container = "carton"
+default_order = 0
+description = "4 pastry shells in their tins (six slices each)."

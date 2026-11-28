@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_m7uhn"]
+
+[resource]
+script = ExtResource("1_m7uhn")
+id = &"ice_cream"
+display_name = "Ice Cream"
+model = &"ice_cream"
+color = Color(0.9647059, 0.90588236, 0.78431374, 1)
+tags = PackedStringArray("plateable", "frozen")
+unit_cost = 0.5
+made_from = &"ice_cream_tub"
+melt_seconds = 45.0
+plate_style = &"sundae"
+plate_rank = 12
+plating = {
+"pie": {
+"order": 1,
+"pos": Vector3(0.1, 0, 0.06),
+"scale": 0.75
+},
+"sundae": {
+"base": "sundae_bowl",
+"height": 0.14,
+"order": 0,
+"pos": Vector3(0, 0.045, 0)
+},
+"waffle": {
+"order": 2,
+"pos": Vector3(0.02, 0, 0),
+"scale": 0.7
+}
+}
+mug_fill = &"ice_cream_mug"
+mug_rank = 5
+perishable = true
+spoil_seconds = 45.0
+description = "Melts in under a minute out of the freezer: serve it fast."

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_8gxdj"]
+
+[resource]
+script = ExtResource("1_8gxdj")
+id = &"supply_cream_cheese"
+display_name = "Cream Cheese"
+item_id = &"cream_cheese"
+price = 5.0
+container = "crate_cold"
+needs_cold = true
+default_order = 0
+description = "10 tubs of cream cheese. Keep cold."

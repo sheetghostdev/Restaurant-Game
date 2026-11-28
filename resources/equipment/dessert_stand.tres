@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/appliances/dessert_stand.tscn" id="1_w33cg"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_7l7mm"]
+
+[resource]
+script = ExtResource("2_7l7mm")
+id = &"dessert_stand"
+display_name = "Dessert Stand"
+scene = ExtResource("1_w33cg")
+price = 60.0
+model = &"dessert_stand"
+collision_height = 1.0
+description = "Set a whole baked pie or cake on it and hold USE to cut it into six slices."

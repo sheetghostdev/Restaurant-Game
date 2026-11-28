@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/recipe_def.gd" id="1_wh2ly"]
+
+[resource]
+script = ExtResource("1_wh2ly")
+id = &"bagel"
+display_name = "Toasted Bagel"
+short_name = "Bagel"
+required = Array[StringName]([&"bagel", &"cream_cheese"])
+price = 7.0
+eat_time = 7.0
+icon_color = Color(0.8784314, 0.6901961, 0.4392157, 1)
+prep_steps = PackedStringArray("Toast a bagel: drop it in and press the lever", "It pops up golden", "Plate it with cream cheese")
+course = "starter"
+learn_price = 60.0
+needs = Array[StringName]([&"toaster"])

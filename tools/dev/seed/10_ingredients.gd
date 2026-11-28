@@ -27,27 +27,36 @@ static func run(s) -> void:
 		1, 99.0, 1.9)
 	s._item("patty", "Beef Patty", "food", "patty", Pal.PATTY_RAW, ["grillable", "plateable", "meat"],
 		{"cook_profile": grill, "unit_cost": 1.5, "perishable": true, "spoil_seconds": 260.0, "plate_layer": 1,
+		"plating": {"burger": {"yaw": 0.3, "height": 0.05, "order": 1}},
 		"description": "Grill until medium. Keep the crate in the fridge."})
 	s._item("bun", "Burger Bun", "food", "bun", Pal.BUN, ["plateable", "bread"],
-		{"unit_cost": 0.5, "description": "The foundation of every burger."})
+		{"unit_cost": 0.5, "description": "The foundation of every burger.", "plate_style": &"burger", "plate_rank": 30,
+		"plating": {"burger": {"model": "bun_bottom", "height": 0.045, "cap": "bun_top", "order": 0}}})
 	s._item("lettuce", "Lettuce", "food", "lettuce_head", Pal.LETTUCE, ["choppable", "veg"],
 		{"chop_into": &"lettuce_chopped", "chop_work": 1.3, "unit_cost": 0.75, "perishable": true, "spoil_seconds": 420.0, "grow_seconds": 26.0,
 		"description": "Chop it on a cutting board. Wilts if left out of the fridge."})
 	s._item("lettuce_chopped", "Chopped Lettuce", "food", "lettuce_chopped", Pal.LETTUCE, ["plateable", "prepared", "veg"],
-		{"unit_cost": 0.75, "perishable": true, "spoil_seconds": 360.0, "plate_layer": 2})
+		{"unit_cost": 0.75, "perishable": true, "spoil_seconds": 360.0, "plate_layer": 2, "plate_style": &"salad", "plate_rank": 10,
+		"plating": {"burger": {"pos": Vector3(0, -0.01, 0), "scale": Vector3(1.25, 0.5, 1.25), "height": 0.025, "order": 3},
+			"salad": {"scale": 1.35, "height": 0.04, "order": 0},
+			"sandwich": {"pos": Vector3(0, -0.006, 0), "scale": Vector3(0.95, 0.45, 0.95), "height": 0.02, "order": 0}}})
 	s._item("tomato", "Tomato", "food", "tomato", Pal.TOMATO, ["choppable", "veg"],
 		{"chop_into": &"tomato_sliced", "chop_work": 1.1, "unit_cost": 0.75, "perishable": true, "spoil_seconds": 900.0, "grow_seconds": 24.0,
 		"description": "Slice it for burgers and salads."})
 	s._item("tomato_sliced", "Tomato Slices", "food", "tomato_sliced", Pal.TOMATO, ["plateable", "prepared", "veg"],
-		{"unit_cost": 0.75, "perishable": true, "spoil_seconds": 600.0, "plate_layer": 3})
+		{"unit_cost": 0.75, "perishable": true, "spoil_seconds": 600.0, "plate_layer": 3, "plate_style": &"salad", "plate_rank": 10,
+		"plating": {"burger": {"yaw": 0.5, "scale": 1.1, "height": 0.03, "order": 4},
+			"salad": {"pos": Vector3(0.02, 0, 0), "yaw": 0.8, "order": 1},
+			"sandwich": {"yaw": 0.4, "scale": 0.8, "height": 0.024, "order": 0}}})
 	s._item("potato", "Potato", "food", "potato", Pal.POTATO, ["choppable", "veg"],
 		{"chop_into": &"fries", "chop_work": 1.3, "unit_cost": 0.5, "grow_seconds": 22.0, "description": "Cut into fries, then fry until crispy."})
 	s._item("fries", "Fries", "food", "potato_cut", Pal.FRIES, ["fryable", "plateable", "prepared"],
-		{"cook_profile": fryer, "unit_cost": 0.5})
+		{"cook_profile": fryer, "unit_cost": 0.5, "plate_style": &"fries", "plate_rank": 20,
+		"plating": {"fries": {"model": "potato_cut", "base": "fry_boat", "pos": Vector3(0, 0.015, 0), "yaw": 0.2, "scale": 1.1}}})
 	s._item("coffee_beans", "Coffee Beans", "food", "coffee_beans", Pal.BEANS, ["beans"],
 		{"unit_cost": 0.8, "grow_seconds": 70.0, "description": "Pour into the coffee machine's hopper (10 cups per bag)."})
 	s._item("coffee", "Coffee", "food", "coffee_fill", Pal.COFFEE, ["drink"],
-		{"cook_profile": brew, "unit_cost": 0.8, "made_from": &"coffee_beans"})
+		{"cook_profile": brew, "unit_cost": 0.8, "made_from": &"coffee_beans", "mug_fill": &"coffee_fill", "mug_rank": 20, "mug_tint": true})
 	# Coffee shop
 	var pastry: CookProfile = s._cook(&"oven", 1.0 / 8.0,
 		["Raw", "Golden", "Dark", "Burnt"],
@@ -56,7 +65,7 @@ static func run(s) -> void:
 		[Color("ffffff"), Color("e4a048"), Color("b06a30"), Color("4a3428")],
 		1, 1.2, 2.0)
 	s._item("milk", "Milk", "food", "milk", Color("f7f5ef"), ["plateable", "dairy"],
-		{"unit_cost": 0.4, "perishable": true, "spoil_seconds": 420.0,
+		{"unit_cost": 0.4, "perishable": true, "spoil_seconds": 420.0, "mug_fill": &"milk_fill", "mug_rank": 10,
 		"description": "Pour into a clean mug, then add coffee for a latte. Keep it in the fridge."})
 	s._item("croissant", "Croissant", "food", "croissant", Color("e0a050"), ["ovenable", "plateable", "bread"],
 		{"cook_profile": pastry, "unit_cost": 0.6, "description": "Bake in the oven until golden."})
@@ -89,19 +98,24 @@ static func run(s) -> void:
 		[Color("ffffff"), Color("f2c47a"), Color("c08048"), Color("4a3020")],
 		1, 1.25, 1.9)
 	s._item("dough", "Pizza Dough", "food", "dough", Color("f6efd8"), ["plateable", "bread"],
-		{"cook_profile": bake, "unit_cost": 0.6,
+		{"cook_profile": bake, "unit_cost": 0.6, "plate_style": &"pizza", "plate_rank": 50,
+		"plating": {"pizza": {"model": "pizza_base", "height": 0.022, "order": 0}},
 		"description": "Put it on a plate, add sauce and cheese, then bake the whole plate in the oven."})
 	s._item("sauce", "Tomato Sauce", "food", "sauce", Color("c8302a"), ["plateable"],
-		{"unit_cost": 0.4, "plate_layer": 1, "description": "Spread on pizza dough."})
+		{"unit_cost": 0.4, "plate_layer": 1, "description": "Spread on pizza dough.",
+		"plating": {"pizza": {"model": "pizza_sauce", "tint": "dough", "height": 0.006, "order": 1}}})
 	s._item("cheese", "Cheese", "food", "cheese", Color("f2c94c"), ["plateable", "dairy"],
 		{"unit_cost": 0.6, "plate_layer": 2, "perishable": true, "spoil_seconds": 540.0,
+		"plating": {"burger": {"height": 0.016, "order": 2}, "pizza": {"model": "pizza_cheese", "tint": "dough", "height": 0.006, "order": 2},
+			"sandwich": {"scale": 0.75, "height": 0.012, "order": 0}},
 		"description": "Goes on every pizza. Keep it in the fridge."})
 	s._item("pepperoni", "Pepperoni", "food", "pepperoni", Color("c0453a"), ["plateable", "meat"],
-		{"unit_cost": 0.5, "plate_layer": 3, "description": "A pizza topping."})
+		{"unit_cost": 0.5, "plate_layer": 3, "description": "A pizza topping.",
+		"plating": {"pizza": {"model": "pizza_pepperoni", "tint": "dough", "order": 3}}})
 	s._item("mushroom", "Mushroom", "food", "mushroom", Color("d8c8a8"), ["choppable", "veg"],
 		{"chop_into": &"mushroom_sliced", "chop_work": 1.0, "unit_cost": 0.4, "grow_seconds": 20.0, "description": "Slice it for pizza."})
 	s._item("mushroom_sliced", "Sliced Mushrooms", "food", "mushroom_sliced", Color("d8c8a8"), ["plateable", "prepared", "veg"],
-		{"unit_cost": 0.4, "plate_layer": 3})
+		{"unit_cost": 0.4, "plate_layer": 3, "plating": {"pizza": {"model": "pizza_mushrooms", "tint": "dough", "yaw": 0.4, "order": 4}}})
 	# Drinks poured by machines
 	var pour: CookProfile = s._cook(&"pour", 1.0 / 3.0,
 		["Pouring", "Full", "Foamy", "Overflowing"],
@@ -110,9 +124,9 @@ static func run(s) -> void:
 		[Color("ffffff"), Color("ffffff"), Color("ffffff"), Color("ffffff")],
 		1, 99.0, 1.6)
 	s._item("soda", "Soda", "food", "soda_fill", Color("7a3a2a"), ["drink"],
-		{"cook_profile": pour, "unit_cost": 0.4, "made_from": &"soda_syrup"})
+		{"cook_profile": pour, "unit_cost": 0.4, "made_from": &"soda_syrup", "vessel": &"soda_glass", "vessel_levels": true, "mug_rank": 40, "mug_fill": &"soda_fill"})
 	s._item("beer", "Beer", "food", "beer_fill", Color("e8b04a"), ["drink"],
-		{"cook_profile": pour, "unit_cost": 1.2, "made_from": &"keg"})
+		{"cook_profile": pour, "unit_cost": 1.2, "made_from": &"keg", "vessel": &"beer_pint", "vessel_levels": true, "mug_rank": 40, "mug_fill": &"beer_fill"})
 	s._item("soda_syrup", "Soda Syrup", "food", "soda_syrup", Color("8a3a2a"), ["refill"],
 		{"unit_cost": 5.0, "description": "Load into the soda fountain (12 drinks per box)."})
 	s._item("keg", "Beer Keg", "food", "keg", Color("b8bcc4"), ["refill"],
@@ -125,10 +139,12 @@ static func run(s) -> void:
 		[Color("f2c8b8"), Color("e0a070"), Color("d06a32"), Color("8a4020"), Color("3a2418")],
 		2, 1.0, 1.8)
 	s._item("wings", "Chicken Wings", "food", "wings", Color("d06a32"), ["fryable", "plateable", "meat"],
-		{"cook_profile": wing, "unit_cost": 1.4, "perishable": true, "spoil_seconds": 300.0,
+		{"cook_profile": wing, "unit_cost": 1.4, "perishable": true, "spoil_seconds": 300.0, "plate_style": &"wings", "plate_rank": 40,
+		"plating": {"wings": {"pos": Vector3(-0.03, 0, 0)}},
 		"description": "Fry until crispy. Keep the crate in the fridge."})
 	s._item("dip", "Dip", "food", "dip", Color("f0ece4"), ["plateable"],
-		{"unit_cost": 0.3, "plate_layer": 2, "description": "A pot of dip on the side of the wings."})
+		{"unit_cost": 0.3, "plate_layer": 2, "description": "A pot of dip on the side of the wings.",
+		"plating": {"wings": {"pos": Vector3(0.12, 0, 0.06)}}})
 	s._item("dishware", "Plate", "dish", "plate", Pal.PLATE, ["dish"], {})
 	s._item("crate", "Crate", "crate", "crate", Pal.CRATE, ["crate"],
 		{"heavy": true, "blocks_when_dropped": true})
@@ -161,3 +177,160 @@ static func run(s) -> void:
 	s._supply("supply_kegs", "Beer Kegs", "keg", 2, 26.0, "crate", false, 0, "2 kegs (16 pints each).")
 	s._supply("supply_wings", "Chicken Wings", "wings", 10, 14.0, "crate_cold", true, 0, "10 portions of wings. Keep cold.")
 	s._supply("supply_dip", "Dip", "dip", 12, 4.0, "carton", false, 0, "12 pots of dip.")
+	_cookbook_items(s)
+
+
+## Ingredients for the dishes restaurants learn from their cookbook (see
+## docs/dev/MENUS.md and 20_recipes.gd).
+static func _cookbook_items(s) -> void:
+	var white := Color("ffffff")
+	# A pot heats by itself: simmering is just right, then it boils over.
+	var simmer: CookProfile = s._cook(&"simmer", 1.0 / 9.0,
+		["Cold", "Warming", "Simmering", "Boiling", "Boiled Over"],
+		[0.2, 0.5, 1.3, 1.6, 99.0],
+		[0.0, 0.3, 1.0, 0.6, 0.0],
+		[white, white, white, Color("f2e2d6"), Color("8a6a58")],
+		2, 99.0, 1.6)
+	var pan: CookProfile = s._cook(&"simmer", 1.0 / 7.0,
+		["Cold", "Warming", "Steaming", "Boiling", "Boiled Over"],
+		[0.2, 0.5, 1.25, 1.55, 99.0],
+		[0.0, 0.3, 1.0, 0.6, 0.0],
+		[white, white, white, Color("f2e2d6"), Color("8a6a58")],
+		2, 99.0, 1.55)
+	var toast: CookProfile = s._cook(&"toast", 1.0 / 6.0,
+		["Bread", "Pale", "Golden", "Dark", "Burnt"],
+		[0.3, 0.6, 1.05, 1.4, 99.0],
+		[0.0, 0.5, 1.0, 0.5, 0.0],
+		[white, Color("f8ead0"), Color("e0a858"), Color("9a5a2a"), Color("3a2618")],
+		2, 1.2, 99.0)
+	var waffle: CookProfile = s._cook(&"waffle", 1.0 / 7.0,
+		["Batter", "Flip it!", "Cooking", "Golden", "Dark", "Burnt"],
+		[0.4, 0.55, 0.9, 1.25, 1.55, 99.0],
+		[0.0, 0.3, 0.4, 1.0, 0.5, 0.0],
+		[Color("fff6e0"), Color("f8e6b8"), Color("f0cc88"), Color("dca048"), Color("9a5a2a"), Color("3a2618")],
+		3, 1.3, 99.0)
+	var pie_bake: CookProfile = s._cook(&"oven", 1.0 / 12.0,
+		["Raw", "Golden", "Dark", "Burnt"],
+		[0.5, 1.0, 1.3, 99.0],
+		[0.1, 1.0, 0.55, 0.0],
+		[white, Color("eab468"), Color("b06a30"), Color("4a3428")],
+		1, 1.2, 2.0)
+	var cake_bake: CookProfile = s._cook(&"oven", 1.0 / 12.0,
+		["Raw", "Set", "Browned", "Burnt"],
+		[0.5, 1.0, 1.3, 99.0],
+		[0.1, 1.0, 0.5, 0.0],
+		[white, Color("fff4dc"), Color("d8a870"), Color("5a3a28")],
+		1, 1.2, 2.0)
+	# --- Diner: tomato soup, club sandwich, waffles, sundae, apple pie, milkshake
+	s._item("soup_pot", "Pot of Tomato Soup", "food", "soup_surface", Color("d24a30"), ["soup", "batch"],
+		{"cook_profile": simmer, "portions": 4, "portion_item": &"tomato_soup", "portion_style": "level",
+		"made_of": [&"tomato", &"tomato", &"milk"], "made_at": &"pot", "unit_cost": 2.0,
+		"description": "Four bowls of soup. Stir it while it simmers so it doesn't boil over."})
+	s._item("tomato_soup", "Tomato Soup", "food", "soup_in_bowl", Color("d24a30"), ["plateable", "prepared"],
+		{"cook_profile": simmer, "unit_cost": 0.5, "plate_style": &"bowl", "plate_rank": 20,
+		"plating": {"bowl": {"base": "soup_bowl"}}})
+	s._item("bread", "Bread Slice", "food", "bread_slice", Color("f0d8a8"), ["toastable", "plateable", "bread"],
+		{"cook_profile": toast, "unit_cost": 0.2, "plate_style": &"sandwich", "plate_rank": 30,
+		"plating": {"sandwich": {"height": 0.028, "order": 0}},
+		"description": "Toast it, then build a club sandwich on a plate: toast, cheese, tomato, lettuce, toast."})
+	s._item("waffle_batter", "Waffle Batter", "food", "waffle_batter", Color("f3dca0"), ["batter"],
+		{"becomes": &"waffle", "unit_cost": 0.4, "perishable": true, "spoil_seconds": 480.0,
+		"description": "Pour it into the waffle iron. Keep it cold."})
+	s._item("waffle", "Waffle", "food", "waffle", Color("e0a24a"), ["plateable"],
+		{"cook_profile": waffle, "made_from": &"waffle_batter", "unit_cost": 0.4, "plate_style": &"waffle", "plate_rank": 25,
+		"plating": {"waffle": {"height": 0.03, "order": 0}}})
+	s._item("maple_syrup", "Maple Syrup", "food", "maple_syrup", Color("b8742a"), ["plateable"],
+		{"unit_cost": 0.2, "plating": {"waffle": {"model": "syrup_pour", "order": 1}},
+		"description": "Poured over a waffle, if the guest wants it."})
+	s._item("ice_cream_tub", "Ice Cream Tub", "food", "ice_cream_tub_fill", Color("f6e7c8"), ["tub", "batch"],
+		{"base_model": &"ice_cream_tub", "portions": 8, "portion_item": &"ice_cream", "portion_style": "level", "portion_work": 0.7,
+		"perishable": true, "spoil_seconds": 90.0, "unit_cost": 4.0,
+		"description": "Eight scoops. Load it into the ice cream freezer: out of the cold it goes soft."})
+	s._item("ice_cream", "Ice Cream", "food", "ice_cream", Color("f6e7c8"), ["plateable", "frozen"],
+		{"made_from": &"ice_cream_tub", "melt_seconds": 45.0, "perishable": true, "spoil_seconds": 45.0, "unit_cost": 0.5,
+		"plate_style": &"sundae", "plate_rank": 12, "mug_fill": &"ice_cream_mug", "mug_rank": 5,
+		"plating": {"sundae": {"base": "sundae_bowl", "pos": Vector3(0, 0.045, 0), "height": 0.14, "order": 0},
+			"pie": {"pos": Vector3(0.1, 0, 0.06), "scale": 0.75, "order": 1},
+			"waffle": {"pos": Vector3(0.02, 0, 0.0), "scale": 0.7, "order": 2}},
+		"description": "Melts in under a minute out of the freezer: serve it fast."})
+	s._item("fudge", "Fudge Sauce", "food", "fudge", Color("5a3020"), ["plateable"],
+		{"unit_cost": 0.25, "plating": {"sundae": {"model": "fudge_drizzle", "order": 1}},
+		"description": "Poured over a scoop of ice cream for a sundae."})
+	s._item("apple", "Apple", "food", "apple", Color("d8433a"), ["choppable", "fruit"],
+		{"chop_into": &"apple_sliced", "chop_work": 1.1, "unit_cost": 0.35, "grow_seconds": 30.0,
+		"description": "Slice it on a cutting board for pie filling."})
+	s._item("apple_sliced", "Sliced Apple", "food", "apple_sliced", Color("f2e2b0"), ["prepared", "fruit"],
+		{"unit_cost": 0.35, "description": "Pie filling: two of these fill a pie shell."})
+	s._item("pie_shell", "Pie Shell", "food", "pie_shell", Color("f3dfb0"), ["pastry"],
+		{"fill_with": [&"apple_sliced", &"apple_sliced"], "fill_into": &"apple_pie", "unit_cost": 1.0,
+		"description": "A pastry case in its tin. Fill it with two portions of sliced apple, then bake it whole."})
+	s._item("apple_pie", "Apple Pie", "food", "apple_pie", Color("d99a55"), ["ovenable", "batch", "cuttable"],
+		{"cook_profile": pie_bake, "base_model": &"pie_tin", "portions": 6, "portion_item": &"pie_slice", "portion_style": "cake",
+		"cut_work": 1.6, "cut_model": &"apple_pie_cut", "made_of": [&"pie_shell", &"apple_sliced", &"apple_sliced"], "unit_cost": 1.7,
+		"description": "Bake it whole until golden, then cut it into six slices on a dessert stand."})
+	s._item("pie_slice", "Slice of Apple Pie", "food", "pie_slice", Color("d99a55"), ["plateable", "prepared"],
+		{"cook_profile": pie_bake, "unit_cost": 0.3, "plate_style": &"pie", "plate_rank": 25,
+		"plating": {"pie": {"pos": Vector3(-0.03, 0, -0.01), "order": 0}}})
+	s._item("shake_jug", "Jug of Milkshake", "food", "shake_fill", Color("f4c6d0"), ["batch"],
+		{"portions": 2, "portion_item": &"milkshake", "portion_style": "level", "made_of": [&"ice_cream", &"milk"],
+		"made_at": &"blender", "made_work": 2.4, "unit_cost": 0.9})
+	s._item("milkshake", "Milkshake", "food", "milkshake", Color("f4c6d0"), ["plateable"],
+		{"vessel": &"shake_glass", "mug_rank": 30, "unit_cost": 0.45})
+	# --- Coffee shop: hot chocolate, smoothie, bagel, parfait, cheesecake, affogato
+	s._item("cocoa", "Cocoa Powder", "food", "cocoa_tin", Color("6a3a24"), ["baking"],
+		{"unit_cost": 0.25, "description": "Goes in the milk pan with milk for hot chocolate."})
+	s._item("cocoa_pan", "Pan of Hot Chocolate", "food", "cocoa_surface", Color("6a3a24"), ["soup", "batch"],
+		{"cook_profile": pan, "portions": 2, "portion_item": &"hot_chocolate", "portion_style": "level",
+		"made_of": [&"milk", &"cocoa"], "made_at": &"pan", "unit_cost": 0.65,
+		"description": "Two mugs' worth. Stir it when it starts to bubble."})
+	s._item("hot_chocolate", "Hot Chocolate", "food", "cocoa_surface", Color("6a3a24"), ["plateable"],
+		{"cook_profile": pan, "mug_fill": &"cocoa_fill", "mug_rank": 25, "unit_cost": 0.35})
+	s._item("banana", "Banana", "food", "banana", Color("f2d04a"), ["fruit"],
+		{"unit_cost": 0.25, "grow_seconds": 40.0, "description": "Goes in the blender for smoothies."})
+	s._item("berries", "Berries", "food", "berries", Color("7a3a8a"), ["plateable", "fruit"],
+		{"unit_cost": 0.45, "perishable": true, "spoil_seconds": 480.0,
+		"plating": {"glass": {"model": "berry_layer", "height": 0.028}, "cake": {"model": "berry_topping", "pos": Vector3(-0.03, 0, -0.01), "order": 1}},
+		"description": "For smoothies, parfaits and on top of cheesecake. Keep cold."})
+	s._item("yogurt", "Yogurt", "food", "yogurt_pot", Color("f7f3ea"), ["plateable", "dairy"],
+		{"unit_cost": 0.35, "perishable": true, "spoil_seconds": 480.0, "vessel": &"parfait_glass", "mug_rank": 20,
+		"plating": {"glass": {"model": "yogurt_layer", "height": 0.034}},
+		"description": "The bottom layer of a parfait, and the creamy part of a smoothie. Keep cold."})
+	s._item("granola", "Granola", "food", "granola_bag", Color("c8964a"), ["plateable"],
+		{"unit_cost": 0.25, "plating": {"glass": {"model": "granola_layer", "height": 0.022}},
+		"description": "The crunchy top of a parfait."})
+	s._item("smoothie_jug", "Jug of Smoothie", "food", "smoothie_fill", Color("c8507a"), ["batch"],
+		{"portions": 2, "portion_item": &"smoothie", "portion_style": "level", "made_of": [&"banana", &"berries", &"yogurt"],
+		"made_at": &"blender", "made_work": 2.6, "unit_cost": 1.05})
+	s._item("smoothie", "Berry Smoothie", "food", "smoothie", Color("c8507a"), ["plateable"],
+		{"vessel": &"smoothie_glass", "mug_rank": 30, "unit_cost": 0.5})
+	s._item("bagel", "Bagel", "food", "bagel", Color("e0b070"), ["toastable", "plateable", "bread"],
+		{"cook_profile": toast, "unit_cost": 0.3, "plate_style": &"bagel", "plate_rank": 20,
+		"plating": {"bagel": {"order": 0, "height": 0.052}},
+		"description": "Toast it, then add cream cheese on a plate."})
+	s._item("cream_cheese", "Cream Cheese", "food", "cream_cheese", Color("f6f1e4"), ["plateable", "dairy"],
+		{"unit_cost": 0.3, "perishable": true, "spoil_seconds": 540.0, "plating": {"bagel": {"model": "cream_cheese_smear", "order": 1}},
+		"description": "On bagels, and whisked into cheesecake. Keep cold."})
+	s._item("biscuits", "Biscuits", "food", "biscuits", Color("d8a060"), ["baking"],
+		{"unit_cost": 0.3, "description": "Crushed for a cheesecake base: biscuits + cream cheese + egg in the mixing bowl."})
+	s._item("cheesecake", "Cheesecake", "food", "cheesecake", Color("fff0d0"), ["ovenable", "batch", "cuttable"],
+		{"cook_profile": cake_bake, "base_model": &"cake_tin", "mixed_from": [&"biscuits", &"cream_cheese", &"egg"], "mix_work": 2.5,
+		"portions": 6, "portion_item": &"cheesecake_slice", "portion_style": "cake", "cut_work": 1.6, "cut_model": &"cheesecake_cut",
+		"unit_cost": 0.85, "description": "Whisk it, bake it until set, then cut it into six slices on a dessert stand."})
+	s._item("cheesecake_slice", "Slice of Cheesecake", "food", "cheesecake_slice", Color("fff0d0"), ["plateable", "prepared"],
+		{"cook_profile": cake_bake, "unit_cost": 0.15, "plate_style": &"cake", "plate_rank": 25,
+		"plating": {"cake": {"pos": Vector3(-0.03, 0, -0.01), "height": 0.055, "order": 0}}})
+	s._supply("supply_apples", "Apples", "apple", 8, 4.0, "crate", false, 0, "8 crisp apples.")
+	s._supply("supply_pie_shells", "Pie Shells", "pie_shell", 4, 5.0, "carton", false, 0, "4 pastry shells in their tins (six slices each).")
+	s._supply("supply_ice_cream", "Ice Cream", "ice_cream_tub", 2, 9.0, "crate_cold", true, 0, "2 tubs of ice cream (8 scoops each). Keep frozen.")
+	s._supply("supply_fudge", "Fudge Sauce", "fudge", 12, 4.0, "carton", false, 0, "12 little jugs of fudge sauce.")
+	s._supply("supply_bread", "Sliced Bread", "bread", 16, 3.5, "carton", false, 0, "16 slices of bread.")
+	s._supply("supply_waffle_batter", "Waffle Batter", "waffle_batter", 8, 4.5, "crate_cold", true, 0, "8 cups of waffle batter. Keep cold.")
+	s._supply("supply_maple", "Maple Syrup", "maple_syrup", 12, 4.0, "carton", false, 0, "12 little jugs of maple syrup.")
+	s._supply("supply_cocoa", "Cocoa Powder", "cocoa", 10, 3.5, "carton", false, 0, "10 scoops of cocoa.")
+	s._supply("supply_bananas", "Bananas", "banana", 8, 3.0, "crate", false, 0, "8 ripe bananas.")
+	s._supply("supply_berries", "Berries", "berries", 10, 6.0, "crate_cold", true, 0, "10 punnets of berries. Keep cold.")
+	s._supply("supply_yogurt", "Yogurt", "yogurt", 10, 5.0, "crate_cold", true, 0, "10 pots of yogurt. Keep cold.")
+	s._supply("supply_granola", "Granola", "granola", 10, 3.5, "carton", false, 0, "10 scoops of granola.")
+	s._supply("supply_bagels", "Bagels", "bagel", 10, 4.0, "carton", false, 0, "10 bagels.")
+	s._supply("supply_cream_cheese", "Cream Cheese", "cream_cheese", 10, 5.0, "crate_cold", true, 0, "10 tubs of cream cheese. Keep cold.")
+	s._supply("supply_biscuits", "Biscuits", "biscuits", 6, 3.0, "carton", false, 0, "6 packs of biscuits (one cheesecake each).")

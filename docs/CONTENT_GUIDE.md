@@ -50,11 +50,11 @@ optional = [&"lettuce_chopped", &"tomato_sliced"]
 price = 13.0
 menu_weight = 1.0
 eat_time = 12.0
-plating = "burger"                  # burger | fries | salad | drink | generic
+course = "main"                     # starter | main | dessert | drink
 ```
 
 Then add its id to a format's `menu` (`resources/formats/*.tres`).
-`DishPlating` stacks burger components in the order listed in `BURGER_ORDER`.
+Plate layouts are data on the ingredients (`ItemDef.plating`); learning, courses, desserts and new appliances are in `docs/dev/MENUS.md`.
 
 ## A new appliance or furniture piece
 

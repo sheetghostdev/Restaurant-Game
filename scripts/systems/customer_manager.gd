@@ -45,7 +45,7 @@ func expected_groups(day: int, reputation: float) -> int:
 	var loc_demand := world.location.demand if world.location else 1.0
 	var growth := Career.growth(world.career.crew if world.career else 2, Career.demand_day(world, day))
 	var rep_mult := 0.75 + reputation * 0.13
-	var groups := fmt.base_groups * growth * rep_mult * loc_demand * Difficulty.factor("groups") * Stats.mul_of(world, &"guests")
+	var groups := fmt.base_groups * growth * rep_mult * loc_demand * Difficulty.factor("groups") * Stats.mul_of(world, &"guests") * Stats.mul_of(world, &"menu_appeal")   # hook: C1
 	return maxi(int(round(groups)), Career.MIN_GROUPS)
 
 
@@ -592,6 +592,31 @@ const EXTRA_CHANCE := 0.45
 ## an extra they wanted is.
 const MISSING_DISH_PENALTY := 0.15
 const MISSING_EXTRA_PENALTY := 0.07
+## Chance a guest who ordered a main also asks for a starter.
+const STARTER_CHANCE := 0.2
+## Dessert round chance for guest types the restaurant doesn't list.
+const DESSERT_CHANCE := 0.3
+
+
+## How likely this kind of guest is to want dessert after their mains
+## (the restaurant type's dessert_chance, by archetype).
+func dessert_chance(a: CustomerArchetype) -> float:
+	var t: Dictionary = world.format.dessert_chance if world.format else {}
+	return clampf(float(t.get(String(a.id), t.get("*", DESSERT_CHANCE))), 0.0, 1.0)
+
+
+## A guest's dessert for the second round ({} if nothing they'd have is on).
+func choose_dessert(a: CustomerArchetype) -> Dictionary:
+	var desserts := RecipeManager.menu_recipes("dessert")
+	if desserts.is_empty():
+		return {}
+	var res := {"orders": [], "penalty": 0.0, "note": ""}
+	_order_one(desserts, a, {}, res, MISSING_DISH_PENALTY * 0.5)
+	if res["orders"].is_empty():
+		return {}
+	var o: Dictionary = res["orders"][0]
+	o["round"] = 2
+	return o
 
 
 ## What one guest orders: {"orders": [{recipe, extras}], "penalty": float,
@@ -599,14 +624,22 @@ const MISSING_EXTRA_PENALTY := 0.07
 ## anything crossed off the menu board disappoints them (the penalty lowers
 ## their satisfaction) and they pick something else.
 func choose_orders(a: CustomerArchetype, child: bool) -> Dictionary:
-	var menu := Content.menu_for(world.format, world.day.day)
+	# Today's menu by course (docs/dev/MENUS.md): mains and starters are the
+	# first round, drinks go with them, desserts come later (CustomerGroup).
 	var food: Array[RecipeDef] = []
+	var starters: Array[RecipeDef] = []
 	var drinks: Array[RecipeDef] = []
-	for r in menu:
-		if r.container == "mug":
-			drinks.push_back(r)
-		else:
-			food.push_back(r)
+	for r in RecipeManager.menu_recipes():
+		match r.course:
+			"drink":
+				drinks.push_back(r)
+			"dessert":
+				pass
+			"starter":
+				food.push_back(r)
+				starters.push_back(r)
+			_:
+				food.push_back(r)
 	var res := {"orders": [], "penalty": 0.0, "note": ""}
 	var fmt := world.format
 	var n := 1 if child else randi_range(a.dishes_min, a.dishes_max)
@@ -618,6 +651,14 @@ func choose_orders(a: CustomerArchetype, child: bool) -> Dictionary:
 	var drink_p := a.drink_chance + (fmt.drink_bonus if fmt else 0.0)
 	if not child and not drinks.is_empty() and randf() < drink_p and res["orders"].size() < 2:
 		_order_one(drinks, a, picked, res, MISSING_DISH_PENALTY * 0.5)
+	# Some guests add a starter to their main.
+	if not child and n > 0 and not starters.is_empty() and randf() < STARTER_CHANCE:
+		var has_starter := false
+		for r in starters:
+			if picked.has(r.id):
+				has_starter = true
+		if not has_starter:
+			_order_one(starters, a, picked, res, 0.0)
 	if res["orders"].is_empty() and res["note"] == "":
 		var fallback := _pick_recipe(food, a, {}, true)
 		if fallback == null:

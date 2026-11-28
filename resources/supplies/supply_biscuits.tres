@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_brhmn"]
+
+[resource]
+script = ExtResource("1_brhmn")
+id = &"supply_biscuits"
+display_name = "Biscuits"
+item_id = &"biscuits"
+quantity = 6
+price = 3.0
+container = "carton"
+default_order = 0
+description = "6 packs of biscuits (one cheesecake each)."

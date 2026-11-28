@@ -8,11 +8,19 @@ extends Control
 var hud: HUD
 var _grid: GridContainer
 var _built_for := ""
+var _hint: Label
+## A long menu is shown a few cards at a time; the book key turns the page.
+var page := 0
+
+const PAGE_SIZE := 4
 
 ## Which machine handles each kind of heat, and which takes each refill.
-const HEAT_STATION := {&"grill": &"grill", &"fryer": &"fryer", &"oven": &"oven", &"brew": &"coffee_machine", &"pour": &"soda_fountain"}
+const HEAT_STATION := {&"grill": &"grill", &"fryer": &"fryer", &"oven": &"oven", &"brew": &"coffee_machine", &"pour": &"soda_fountain",
+	&"toast": &"toaster", &"waffle": &"waffle_iron", &"simmer": &"soup_pot"}
 const REFILL_STATION := {&"coffee_beans": &"coffee_machine", &"soda_syrup": &"soda_fountain", &"keg": &"beer_tap"}
-const VERB := {&"grill": "Grill", &"fryer": "Fry", &"oven": "Bake", &"brew": "Brew", &"pour": "Pour"}
+const VERB := {&"grill": "Grill", &"fryer": "Fry", &"oven": "Bake", &"brew": "Brew", &"pour": "Pour", &"toast": "Toast", &"waffle": "Cook", &"simmer": "Simmer"}
+## Which appliance makes batches of each ItemDef.made_at kind.
+const KIND_STATION := {&"pot": &"soup_pot", &"pan": &"milk_pan", &"blender": &"blender"}
 
 
 func _ready() -> void:
@@ -35,21 +43,34 @@ func _ready() -> void:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sp)
-	head.add_child(UITheme.label("R / right stick: close", 16, "regular", Pal.UI_INK_SOFT))
+	_hint = UITheme.label("R / right stick: close", 16, "regular", Pal.UI_INK_SOFT)
+	head.add_child(_hint)
 	_grid = GridContainer.new()
 	_grid.add_theme_constant_override("h_separation", 12)
 	_grid.add_theme_constant_override("v_separation", 12)
 	v.add_child(_grid)
 
 
+## Opens the book, turns to the next page, or closes it after the last.
 func toggle() -> void:
 	if visible:
-		close()
+		if page + 1 < pages():
+			page += 1
+			_rebuild()
+			Audio.play_ui(&"ui_click")
+		else:
+			close()
 	else:
 		open()
 
 
+func pages() -> int:
+	var n := _menu().size()
+	return 1 if n <= PAGE_SIZE else ceili(float(n) / PAGE_SIZE)
+
+
 func open() -> void:
+	page = 0
 	_rebuild()
 	visible = true
 	Audio.play_ui(&"ui_confirm")
@@ -76,13 +97,13 @@ func _process(_delta: float) -> void:
 		_rebuild()
 
 
+## Today's menu, course by course (starters, mains, desserts, drinks).
 func _menu() -> Array[RecipeDef]:
 	var out: Array[RecipeDef] = []
 	if hud == null or hud.world == null or hud.world.format == null:
 		return out
-	for r in Content.menu_for(hud.world.format, hud.world.day.day if hud.world.day else 1):
-		if RecipeManager.menu.has(r.id):
-			out.push_back(r)
+	for course in RecipeManager.COURSE_ORDER:
+		out.append_array(RecipeManager.menu_recipes(course))
 	return out
 
 
@@ -99,7 +120,14 @@ func _rebuild() -> void:
 		_grid.remove_child(c)
 		c.queue_free()
 	var menu := _menu()
-	_grid.columns = 3 if menu.size() == 3 or menu.size() > 4 else 2
+	var n := pages()
+	page = clampi(page, 0, n - 1)
+	if n > 1:
+		menu = menu.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
+		_hint.text = "Page %d of %d · R / right stick: %s" % [page + 1, n, "next page" if page + 1 < n else "close"]
+	else:
+		_hint.text = "R / right stick: close"
+	_grid.columns = 3 if menu.size() == 3 else 2
 	for r in menu:
 		_grid.add_child(make_card(r))
 
@@ -123,9 +151,9 @@ static func make_card(r: RecipeDef) -> Control:
 	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hv.add_child(UITheme.label(r.display_name, 22, "bold"))
 	var vessel := "on a plate" if r.container == "plate" else "in a %s" % DishPlating.cup_word().to_lower()
-	if r.required.has(&"beer") or r.required.has(&"soda"):
+	if r.container == "mug" and _in_glass(r):
 		vessel = "in a glass"
-	hv.add_child(UITheme.label("%s · served %s" % [GameConst.money(r.price), vessel], 15, "regular", Pal.UI_INK_SOFT))
+	hv.add_child(UITheme.label("%s · %s · served %s" % [RecipeManager.course_name(r.course), GameConst.money(r.price), vessel], 15, "regular", Pal.UI_INK_SOFT))
 	head.add_child(hv)
 	for row in recipe_rows(r):
 		v.add_child(_row_ui(row))
@@ -184,10 +212,21 @@ static func _icon(key: String, size: int) -> TextureRect:
 
 ## One row per ingredient: [{icon, text}, ...] from raw to ready, plus a
 ## final row where the dish is put together under a machine or in the oven.
+## Drinks with their own glass (beer, soda, shakes, parfaits).
+static func _in_glass(r: RecipeDef) -> bool:
+	for id in r.required:
+		var d := Content.item(id)
+		if d and d.vessel != &"":
+			return true
+	return false
+
+
 static func recipe_rows(r: RecipeDef) -> Array:
 	var rows := []
 	if r.container == "mug":
 		return _drink_rows(r)
+	if r.layered:
+		return _layered_rows(r)
 	# Pizza-style: build the plate first, then bake the whole thing.
 	var bake := {}
 	for id in r.required:
@@ -195,7 +234,11 @@ static func recipe_rows(r: RecipeDef) -> Array:
 		if d and d.cook_profile and d.cook_profile.heat == &"oven" and r.required.size() > 1:
 			bake = {"id": id, "profile": d.cook_profile}
 	var together := []
+	var seen := {}
 	for id in r.required + r.optional:
+		if seen.has(id):
+			continue
+		seen[id] = true
 		var batch := batch_rows(id)
 		if not batch.is_empty():
 			for row in batch:
@@ -233,6 +276,14 @@ static func ingredient_steps(id: StringName, skip_cooking := false) -> Array:
 		steps.push_back({"icon": "item:%s" % src, "text": Content.display_name(src)})
 		steps.push_back({"icon": "station:cutting_board", "text": "Chop"})
 	var cooks := d.cook_profile != null and not skip_cooking
+	var from := Content.item(d.made_from) if d.made_from != &"" else null
+	if from and from.becomes == id and d.cook_profile:
+		# Poured in as something else (waffle batter becomes a waffle).
+		var prof0 := d.cook_profile
+		steps.push_back({"icon": "item:%s" % from.id, "text": from.display_name})
+		steps.push_back({"icon": "station:%s" % HEAT_STATION.get(prof0.heat, &"grill"), "text": "Flip it when it beeps"})
+		steps.push_back({"icon": "cooked:%s" % id, "text": "%s: %s" % [d.display_name, prof0.stage_names[prof0.perfect_stage]]})
+		return steps
 	steps.push_back({"icon": "item:%s" % id, "text": ("Raw " + d.display_name.to_lower()) if cooks and src == &"" else d.display_name})
 	if cooks:
 		var prof := d.cook_profile
@@ -243,15 +294,41 @@ static func ingredient_steps(id: StringName, skip_cooking := false) -> Array:
 	return steps
 
 
+## A dish stacked in a set order (a club sandwich): how each layer is made,
+## then the stack itself, bottom to top.
+static func _layered_rows(r: RecipeDef) -> Array:
+	var rows := []
+	var seen := {}
+	for id in r.required:
+		if seen.has(id):
+			continue
+		seen[id] = true
+		var steps := ingredient_steps(id)
+		if steps.size() > 2:
+			rows.push_back({"steps": steps})
+	var stack := [{"icon": "model:plate", "text": "Stack in order"}]
+	for i in r.required.size():
+		var id2: StringName = r.required[i]
+		stack.push_back({"icon": "cooked:%s" % id2, "text": "%d. %s" % [i + 1, Content.display_name(id2)], "plus": i > 0})
+	rows.push_back({"steps": stack})
+	return rows
+
+
 static func _drink_rows(r: RecipeDef) -> Array:
 	var rows := []
-	var cup := "model:%s" % ("glass" if r.required.has(&"beer") or r.required.has(&"soda") else "mug")
+	var cup := "model:%s" % ("glass" if _in_glass(r) else "mug")
 	var main := [{"icon": cup, "text": "Clean " + ("glass" if cup == "model:glass" else "mug")}]
 	var station := &""
 	var verb := "Pour"
 	for id in r.required:
 		var d := Content.item(id)
 		if d == null:
+			continue
+		var batch := batch_rows(id)
+		if not batch.is_empty():
+			# Poured or scooped from a pan, jug or tub.
+			rows.append_array(batch)
+			main.push_back({"icon": "cooked:%s" % id, "text": "%s it in" % FoodItem.portion_verb(batch_of(id))})
 			continue
 		if d.made_from != &"":
 			station = REFILL_STATION.get(d.made_from, &"coffee_machine")
@@ -269,15 +346,32 @@ static func _drink_rows(r: RecipeDef) -> Array:
 	return rows
 
 
-## Food that comes out of a batch (a muffin from a tray): the batch is
-## whisked from its ingredients, baked, then taken out one at a time.
-static func batch_rows(id: StringName) -> Array:
-	var batch: ItemDef = null
-	for d in Content.items.values():
+## The batch `id` is a portion of (a muffin's tray, soup's pot), or null.
+static func batch_of(id: StringName) -> ItemDef:
+	for d in Content.sorted_values(Content.items):
 		if (d as ItemDef).portion_item == id and (d as ItemDef).portions > 0:
-			batch = d
-	if batch == null or batch.mixed_from.is_empty():
+			return d
+	return null
+
+
+## Food that comes out of a batch (a muffin from a tray): the batch is
+## whisked from its ingredients, baked, then taken out one at a time. Pots,
+## pans and blender jugs are made at their station; pies are filled by hand;
+## ice cream is scooped from a tub in the freezer.
+static func batch_rows(id: StringName) -> Array:
+	var batch := batch_of(id)
+	if batch == null:
 		return []
+	if batch.made_at != &"" and not batch.made_of.is_empty():
+		return _station_rows(batch, id)
+	if batch.mixed_from.is_empty() and not batch.made_of.is_empty():
+		return _filled_rows(batch, id)
+	if batch.ingredients().is_empty():
+		# Straight from its tub: scooped at the freezer.
+		return [{"steps": [
+			{"icon": "item:%s" % batch.id, "text": batch.display_name},
+			{"icon": "station:ice_cream_freezer", "text": "Hold USE: scoop"},
+			{"icon": "item:%s" % id, "text": "Melts fast!"}]}]
 	var mix := []
 	for ing in batch.mixed_from:
 		mix.push_back({"icon": "item:%s" % ing, "text": Content.display_name(ing), "plus": not mix.is_empty()})
@@ -288,8 +382,69 @@ static func batch_rows(id: StringName) -> Array:
 		var prof := batch.cook_profile
 		bake.push_back({"icon": "station:%s" % HEAT_STATION.get(prof.heat, &"oven"), "text": "%s: %s" % [VERB.get(prof.heat, "Cook"), prof.stage_names[prof.perfect_stage]]})
 		bake.push_back({"icon": "cooked:%s" % batch.id, "text": "%d %ss" % [batch.portions, Content.display_name(id).to_lower()]})
-	bake.push_back({"icon": "cooked:%s" % id, "text": "USE: take one"})
+	if batch.cut_work > 0.0:
+		bake.push_back({"icon": "station:dessert_stand", "text": "Cut into %d" % batch.portions})
+		bake.push_back({"icon": "cooked:%s" % id, "text": "A slice each"})
+	else:
+		bake.push_back({"icon": "cooked:%s" % id, "text": "USE: take one"})
 	return [{"steps": mix}, {"steps": bake}]
+
+
+## Made at a station from ingredients (soup pot, milk pan, blender).
+static func _station_rows(batch: ItemDef, id: StringName) -> Array:
+	var station: StringName = KIND_STATION.get(batch.made_at, &"")
+	var add := []
+	var seen := {}
+	for ing in batch.made_of:
+		if seen.has(ing):
+			continue
+		seen[ing] = true
+		var n := batch.made_of.count(ing)
+		add.push_back({"icon": "item:%s" % ing, "text": ("%d × %s" % [n, Content.display_name(ing)]) if n > 1 else Content.display_name(ing), "plus": not add.is_empty()})
+	var work := "Hold USE: blend (hold the lid!)"
+	if batch.cook_profile:
+		work = "%s: stir when it bubbles" % batch.cook_profile.stage_names[batch.cook_profile.perfect_stage]
+	add.push_back({"icon": "station:%s" % station, "text": work})
+	var pd := Content.item(id)
+	var cup := "plate"
+	if pd and pd.vessel != &"":
+		cup = "glass"
+	elif pd and pd.mug_fill != &"":
+		cup = "mug"
+	var serve := [
+		{"icon": "cooked:%s" % batch.id, "text": "Makes %d" % batch.portions},
+		{"icon": "model:%s" % cup, "text": "%s it out" % FoodItem.portion_verb(batch)},
+		{"icon": "cooked:%s" % id, "text": Content.display_name(id)}]
+	return [{"steps": add}, {"steps": serve}]
+
+
+## Filled by hand, then baked whole and cut (an apple pie).
+static func _filled_rows(batch: ItemDef, id: StringName) -> Array:
+	var rows := []
+	var fill := []
+	var seen := {}
+	for ing in batch.made_of:
+		if seen.has(ing):
+			continue
+		seen[ing] = true
+		var src := chopped_from(ing)
+		if src != &"":
+			rows.push_back({"steps": [
+				{"icon": "item:%s" % src, "text": Content.display_name(src)},
+				{"icon": "station:cutting_board", "text": "Chop"},
+				{"icon": "item:%s" % ing, "text": Content.display_name(ing)}]})
+		var n := batch.made_of.count(ing)
+		fill.push_back({"icon": "item:%s" % ing, "text": ("%d × %s" % [n, Content.display_name(ing)]) if n > 1 else Content.display_name(ing), "plus": not fill.is_empty()})
+	fill.push_back({"icon": "item:%s" % batch.id, "text": "Fill it"})
+	rows.push_back({"steps": fill})
+	var bake := []
+	if batch.cook_profile:
+		var prof := batch.cook_profile
+		bake.push_back({"icon": "station:%s" % HEAT_STATION.get(prof.heat, &"oven"), "text": "%s it whole: %s" % [VERB.get(prof.heat, "Cook"), prof.stage_names[prof.perfect_stage]]})
+	bake.push_back({"icon": "station:dessert_stand", "text": "Cut into %d" % batch.portions})
+	bake.push_back({"icon": "cooked:%s" % id, "text": "A slice each"})
+	rows.push_back({"steps": bake})
+	return rows
 
 
 ## The whole item `id` is chopped from (potato for fries), if any.

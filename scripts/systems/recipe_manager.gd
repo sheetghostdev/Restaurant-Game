@@ -2,8 +2,46 @@ class_name RecipeManager
 ## Recipe matching and food-combination rules. Stateless: everything is derived
 ## from RecipeDef resources, so adding a recipe never requires code changes.
 
-## Active menu ids for the running restaurant (set by the world on load).
+## Active menu ids for the running restaurant: the starter menu when a
+## restaurant opens, then whatever the cookbook puts on it (OrderManager).
 static var menu: Array[StringName] = []
+## The format `menu` belongs to (so Content can tell "this restaurant's
+## menu" from another format's starter menu).
+static var menu_format: StringName = &""
+
+const COURSE_NAMES := {"starter": "Starter", "main": "Main", "dessert": "Dessert", "drink": "Drink"}
+const COURSE_ORDER := ["starter", "main", "dessert", "drink"]
+
+
+## The dishes on `format`'s menu today: the running restaurant's chosen menu,
+## or any other format's starter menu. (ContentDB.menu_for reads this.)
+static func menu_ids(format: RestaurantFormatDef) -> Array[StringName]:
+	if format and format.id == menu_format and not menu.is_empty():
+		return menu
+	if format:
+		return format.menu
+	return menu
+
+
+## Today's menu as recipes, cheapest first, optionally one course only.
+static func menu_recipes(course := "") -> Array[RecipeDef]:
+	var out: Array[RecipeDef] = []
+	for r in active_recipes():
+		if course == "" or r.course == course:
+			out.push_back(r)
+	out.sort_custom(func(a, b): return a.price < b.price or (a.price == b.price and String(a.id) < String(b.id)))
+	return out
+
+
+static func has_course(course: String) -> bool:
+	for r in active_recipes():
+		if r.course == course:
+			return true
+	return false
+
+
+static func course_name(course: String) -> String:
+	return COURSE_NAMES.get(course, course.capitalize())
 
 
 static func active_recipes() -> Array[RecipeDef]:
@@ -91,6 +129,9 @@ static func dish_quality(dish: DishItem) -> float:
 		var d := Content.item(c["id"])
 		if d and d.cook_profile:
 			q = minf(q, d.cook_profile.quality(c.get("ck", 0.0)))
+		if d and d.melt_seconds > 0.0:
+			# Melting ice cream loses up to half its quality before it's ruined.
+			q = minf(q, 1.0 - 0.5 * clampf(float(c.get("mt", 0.0)) / d.melt_seconds, 0.0, 1.0))
 	return q
 
 
@@ -99,9 +140,9 @@ static func worst_stage(dish: DishItem) -> String:
 	var worst_q := 2.0
 	var worst := ""
 	for c in dish.contents:
-		if c.get("sd", false):
-			return "Spoiled"
 		var d := Content.item(c["id"])
+		if c.get("sd", false):
+			return "Melted" if d and d.melt_seconds > 0.0 else "Spoiled"
 		if d and d.cook_profile:
 			var q := d.cook_profile.quality(c.get("ck", 0.0))
 			if q < worst_q:

@@ -23,5 +23,12 @@ color = Color(0.8156863, 0.41568628, 0.19607843, 1)
 tags = PackedStringArray("fryable", "plateable", "meat")
 unit_cost = 1.4
 cook_profile = SubResource("Resource_s31ab")
+plate_style = &"wings"
+plate_rank = 40
+plating = {
+"wings": {
+"pos": Vector3(-0.03, 0, 0)
+}
+}
 perishable = true
 description = "Fry until crispy. Keep the crate in the fridge."

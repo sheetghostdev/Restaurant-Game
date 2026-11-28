@@ -11,4 +11,9 @@ color = Color(0.9411765, 0.9254902, 0.89411765, 1)
 tags = PackedStringArray("plateable")
 unit_cost = 0.3
 plate_layer = 2
+plating = {
+"wings": {
+"pos": Vector3(0.12, 0, 0.06)
+}
+}
 description = "A pot of dip on the side of the wings."

@@ -11,7 +11,12 @@ static func run(s) -> void:
 		"archetypes": ["regular_folks", "family", "work_crew", "business", "date", "tourists", "traveler", "regular", "critic"],
 		"stations": ["grill", "grill", "counter", "fryer", "cutting_board", "cutting_board", "coffee_machine", "counter"],
 		"pantry": [{"supply": "supply_potatoes", "units": 6}, {"supply": "supply_buns", "units": 8}, {"supply": "supply_tomatoes", "units": 4}],
-		"supplies": ["supply_beef", "supply_buns", "supply_potatoes", "supply_lettuce", "supply_tomatoes", "supply_coffee"],
+		"supplies": ["supply_beef", "supply_buns", "supply_potatoes", "supply_lettuce", "supply_tomatoes", "supply_coffee",
+			"supply_milk", "supply_cheese", "supply_bread", "supply_waffle_batter", "supply_maple", "supply_ice_cream", "supply_fudge",
+			"supply_apples", "supply_pie_shells"],
+		"cookbook": _ids(["tomato_soup", "club_sandwich", "waffles", "sundae", "apple_pie", "milkshake"]), "menu_cap": 8,
+		"dessert_chance": {"family": 0.6, "date": 0.75, "tourists": 0.5, "critic": 0.6, "business": 0.35, "regular_folks": 0.35,
+			"regular": 0.25, "work_crew": 0.15, "traveler": 0.1, "*": 0.3},
 		"opening": {"supply_beef": 1, "supply_buns": 1, "supply_potatoes": 1, "supply_lettuce": 1, "supply_tomatoes": 1, "supply_coffee": 1},
 		"accent": Color("d9483b"), "sign_text": "DINER", "default_name": "The Corner Diner", "tagline": "Burgers off the grill, crispy fries and bottomless coffee.",
 		"description": "Classic table service. Grill patties to medium, fry potatoes, chop salad. Busy at lunch and dinner."})
@@ -21,7 +26,12 @@ static func run(s) -> void:
 		"archetypes": ["regular_folks", "commuter", "student", "business", "date", "tourists", "critic"],
 		"stations": ["oven", "oven", "mixing_bowl", "coffee_machine", "counter", "counter", "coffee_machine", "counter"],
 		"pantry": [{"supply": "supply_croissants", "units": 6}, {"supply": "supply_flour", "units": 4}, {"supply": "supply_jam", "units": 6}],
-		"supplies": ["supply_coffee", "supply_milk", "supply_croissants", "supply_flour", "supply_eggs", "supply_jam"],
+		"supplies": ["supply_coffee", "supply_milk", "supply_croissants", "supply_flour", "supply_eggs", "supply_jam",
+			"supply_cocoa", "supply_bananas", "supply_berries", "supply_yogurt", "supply_granola", "supply_bagels",
+			"supply_cream_cheese", "supply_biscuits", "supply_ice_cream"],
+		"cookbook": _ids(["hot_chocolate", "smoothie", "bagel", "parfait", "cheesecake", "affogato"]), "menu_cap": 8,
+		"dessert_chance": {"date": 0.6, "student": 0.5, "tourists": 0.5, "critic": 0.5, "regular_folks": 0.35, "business": 0.3,
+			"commuter": 0.08, "*": 0.3},
 		"opening": {"supply_coffee": 2, "supply_milk": 1, "supply_croissants": 1, "supply_flour": 1, "supply_eggs": 1},
 		"extra_mugs": 4, "food_chance": 0.5, "drink_bonus": 0.45,
 		"accent": Color("8a5a3c"), "sign_text": "CAFE", "default_name": "Bean There", "tagline": "Early mornings, lattes and warm croissants.",
@@ -48,3 +58,11 @@ static func run(s) -> void:
 		"extra_mugs": 4, "food_chance": 0.6, "drink_bonus": 0.5,
 		"accent": Color("3f6d4e"), "sign_text": "BAR", "default_name": "The Tipsy Tap", "tagline": "Pints, wings and the big game.",
 		"description": "Open late. Pour pints before they foam over, fry wings and fries, and keep the kegs coming."})
+
+
+## A typed id list (format fields the seed helper doesn't convert itself).
+static func _ids(a: Array) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for x in a:
+		out.push_back(StringName(x))
+	return out

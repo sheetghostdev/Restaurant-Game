@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_ahtsx"]
+
+[resource]
+script = ExtResource("1_ahtsx")
+id = &"supply_bananas"
+display_name = "Bananas"
+item_id = &"banana"
+quantity = 8
+price = 3.0
+default_order = 0
+description = "8 ripe bananas."

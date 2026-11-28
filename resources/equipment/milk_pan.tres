@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/appliances/milk_pan.tscn" id="1_vjx2o"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_mvpe8"]
+
+[resource]
+script = ExtResource("2_mvpe8")
+id = &"milk_pan"
+display_name = "Milk Pan"
+scene = ExtResource("1_vjx2o")
+price = 80.0
+model = &"milk_pan"
+powered = true
+collision_height = 0.95
+description = "Milk and cocoa make two mugs of hot chocolate. Stir it before it boils over."

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_4pesj"]
+
+[resource]
+script = ExtResource("1_4pesj")
+id = &"supply_fudge"
+display_name = "Fudge Sauce"
+item_id = &"fudge"
+quantity = 12
+price = 4.0
+container = "carton"
+default_order = 0
+description = "12 little jugs of fudge sauce."

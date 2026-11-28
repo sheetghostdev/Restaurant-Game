@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_hjy2w"]
+
+[resource]
+script = ExtResource("1_hjy2w")
+id = &"cream_cheese"
+display_name = "Cream Cheese"
+model = &"cream_cheese"
+color = Color(0.9647059, 0.94509804, 0.89411765, 1)
+tags = PackedStringArray("plateable", "dairy")
+unit_cost = 0.3
+plating = {
+"bagel": {
+"model": "cream_cheese_smear",
+"order": 1
+}
+}
+perishable = true
+spoil_seconds = 540.0
+description = "On bagels, and whisked into cheesecake. Keep cold."

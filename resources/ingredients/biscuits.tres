@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_6y6s0"]
+
+[resource]
+script = ExtResource("1_6y6s0")
+id = &"biscuits"
+display_name = "Biscuits"
+model = &"biscuits"
+color = Color(0.84705883, 0.627451, 0.3764706, 1)
+tags = PackedStringArray("baking")
+unit_cost = 0.3
+description = "Crushed for a cheesecake base: biscuits + cream cheese + egg in the mixing bowl."

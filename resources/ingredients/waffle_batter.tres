@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_gq034"]
+
+[resource]
+script = ExtResource("1_gq034")
+id = &"waffle_batter"
+display_name = "Waffle Batter"
+model = &"waffle_batter"
+color = Color(0.9529412, 0.8627451, 0.627451, 1)
+tags = PackedStringArray("batter")
+unit_cost = 0.4
+becomes = &"waffle"
+perishable = true
+spoil_seconds = 480.0
+description = "Pour it into the waffle iron. Keep it cold."

@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/cook_profile.gd" id="1_3e4vg"]
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="2_lj4lc"]
+
+[sub_resource type="Resource" id="Resource_3e4vg"]
+script = ExtResource("1_3e4vg")
+heat = &"simmer"
+rate = 0.14285714285714285
+stage_names = PackedStringArray("Cold", "Warming", "Steaming", "Boiling", "Boiled Over")
+stage_ends = PackedFloat32Array(0.2, 0.5, 1.25, 1.55, 99)
+stage_quality = PackedFloat32Array(0, 0.3, 1, 0.6, 0)
+stage_colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.9490196, 0.8862745, 0.8392157, 1, 0.5411765, 0.41568628, 0.34509805, 1)
+smoke_from = 99.0
+fire_at = 1.55
+
+[resource]
+script = ExtResource("2_lj4lc")
+id = &"cocoa_pan"
+display_name = "Pan of Hot Chocolate"
+model = &"cocoa_surface"
+color = Color(0.41568628, 0.22745098, 0.14117648, 1)
+tags = PackedStringArray("soup", "batch")
+unit_cost = 0.65
+cook_profile = SubResource("Resource_3e4vg")
+portions = 2
+portion_item = &"hot_chocolate"
+portion_style = "level"
+made_of = Array[StringName]([&"milk", &"cocoa"])
+made_at = &"pan"
+description = "Two mugs' worth. Stir it when it starts to bubble."

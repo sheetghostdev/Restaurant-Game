@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_ro1w3"]
+
+[resource]
+script = ExtResource("1_ro1w3")
+id = &"supply_ice_cream"
+display_name = "Ice Cream"
+item_id = &"ice_cream_tub"
+quantity = 2
+price = 9.0
+container = "crate_cold"
+needs_cold = true
+default_order = 0
+description = "2 tubs of ice cream (8 scoops each). Keep frozen."

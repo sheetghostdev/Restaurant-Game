@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/recipe_def.gd" id="1_aqka3"]
+
+[resource]
+script = ExtResource("1_aqka3")
+id = &"smoothie"
+display_name = "Berry Smoothie"
+container = "mug"
+required = Array[StringName]([&"smoothie"])
+price = 8.0
+eat_time = 7.0
+icon_color = Color(0.78431374, 0.3137255, 0.47843137, 1)
+prep_steps = PackedStringArray("Put a banana, berries and yogurt in the blender", "Hold USE to blend: let go and the lid flies off", "Pour it into a clean glass")
+description = "A blender jug pours two."
+course = "drink"
+learn_price = 80.0
+needs = Array[StringName]([&"blender"])

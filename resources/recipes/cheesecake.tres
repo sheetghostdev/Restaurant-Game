@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/recipe_def.gd" id="1_bjxtj"]
+
+[resource]
+script = ExtResource("1_bjxtj")
+id = &"cheesecake"
+display_name = "Cheesecake"
+short_name = "Cheesecake"
+required = Array[StringName]([&"cheesecake_slice"])
+optional = Array[StringName]([&"berries"])
+price = 8.0
+extra_price = 1.5
+eat_time = 8.0
+icon_color = Color(1, 0.9411765, 0.8156863, 1)
+prep_steps = PackedStringArray("Whisk biscuits, cream cheese and an egg in the mixing bowl", "Bake it until set", "Cut it into six on a dessert stand", "Serve a slice (optional berries)")
+description = "One cake makes six slices."
+course = "dessert"
+learn_price = 140.0
+learn_stars = 1.5
+needs = Array[StringName]([&"dessert_stand"])

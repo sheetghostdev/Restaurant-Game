@@ -366,17 +366,137 @@ func _build_deals() -> void:
 	_content.add_child(box)
 
 
-## The menu board: cross ingredients off so guests stop ordering them.
+## The Menu tab (package C1, docs/dev/MENUS.md): what's on today's menu,
+## dishes learned but resting, the cookbook to learn from, and the menu
+## board (cross out-of-stock ingredients off).
 func _build_menu() -> void:
 	var w := hud.world
+	var om := w.orders
+	if not om.menu_changed.is_connected(_on_menu_changed):
+		om.menu_changed.connect(_on_menu_changed)
+	var extra := om.extra_dishes()
+	var head := UITheme.heading("Your menu: %d of %d dishes" % [om.active.size(), om.menu_cap()], 24, Pal.UI_ACCENT)
+	_content.add_child(head)
+	var why := UITheme.label("Every dish beyond your %d starters brings more guests (+%d%% each) and bigger bills (+%d%% each), but it needs its own stock, its own steps and sometimes its own equipment. Desserts bring tables back for a second round. Change the menu before you open." % [om.starters().size(), roundi(OrderManager.APPEAL_PER_DISH * 100), roundi(OrderManager.SPEND_PER_DISH * 100)], 16, "regular", Pal.UI_INK_SOFT)
+	why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_content.add_child(why)
+	if extra > 0:
+		_content.add_child(_info_line("Right now: +%d%% guests, +%d%% on every bill." % [roundi(OrderManager.APPEAL_PER_DISH * 100 * extra), roundi(OrderManager.SPEND_PER_DISH * 100 * extra)], Pal.UI_INK))
+	var resting: Array[StringName] = []
+	var to_learn: Array[StringName] = []
+	for id in om.all_dishes():
+		if om.is_active(id):
+			continue
+		if om.is_learned(id):
+			resting.push_back(id)
+		else:
+			to_learn.push_back(id)
+	for course in RecipeManager.COURSE_ORDER:
+		var first := true
+		for id in om.active:
+			var r := Content.recipe(id)
+			if r == null or r.course != course:
+				continue
+			if first:
+				_content.add_child(UITheme.heading(RecipeManager.course_name(course) + "s", 20, Pal.UI_INK))
+				first = false
+			_dish_row(r, "on")
+	if not resting.is_empty():
+		_content.add_child(UITheme.heading("Learned, not on the menu", 20, Pal.UI_INK))
+		for id in resting:
+			_dish_row(Content.recipe(id), "resting")
+	if not to_learn.is_empty():
+		_content.add_child(UITheme.heading("Cookbook: dishes to learn", 22, Pal.UI_ACCENT))
+		for id in to_learn:
+			_dish_row(Content.recipe(id), "learn")
+	_content.add_child(UITheme.heading("Out of stock? Cross it off", 22, Pal.UI_ACCENT))
 	var hint := UITheme.label("Out of something? Cross it off and guests stop ordering it (dishes that need it come off the menu; it's left off as an extra). Guests who wanted it are a little disappointed, but that beats waiting for food that never comes.", 16, "regular", Pal.UI_INK_SOFT)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_content.add_child(hint)
+	_build_menu_board()
+
+
+func _on_menu_changed() -> void:
+	if visible and _tab == "menu":
+		_refresh_later_tab("menu")
+
+
+## One dish in the Menu tab. `state`: "on" (on the menu), "resting"
+## (learned, off the menu) or "learn" (in the cookbook).
+func _dish_row(r: RecipeDef, state: String) -> void:
+	var w := hud.world
+	var om := w.orders
+	var id: StringName = r.id
+	var b: Button
+	match state:
+		"on":
+			if om.is_starter(id):
+				b = UITheme.button("Starter dish", func(): pass)
+				b.disabled = true
+			else:
+				b = UITheme.button("On the menu · take off", func():
+					Net.request("menu_dish", [String(id), false])
+					_refresh_later_tab("menu"))
+				var off_why := om.menu_lock_reason(id, false)
+				b.disabled = off_why != ""
+				if off_why != "":
+					b.tooltip_text = off_why
+		"resting":
+			var on_why := om.menu_lock_reason(id, true)
+			b = UITheme.button("Put on the menu" if on_why == "" else on_why, func():
+				Net.request("menu_dish", [String(id), true])
+				_refresh_later_tab("menu"))
+			b.disabled = on_why != ""
+		_:
+			var lw := om.learn_lock_reason(id)
+			b = _buy_button("Learn", r.learn_price, func():
+				Net.request("learn_dish", [String(id)])
+				_refresh_later_tab("menu"), lw == "")
+			if lw != "" and lw != "Not enough money":
+				b.text = lw
+				b.set_meta(&"locked", true)
+	b.custom_minimum_size = Vector2(250, 0)
+	var info := VBoxContainer.new()
+	info.add_theme_constant_override("separation", 0)
+	var parts := []
+	for c in r.required:
+		var n := Content.display_name(c).to_lower()
+		if not parts.has(n):
+			parts.push_back(n)
+	var line := "%s · %s" % [RecipeManager.course_name(r.course), ", ".join(parts)]
+	if not r.optional.is_empty():
+		var ex := []
+		for c in r.optional:
+			ex.push_back(Content.display_name(c).to_lower())
+		line += " (extra: %s)" % ", ".join(ex)
+	info.add_child(_info_line(line, Pal.UI_INK))
+	if not r.needs.is_empty():
+		var have := []
+		var missing := []
+		for fid in r.needs:
+			var fd := Content.fixture(fid)
+			if fd == null:
+				continue
+			if w.grid.fixtures_of(fid).is_empty():
+				missing.push_back(fd.display_name)
+			else:
+				have.push_back(fd.display_name)
+		if not missing.is_empty():
+			info.add_child(_info_line("Needs: %s (buy under Equipment)" % ", ".join(missing), Pal.UI_BAD if state == "on" else Pal.UI_INK_SOFT))
+		elif not have.is_empty():
+			info.add_child(_info_line("Made with: %s (you have it)" % ", ".join(have), Pal.UI_INK_SOFT))
+	var desc := r.description if r.description != "" else " · ".join(r.prep_steps)
+	_row("recipe:%s" % id, "%s  %s" % [r.display_name, GameConst.money(r.price)], desc, b, info)
+
+
+## The menu board: cross ingredients off so guests stop ordering them.
+func _build_menu_board() -> void:
+	var w := hud.world
 	for ing in Content.menu_ingredients(w.format):
 		var id: StringName = ing
 		var off := w.orders.is_struck(id)
 		var uses := []
-		for rid in w.format.menu:
+		for rid in RecipeManager.menu_ids(w.format):
 			var r := Content.recipe(rid)
 			if r == null:
 				continue

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/appliances/soup_pot.tscn" id="1_xjc58"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_2rcxh"]
+
+[resource]
+script = ExtResource("2_2rcxh")
+id = &"soup_pot"
+display_name = "Soup Pot"
+scene = ExtResource("1_xjc58")
+price = 120.0
+model = &"soup_pot"
+can_break = true
+powered = true
+collision_height = 1.1
+description = "Tomatoes and milk make four bowls of soup. It heats by itself: hold USE to stir when it bubbles, or it boils over."

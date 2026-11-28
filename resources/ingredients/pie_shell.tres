@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_ahxyg"]
+
+[resource]
+script = ExtResource("1_ahxyg")
+id = &"pie_shell"
+display_name = "Pie Shell"
+model = &"pie_shell"
+color = Color(0.9529412, 0.8745098, 0.6901961, 1)
+tags = PackedStringArray("pastry")
+fill_with = Array[StringName]([&"apple_sliced", &"apple_sliced"])
+fill_into = &"apple_pie"
+description = "A pastry case in its tin. Fill it with two portions of sliced apple, then bake it whole."

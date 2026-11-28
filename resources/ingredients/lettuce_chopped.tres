@@ -11,5 +11,26 @@ color = Color(0.42352942, 0.7607843, 0.2901961, 1)
 tags = PackedStringArray("plateable", "prepared", "veg")
 unit_cost = 0.75
 plate_layer = 2
+plate_style = &"salad"
+plate_rank = 10
+plating = {
+"burger": {
+"height": 0.025,
+"order": 3,
+"pos": Vector3(0, -0.01, 0),
+"scale": Vector3(1.25, 0.5, 1.25)
+},
+"salad": {
+"height": 0.04,
+"order": 0,
+"scale": 1.35
+},
+"sandwich": {
+"height": 0.02,
+"order": 0,
+"pos": Vector3(0, -0.006, 0),
+"scale": Vector3(0.95, 0.45, 0.95)
+}
+}
 perishable = true
 spoil_seconds = 360.0

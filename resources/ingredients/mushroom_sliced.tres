@@ -11,3 +11,11 @@ color = Color(0.84705883, 0.78431374, 0.65882355, 1)
 tags = PackedStringArray("plateable", "prepared", "veg")
 unit_cost = 0.4
 plate_layer = 3
+plating = {
+"pizza": {
+"model": "pizza_mushrooms",
+"order": 4,
+"tint": "dough",
+"yaw": 0.4
+}
+}

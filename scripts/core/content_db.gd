@@ -172,9 +172,9 @@ func base_ingredient(id: StringName) -> StringName:
 func base_ingredients(id: StringName) -> Array[StringName]:
 	for other in items.values():
 		var b := other as ItemDef
-		if b.portion_item == id and b.portions > 0 and not b.mixed_from.is_empty():
+		if b.portion_item == id and b.portions > 0 and not b.ingredients().is_empty():   # hook: C1
 			var out: Array[StringName] = []
-			for m in b.mixed_from:
+			for m in b.ingredients():   # hook: C1 (station batches)
 				for raw in base_ingredients(m):
 					if not out.has(raw):
 						out.push_back(raw)
@@ -185,7 +185,7 @@ func base_ingredients(id: StringName) -> Array[StringName]:
 ## Raw ingredients used by a format's menu, in menu order (menu board rows).
 func menu_ingredients(format: RestaurantFormatDef) -> Array[StringName]:
 	var out: Array[StringName] = []
-	for rid in format.menu:
+	for rid in RecipeManager.menu_ids(format):   # hook: C1 (the chosen menu)
 		var r := recipe(rid)
 		if r == null:
 			continue
@@ -199,7 +199,7 @@ func menu_ingredients(format: RestaurantFormatDef) -> Array[StringName]:
 ## Recipes on the menu of a format, sorted by price.
 func menu_for(format: RestaurantFormatDef, day: int) -> Array[RecipeDef]:
 	var out: Array[RecipeDef] = []
-	for id in format.menu:
+	for id in RecipeManager.menu_ids(format):   # hook: C1 (the chosen menu)
 		var r: RecipeDef = recipes.get(id)
 		if r and r.unlock_day <= day:
 			out.push_back(r)
@@ -212,9 +212,11 @@ func supplies_for(format: RestaurantFormatDef) -> Array:
 	if format == null or format.supplies.is_empty():
 		return sorted_values(supplies)
 	var out := []
+	# The running restaurant only buys what today's menu uses. # hook: C1
+	var need := menu_ingredients(format) if format.id == RecipeManager.menu_format else ([] as Array[StringName])   # hook: C1
 	for id in format.supplies:
 		var s: SupplyDef = supplies.get(id)
-		if s:
+		if s and (need.is_empty() or need.has(s.item_id)):   # hook: C1
 			out.push_back(s)
 	out.sort_custom(func(a, b): return String(a.id) < String(b.id))
 	return out

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_8hi78"]
+
+[resource]
+script = ExtResource("1_8hi78")
+id = &"milkshake"
+display_name = "Milkshake"
+model = &"milkshake"
+color = Color(0.95686275, 0.7764706, 0.8156863, 1)
+tags = PackedStringArray("plateable")
+unit_cost = 0.45
+mug_rank = 30
+vessel = &"shake_glass"

@@ -13,5 +13,4 @@ price = 11.0
 menu_weight = 1.3
 eat_time = 12.0
 icon_color = Color(0.9019608, 0.6627451, 0.33333334, 1)
-plating = "burger"
 prep_steps = PackedStringArray("Grill a patty until medium", "Put a bun on a plate", "Add the patty", "(Optional) add lettuce or tomato")

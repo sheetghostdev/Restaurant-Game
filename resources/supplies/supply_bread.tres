@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_g3gk0"]
+
+[resource]
+script = ExtResource("1_g3gk0")
+id = &"supply_bread"
+display_name = "Sliced Bread"
+item_id = &"bread"
+quantity = 16
+price = 3.5
+container = "carton"
+default_order = 0
+description = "16 slices of bread."

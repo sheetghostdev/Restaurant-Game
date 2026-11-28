@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/recipe_def.gd" id="1_ihp2m"]
+
+[resource]
+script = ExtResource("1_ihp2m")
+id = &"apple_pie"
+display_name = "Apple Pie"
+short_name = "Pie"
+required = Array[StringName]([&"pie_slice"])
+optional = Array[StringName]([&"ice_cream"])
+price = 7.0
+extra_price = 2.0
+menu_weight = 1.1
+eat_time = 9.0
+unlock_day = 3
+icon_color = Color(0.8509804, 0.6039216, 0.33333334, 1)
+prep_steps = PackedStringArray("Slice apples on a cutting board", "Fill a pie shell with two portions of apple", "Bake the whole pie until golden", "Cut it into six on a dessert stand", "Serve a slice (optional scoop of ice cream)")
+description = "One pie makes six slices. Add a scoop of ice cream if they ask."
+course = "dessert"
+learn_price = 140.0
+needs = Array[StringName]([&"oven", &"dessert_stand"])

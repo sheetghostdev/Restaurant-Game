@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_saosf"]
+
+[resource]
+script = ExtResource("1_saosf")
+id = &"supply_berries"
+display_name = "Berries"
+item_id = &"berries"
+price = 6.0
+container = "crate_cold"
+needs_cold = true
+default_order = 0
+description = "10 punnets of berries. Keep cold."

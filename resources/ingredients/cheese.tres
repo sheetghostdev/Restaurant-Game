@@ -11,6 +11,23 @@ color = Color(0.9490196, 0.7882353, 0.29803923, 1)
 tags = PackedStringArray("plateable", "dairy")
 unit_cost = 0.6
 plate_layer = 2
+plating = {
+"burger": {
+"height": 0.016,
+"order": 2
+},
+"pizza": {
+"height": 0.006,
+"model": "pizza_cheese",
+"order": 2,
+"tint": "dough"
+},
+"sandwich": {
+"height": 0.012,
+"order": 0,
+"scale": 0.75
+}
+}
 perishable = true
 spoil_seconds = 540.0
 description = "Goes on every pizza. Keep it in the fridge."

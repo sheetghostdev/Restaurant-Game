@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/recipe_def.gd" id="1_u2bp7"]
+
+[resource]
+script = ExtResource("1_u2bp7")
+id = &"sundae"
+display_name = "Ice Cream Sundae"
+short_name = "Sundae"
+required = Array[StringName]([&"ice_cream", &"fudge"])
+price = 8.0
+eat_time = 8.0
+icon_color = Color(0.9647059, 0.90588236, 0.78431374, 1)
+prep_steps = PackedStringArray("Hold USE at the ice cream freezer to scoop onto a plate", "Add fudge sauce", "Serve it before it melts")
+description = "Ice cream melts in under a minute out of the freezer."
+course = "dessert"
+learn_price = 80.0
+needs = Array[StringName]([&"ice_cream_freezer"])

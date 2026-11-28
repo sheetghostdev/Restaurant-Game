@@ -50,6 +50,8 @@ the same numbers. Stats are never saved.
 | `track_rough` | mul | rough track topples dish stacks of 3+ | `PlaceHazards._rattle` | Sprung Bogies (×0.4, then none) |
 | `gravity_drift` | mul | a gravity hiccup drifts loose floor items up to 2.2 m | `PlaceHazards._start_drift` | Magnetic Floor Plates (×0.35, then none) |
 | `flare_pause` | mul | a solar flare stops planters and the printer for 16 s | `PlaceHazards.halts` | Flare Shielding (×0.4, then none) |
+| `menu_appeal` | mul | `CustomerManager.expected_groups` (the day's guests) | `expected_groups` (`# hook: C1`) | the menu: +6% per dish on it beyond the starters (`OrderManager`, source `menu:cookbook`; see `docs/dev/MENUS.md`) |
+| `menu_spend` | mul | every dish's price × archetype spend | `CustomerGroup.serve` | the menu: +3% per dish beyond the starters (same source) |
 
 Not routed through stats yet: the Morning Paper's day effects
 (`DayManager.rep_mult()`, `tips_mult()`, `equip_mult()`) stay in `DayManager`

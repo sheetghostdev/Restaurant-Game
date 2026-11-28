@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_dvarf"]
+
+[resource]
+script = ExtResource("1_dvarf")
+id = &"apple_sliced"
+display_name = "Sliced Apple"
+model = &"apple_sliced"
+color = Color(0.9490196, 0.8862745, 0.6901961, 1)
+tags = PackedStringArray("prepared", "fruit")
+unit_cost = 0.35
+description = "Pie filling: two of these fill a pie shell."

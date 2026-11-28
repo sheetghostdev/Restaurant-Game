@@ -11,5 +11,5 @@ required = Array[StringName]([&"fries"])
 price = 5.0
 eat_time = 8.0
 icon_color = Color(0.9490196, 0.75686276, 0.30588236, 1)
-plating = "fries"
 prep_steps = PackedStringArray("Cut a potato on the cutting board", "Fry until crispy", "Plate it")
+course = "starter"

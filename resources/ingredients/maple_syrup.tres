@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_ue71t"]
+
+[resource]
+script = ExtResource("1_ue71t")
+id = &"maple_syrup"
+display_name = "Maple Syrup"
+model = &"maple_syrup"
+color = Color(0.72156864, 0.45490196, 0.16470589, 1)
+tags = PackedStringArray("plateable")
+unit_cost = 0.2
+plating = {
+"waffle": {
+"model": "syrup_pour",
+"order": 1
+}
+}
+description = "Poured over a waffle, if the guest wants it."

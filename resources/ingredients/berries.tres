@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_5jpdk"]
+
+[resource]
+script = ExtResource("1_5jpdk")
+id = &"berries"
+display_name = "Berries"
+model = &"berries"
+color = Color(0.47843137, 0.22745098, 0.5411765, 1)
+tags = PackedStringArray("plateable", "fruit")
+unit_cost = 0.45
+plating = {
+"cake": {
+"model": "berry_topping",
+"order": 1,
+"pos": Vector3(-0.03, 0, -0.01)
+},
+"glass": {
+"height": 0.028,
+"model": "berry_layer"
+}
+}
+perishable = true
+spoil_seconds = 480.0
+description = "For smoothies, parfaits and on top of cheesecake. Keep cold."
