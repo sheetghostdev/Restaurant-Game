@@ -137,7 +137,7 @@ func _launch(continue_save: bool, setup := {}) -> void:
 		if not Content.locations.has(loc):
 			loc = &"main_street"
 		w.start_new(loc, fmt, String(setup.get("name", "")), tour)
-	w.add_local_player(Inputs.KB_A)
+	w.add_local_player(Inputs.take_primary_device())   # hook: F3 (any device can be player one)
 	if "--coop-test" in OS.get_cmdline_user_args():
 		w.add_local_player(Inputs.KB_B)
 
@@ -151,7 +151,7 @@ func start_next_leg() -> void:
 	var setup := {"format": String(world.format.id), "name": world.restaurant_name, "tour": t}
 	var devices := []
 	for p in world.players():
-		if p.is_local() and p.device != Inputs.KB_A:
+		if p.is_local() and p.device != Inputs.p1_device:   # hook: F3
 			devices.push_back(p.device)
 	_launch(false, setup)
 	for dev in devices:

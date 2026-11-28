@@ -160,7 +160,8 @@ func popup_text(pos: Vector3, text: String, color := Color.WHITE, local := false
 	_relay(&"popup_text", [pos, text, color], local)
 
 
-func ping(pos: Vector3, color: Color, local := false) -> void:
+## `label` (hook: F3) names what was pinged, in the pinger's colour.
+func ping(pos: Vector3, color: Color, label := "", local := false) -> void:
 	if world == null:
 		return
 	var root := Node3D.new()
@@ -170,6 +171,20 @@ func ping(pos: Vector3, color: Color, local := false) -> void:
 	m.material_override = Models.mat_unshaded(color)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(m)
+	if label != "":   # hook: F3
+		var l := Label3D.new()
+		l.text = label
+		l.font = load("res://art/fonts/Rubik-Bold.ttf")
+		l.font_size = 40
+		l.pixel_size = 0.0042
+		l.modulate = color.lightened(0.15)
+		l.outline_size = 12
+		l.outline_modulate = Color(0.12, 0.1, 0.09, 0.9)
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.no_depth_test = true
+		l.render_priority = 5
+		l.position = Vector3(0, 0.55, 0)
+		root.add_child(l)
 	var ring := MeshInstance3D.new()
 	ring.mesh = Models.mesh(&"ring")
 	ring.material_override = Models.mat_unshaded(Color(color.r, color.g, color.b, 0.8), true)
@@ -186,4 +201,4 @@ func ping(pos: Vector3, color: Color, local := false) -> void:
 	tw2.tween_callback(root.queue_free)
 	Audio.play_at(&"ping", pos, -4.0, 1.0, true)
 	Events.ping.emit(pos, color)
-	_relay(&"ping", [pos, color], local)
+	_relay(&"ping", [pos, color, label], local)   # hook: F3 (label)

@@ -295,6 +295,9 @@ func add_remote_player(peer_id: int, pname: String) -> PlayerCharacter:
 
 
 func _on_join_requested(device: int) -> void:
+	if _started and not Net.is_authority() and hud and not hud.is_modal_open():
+		Inputs.request_online_join(device)   # hook: F3 (couch partners online: Net.request_extra_player)
+		return
 	if not _started or not Net.is_authority() or hud == null or hud.is_modal_open():
 		return
 	if players().size() >= GameConst.MAX_PLAYERS:
