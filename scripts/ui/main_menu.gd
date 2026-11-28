@@ -22,6 +22,7 @@ var _preview_key := ""
 
 func _ready() -> void:
 	add_child(IconRenderer.new())
+	_pick_active_slot()
 	var m := Saves.meta() if Saves.has_save() else {}
 	_build_backdrop(StringName(m.get("location", "main_street")), StringName(m.get("format", "diner")))
 	_build_ui()
@@ -207,24 +208,35 @@ func _build_ui() -> void:
 	_new_panel.set_meta(&"shade", shade)
 
 
+var _slot_detail: Label
+
+
 func refresh() -> void:
 	for c in _buttons.get_children():
 		c.queue_free()
 	_confirm_new = false
+	_pick_active_slot()
+	var first: Control = null
+	var first_detail := ""
+	for info in Saves.list_slots():
+		var row := _slot_row(info)
+		_buttons.add_child(row)
+		if first == null or info["slot"] == Saves.active_slot:
+			first = row.get_child(0) as Control
+			first_detail = _slot_detail_text(info)
+	_slot_detail = UITheme.label(first_detail, 16, "bold", Pal.UI_PAPER)
+	_slot_detail.add_theme_constant_override("outline_size", 6)
+	_slot_detail.add_theme_color_override("font_outline_color", Pal.UI_INK)
+	_buttons.add_child(_slot_detail)
+	_buttons.add_child(UITheme.button("New Restaurant", func():
+		var free := Saves.first_empty_slot()
+		if free == "":
+			set_status("All %d slots are in use. Delete one first, or pick a slot to play." % Saves.slots.size())
+			Audio.play_ui(&"error")
+			return
+		Saves.active_slot = free
+		_new_game(), 24))
 	var has_save: bool = Saves.has_save()
-	if has_save:
-		var m := Saves.meta()
-		var where: LocationDef = Content.locations.get(StringName(m.get("location", "main_street")))
-		var label := "Continue — %s, Day %d (%s)" % [String(m.get("name", "Restaurant")), int(m.get("day", 1)), GameConst.money(m.get("money", 0.0))]
-		var t: Dictionary = m.get("tour", {})
-		if not t.is_empty():
-			label = "Continue Tour — %s, %s day %d" % [String(m.get("name", "Restaurant")), Tour.place_name(Tour.location(t)), int(m.get("day", 1))]
-		var cont := UITheme.button(label, func(): main.start_offline(true), 24)
-		if where:
-			cont.tooltip_text = where.display_name
-		_buttons.add_child(cont)
-	var new_btn := UITheme.button("New Restaurant", func(): _new_game(), 24)
-	_buttons.add_child(new_btn)
 	if has_save:
 		_buttons.add_child(UITheme.button("Host Online (this restaurant)", func(): main.start_host(), 22))
 	else:
@@ -237,7 +249,111 @@ func refresh() -> void:
 		var card: Control = _settings.get_meta(&"card")
 		card.visible = not card.visible, 22))
 	_buttons.add_child(UITheme.button("Quit", func(): get_tree().quit(), 22))
-	(_buttons.get_child(0) as Button).grab_focus.call_deferred()
+	first.grab_focus.call_deferred()
+
+
+## The player's slots: the title screen opens the one played last. (Tests
+## that redirect saves to their own slot are left alone.)
+func _pick_active_slot() -> void:
+	if Saves.active_slot in Saves.slots and not Saves.has_save():
+		var latest := Saves.latest_slot()
+		Saves.active_slot = latest if latest != "" else Saves.DEFAULT_SLOT
+
+
+const PHASE_LABELS := {"morning": "morning", "results": "end of day", "evening": "evening"}
+
+## The focused slot's details, on one line under the slot list.
+func _slot_detail_text(info: Dictionary) -> String:
+	match String(info["status"]):
+		Saves.ST_NONE:
+			return "An empty slot."
+		Saves.ST_OK, Saves.ST_BACKUP:
+			var t: Dictionary = info["tour"]
+			var mode := "Career" if t.is_empty() else "Franchise Tour, leg %d of %d" % [Tour.leg(t) + 1, Tour.LEGS.size()]
+			var out := "%s · %s · %s · %.1f stars" % [String(info["place"]), String(info["type"]), mode, float(info["stars"])]
+			if String(info["saved_at"]) != "":
+				out += " · saved %s" % String(info["saved_at"]).replace("T", " ").substr(0, 16)
+			if info["status"] == Saves.ST_BACKUP:
+				out += "\nIts latest save is damaged: an earlier copy will load."
+			return out
+	return String(info["message"])
+
+
+func _show_slot_detail(text: String) -> void:
+	if is_instance_valid(_slot_detail):
+		_slot_detail.text = text
+
+
+## One slot: play (or start) it, copy it to a free slot, delete it.
+func _slot_row(info: Dictionary) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var slot := String(info["slot"])
+	var n := int(info["index"])
+	var status := String(info["status"])
+	var text := ""
+	var play: Callable
+	match status:
+		Saves.ST_NONE:
+			text = "Slot %d — empty: start a new restaurant" % n
+			play = func():
+				Saves.active_slot = slot
+				_new_game()
+		Saves.ST_OK, Saves.ST_BACKUP:
+			var when := "Day %d" % int(info["day"])
+			if String(info["phase"]) != "morning":
+				when += ", %s" % PHASE_LABELS.get(String(info["phase"]), "")
+			text = "Slot %d — %s · %s · %s" % [n, String(info["name"]), when, GameConst.money(float(info["money"]))]
+			play = func():
+				Saves.active_slot = slot
+				main.start_offline(true)
+		_:
+			var label := "damaged, can't be opened"
+			if status == Saves.ST_TOO_NEW:
+				label = "%s: needs a newer version of the game" % String(info["name"])
+			elif status == Saves.ST_UNPLAYABLE:
+				label = "%s: can't be opened by this version" % String(info["name"])
+			text = "Slot %d — %s" % [n, label]
+			var why := String(info["message"])
+			play = func():
+				set_status(why)
+				Audio.play_ui(&"error")
+	var b := UITheme.button(text, play, 18)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var detail := _slot_detail_text(info)
+	b.tooltip_text = detail
+	b.focus_entered.connect(func(): _show_slot_detail(detail))
+	b.mouse_entered.connect(func(): _show_slot_detail(detail))
+	row.add_child(b)
+	if status in [Saves.ST_OK, Saves.ST_BACKUP]:
+		row.add_child(UITheme.button("Copy", func():
+			var to := Saves.first_empty_slot()
+			if to == "":
+				set_status("No empty slot to copy into. Delete one first.")
+				Audio.play_ui(&"error")
+			elif Saves.copy_slot(slot, to):
+				set_status("Copied slot %d to slot %d." % [n, Saves.slots.find(to) + 1])
+				refresh()
+			else:
+				set_status("Could not copy that save."), 16))
+	if status != Saves.ST_NONE:
+		var del := UITheme.button("Delete", func(): pass, 16)
+		del.pressed.connect(func():
+			if not del.has_meta(&"armed"):
+				del.set_meta(&"armed", true)
+				del.text = "Sure?"
+				set_status("Press \"Sure?\" to delete slot %d for good." % n)
+				return
+			Saves.delete(slot)
+			set_status("Slot %d deleted." % n)
+			refresh())
+		del.focus_exited.connect(func():
+			if is_instance_valid(del) and del.has_meta(&"armed"):
+				del.remove_meta(&"armed")
+				del.text = "Delete")
+		row.add_child(del)
+	return row
 
 
 func _new_game() -> void:

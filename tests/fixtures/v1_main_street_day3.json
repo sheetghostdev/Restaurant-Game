@@ -1,0 +1,1080 @@
+{
+	"build": {
+		"upgrades": {}
+	},
+	"day": {
+		"day": 3,
+		"paper": {
+			"offers": [
+				{
+					"fx": {
+						"cash": 60.0
+					},
+					"id": "ad",
+					"kind": "Local",
+					"text": "The paper pays $60 to put an ad in your window. An ordinary day otherwise.",
+					"title": "Advertise with us"
+				},
+				{
+					"fx": {
+						"equip_mult": 0.7
+					},
+					"id": "clearance",
+					"kind": "Deal",
+					"text": "Equipment is 30% off until tomorrow morning: a good day to build.",
+					"title": "Supplier clearance"
+				},
+				{
+					"fx": {
+						"price": 1.25,
+						"recipe": "salad",
+						"weight": 3.0
+					},
+					"icon": "recipe:salad",
+					"id": "craze",
+					"kind": "Trend",
+					"text": "Everybody wants garden salad: ordered three times as often, and it sells for 25% more.",
+					"title": "Garden Salad craze"
+				}
+			],
+			"pick": -1
+		},
+		"today": {}
+	},
+	"deliveries": {
+		"auto": [],
+		"order": {},
+		"pending": [
+			{
+				"items": [
+					{
+						"supply": "supply_beef"
+					},
+					{
+						"supply": "supply_beef"
+					}
+				],
+				"label": "Morning delivery",
+				"vehicle": "truck"
+			},
+			{
+				"items": [
+					{
+						"supply": "supply_beef"
+					},
+					{
+						"supply": "supply_beef"
+					}
+				],
+				"label": "Morning delivery",
+				"vehicle": "truck"
+			},
+			{
+				"items": [
+					{
+						"supply": "supply_beef"
+					},
+					{
+						"supply": "supply_buns"
+					},
+					{
+						"supply": "supply_coffee"
+					},
+					{
+						"supply": "supply_lettuce"
+					},
+					{
+						"supply": "supply_potatoes"
+					},
+					{
+						"supply": "supply_tomatoes"
+					}
+				],
+				"label": "Delivery",
+				"vehicle": "truck"
+			}
+		]
+	},
+	"economy": {
+		"lifetime": 0.0,
+		"money": 178.0,
+		"reputation": 1.0
+	},
+	"entities": [
+		{
+			"def": "table",
+			"id": 1,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					1,
+					2
+				],
+				"rot": 0
+			},
+			"st": {
+				"SeatingTable": {
+					"n": 1
+				}
+			}
+		},
+		{
+			"def": "table",
+			"id": 2,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					2,
+					2
+				],
+				"rot": 0
+			},
+			"st": {
+				"SeatingTable": {
+					"n": 1
+				}
+			}
+		},
+		{
+			"def": "table",
+			"id": 3,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					5,
+					2
+				],
+				"rot": 0
+			},
+			"st": {
+				"SeatingTable": {
+					"n": 2
+				}
+			}
+		},
+		{
+			"def": "table",
+			"id": 4,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					6,
+					2
+				],
+				"rot": 0
+			},
+			"st": {
+				"SeatingTable": {
+					"n": 2
+				}
+			}
+		},
+		{
+			"def": "table",
+			"id": 5,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					1,
+					6
+				],
+				"rot": 0
+			},
+			"st": {
+				"SeatingTable": {
+					"n": 3
+				}
+			}
+		},
+		{
+			"def": "table",
+			"id": 6,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					2,
+					6
+				],
+				"rot": 0
+			},
+			"st": {
+				"SeatingTable": {
+					"n": 3
+				}
+			}
+		},
+		{
+			"def": "table",
+			"id": 7,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					5,
+					6
+				],
+				"rot": 0
+			},
+			"st": {
+				"SeatingTable": {
+					"n": 4
+				}
+			}
+		},
+		{
+			"def": "table",
+			"id": 8,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					6,
+					6
+				],
+				"rot": 0
+			},
+			"st": {
+				"SeatingTable": {
+					"n": 4
+				}
+			}
+		},
+		{
+			"def": "open_sign",
+			"id": 9,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					3,
+					8
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "register",
+			"id": 10,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					5,
+					8
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "plant_pot",
+			"id": 11,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					0,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "plant_pot",
+			"id": 12,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					8,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "plant_pot",
+			"id": 13,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					0,
+					8
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "counter",
+			"id": 14,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					9,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "counter",
+			"id": 15,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					14,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "fridge",
+			"id": 16,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					15,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "fridge",
+			"id": 17,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					15,
+					1
+				],
+				"rot": 3
+			},
+			"st": {}
+		},
+		{
+			"def": "pass_counter",
+			"id": 18,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					9,
+					1
+				],
+				"rot": 1
+			},
+			"st": {}
+		},
+		{
+			"def": "mug_rack",
+			"id": 19,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					9,
+					5
+				],
+				"rot": 1
+			},
+			"st": {
+				"DishRack": {
+					"n": 6
+				}
+			}
+		},
+		{
+			"def": "plate_rack",
+			"id": 20,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					9,
+					7
+				],
+				"rot": 1
+			},
+			"st": {
+				"DishRack": {
+					"n": 8
+				}
+			}
+		},
+		{
+			"def": "counter",
+			"id": 21,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					9,
+					8
+				],
+				"rot": 1
+			},
+			"st": {}
+		},
+		{
+			"def": "counter",
+			"id": 22,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					10,
+					8
+				],
+				"rot": 2
+			},
+			"st": {}
+		},
+		{
+			"def": "sink",
+			"id": 23,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					11,
+					8
+				],
+				"rot": 2
+			},
+			"st": {
+				"Sink": {
+					"cm": 0,
+					"cp": 0,
+					"dm": 0,
+					"dp": 0,
+					"pr": 0.0,
+					"w": false
+				}
+			}
+		},
+		{
+			"def": "counter",
+			"id": 24,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					12,
+					8
+				],
+				"rot": 2
+			},
+			"st": {}
+		},
+		{
+			"def": "trash_bin",
+			"id": 25,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					13,
+					8
+				],
+				"rot": 2
+			},
+			"st": {
+				"TrashBin": {
+					"f": 0
+				}
+			}
+		},
+		{
+			"def": "counter",
+			"id": 26,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					14,
+					8
+				],
+				"rot": 2
+			},
+			"st": {}
+		},
+		{
+			"def": "extinguisher_station",
+			"id": 27,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					15,
+					6
+				],
+				"rot": 3
+			},
+			"st": {}
+		},
+		{
+			"def": "mop_station",
+			"id": 28,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					15,
+					7
+				],
+				"rot": 3
+			},
+			"st": {}
+		},
+		{
+			"def": "shelf",
+			"id": 29,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					16,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "shelf",
+			"id": 30,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					17,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "shelf",
+			"id": 31,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					18,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "shelf",
+			"id": 32,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					19,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "shelf",
+			"id": 33,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					16,
+					8
+				],
+				"rot": 2
+			},
+			"st": {}
+		},
+		{
+			"def": "shelf",
+			"id": 34,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					17,
+					8
+				],
+				"rot": 2
+			},
+			"st": {}
+		},
+		{
+			"def": "shelf",
+			"id": 35,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					18,
+					8
+				],
+				"rot": 2
+			},
+			"st": {}
+		},
+		{
+			"def": "terminal",
+			"id": 36,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					19,
+					8
+				],
+				"rot": 2
+			},
+			"st": {}
+		},
+		{
+			"def": "dumpster",
+			"id": 37,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					22,
+					8
+				],
+				"rot": 0
+			},
+			"st": {
+				"TrashBin": {
+					"f": 0
+				}
+			}
+		},
+		{
+			"def": "menu_board",
+			"id": 38,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					4,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "extinguisher",
+			"id": 39,
+			"k": "item",
+			"loc": {
+				"slot": [
+					27,
+					0
+				]
+			},
+			"st": {}
+		},
+		{
+			"def": "mop",
+			"id": 40,
+			"k": "item",
+			"loc": {
+				"slot": [
+					28,
+					0
+				]
+			},
+			"st": {}
+		},
+		{
+			"def": "grill",
+			"id": 41,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					10,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "grill",
+			"id": 42,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					11,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "counter",
+			"id": 43,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					12,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "fryer",
+			"id": 44,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					13,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "cutting_board",
+			"id": 45,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					11,
+					3
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "cutting_board",
+			"id": 46,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					12,
+					3
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "coffee_machine",
+			"id": 47,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					9,
+					4
+				],
+				"rot": 1
+			},
+			"st": {
+				"CoffeeBrewer": {
+					"b": 10
+				}
+			}
+		},
+		{
+			"def": "counter",
+			"id": 48,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					13,
+					3
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "crate",
+			"id": 49,
+			"k": "item",
+			"loc": {
+				"slot": [
+					29,
+					0
+				]
+			},
+			"st": {
+				"n": 6,
+				"su": "supply_potatoes"
+			}
+		},
+		{
+			"def": "crate",
+			"id": 50,
+			"k": "item",
+			"loc": {
+				"slot": [
+					30,
+					0
+				]
+			},
+			"st": {
+				"n": 8,
+				"su": "supply_buns"
+			}
+		},
+		{
+			"def": "crate",
+			"id": 51,
+			"k": "item",
+			"loc": {
+				"slot": [
+					31,
+					0
+				]
+			},
+			"st": {
+				"n": 4,
+				"sp": 3.9,
+				"su": "supply_tomatoes"
+			}
+		},
+		{
+			"def": "dining_annex",
+			"id": 52,
+			"k": "plot",
+			"loc": {
+				"pos": [
+					4.5,
+					0.0,
+					-2.5
+				],
+				"yaw": 0.0
+			},
+			"st": {}
+		},
+		{
+			"def": "kitchen_extension",
+			"id": 53,
+			"k": "plot",
+			"loc": {
+				"pos": [
+					12.5,
+					0.0,
+					-1.5
+				],
+				"yaw": 0.0
+			},
+			"st": {}
+		},
+		{
+			"def": "walk_in_cooler",
+			"id": 54,
+			"k": "plot",
+			"loc": {
+				"pos": [
+					18.0,
+					0.0,
+					-2.0
+				],
+				"yaw": 0.0
+			},
+			"st": {}
+		},
+		{
+			"def": "patio",
+			"id": 55,
+			"k": "plot",
+			"loc": {
+				"pos": [
+					-2.5,
+					0.0,
+					8.5
+				],
+				"yaw": 0.0
+			},
+			"st": {}
+		}
+	],
+	"layout": {
+		"built_expansions": [],
+		"delivery_zone": [
+			[
+				21,
+				3
+			],
+			[
+				22,
+				3
+			],
+			[
+				21,
+				4
+			],
+			[
+				22,
+				4
+			],
+			[
+				21,
+				5
+			],
+			[
+				22,
+				5
+			]
+		],
+		"front_door": [
+			4,
+			8,
+			4,
+			9
+		],
+		"lot": [
+			-6,
+			-7,
+			36,
+			22
+		],
+		"openings": [
+			[
+				8,
+				3,
+				9,
+				3,
+				"swing"
+			],
+			[
+				8,
+				6,
+				9,
+				6,
+				"swing"
+			],
+			[
+				15,
+				4,
+				16,
+				4,
+				"door"
+			],
+			[
+				19,
+				4,
+				20,
+				4,
+				"roller"
+			],
+			[
+				19,
+				5,
+				20,
+				5,
+				"roller"
+			]
+		],
+		"rooms": [
+			{
+				"id": "dining",
+				"rect": [
+					0,
+					0,
+					9,
+					9
+				],
+				"type": "dining"
+			},
+			{
+				"id": "kitchen",
+				"rect": [
+					9,
+					0,
+					7,
+					9
+				],
+				"type": "kitchen"
+			},
+			{
+				"id": "storage",
+				"rect": [
+					16,
+					0,
+					4,
+					9
+				],
+				"type": "storage"
+			},
+			{
+				"id": "loading",
+				"rect": [
+					20,
+					0,
+					4,
+					9
+				],
+				"type": "loading"
+			}
+		],
+		"street": {
+			"player_spawn": [
+				12.0,
+				5.0
+			],
+			"pole_sign": [
+				-2.3,
+				10.2
+			],
+			"queue": [
+				5.0,
+				9.0
+			],
+			"queue_dir": [
+				1.0,
+				0.0
+			],
+			"spawn_a": [
+				-5.0,
+				9.0
+			],
+			"spawn_b": [
+				29.0,
+				9.0
+			],
+			"staff_spawn": [
+				21.0,
+				7.0
+			],
+			"truck_path": [
+				[
+					34.0,
+					12.6
+				],
+				[
+					27.2,
+					12.6
+				],
+				[
+					27.2,
+					7.4
+				],
+				[
+					28.6,
+					4.6
+				],
+				[
+					25.7,
+					4.5
+				]
+			]
+		}
+	},
+	"menu": {
+		"struck": [
+			"bun"
+		]
+	},
+	"meta": {
+		"day": 3,
+		"format": "diner",
+		"location": "main_street",
+		"money": 178.0,
+		"name": "The Corner Diner",
+		"reputation": 1.0,
+		"saved_at": "2026-11-28T02:54:22",
+		"tour": {}
+	},
+	"staff": {},
+	"unlocks": [],
+	"version": 1
+}

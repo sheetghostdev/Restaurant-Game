@@ -33,8 +33,9 @@ func _ready() -> void:
 	v.add_child(_list)
 	_list.add_child(UITheme.button("Resume", close))
 	_list.add_child(UITheme.button("Save game", func():
-		Net.request("save")
-		Events.notify("Game saved", &"info")))
+		# Only at a safe point (morning, results, evening); mid-day it says
+		# that today will restart from this morning.
+		Saves.save_now(hud.world if hud else GameWorld.current)))
 	_list.add_child(UITheme.button("Recipe book", func():
 		close()
 		if hud:

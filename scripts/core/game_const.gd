@@ -17,7 +17,7 @@ const L_FLOOR_ITEM := 4
 const L_PLAYER := 8
 const L_NPC := 16
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2   ## 2: per-system sections, saved phase, slot metadata
 
 
 static func is_calm(phase: int) -> bool:

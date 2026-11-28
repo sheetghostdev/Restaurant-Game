@@ -40,6 +40,9 @@ var restaurant_name := "The Corner Diner"
 var tour := {}
 var theme_node: Node             ## Train timetable / space station extras, if any.
 var unlocks: Array[StringName] = []
+## Difficulty level the restaurant was started on (-1: not known yet; filled
+## in by its first save). Kept in the save's meta. # hook: F1
+var difficulty_started := -1
 var _next_id := 1
 var _layout := {}
 var _started := false
@@ -107,13 +110,21 @@ func start_new(location_id: StringName, format_id: StringName, name_text := "", 
 	_after_start()
 
 
-## Restores a restaurant from save data.
-func load_save(data: Dictionary) -> void:
+## Restores a restaurant from save data (already migrated and checked by
+## Saves.load_slot). Returns false, changing nothing, if its place or kind
+## of restaurant doesn't exist in this version.
+func load_save(data: Dictionary) -> bool:
 	var meta: Dictionary = data.get("meta", {})
-	location = Content.locations.get(StringName(meta.get("location", "main_street")))
-	format = Content.formats.get(StringName(meta.get("format", "diner")))
-	restaurant_name = meta.get("name", restaurant_name)
-	tour = meta.get("tour", {})
+	var loc: LocationDef = Content.locations.get(StringName(String(meta.get("location", "main_street"))))
+	var fmt: RestaurantFormatDef = Content.formats.get(StringName(String(meta.get("format", "diner"))))
+	if loc == null or fmt == null:
+		push_error("GameWorld: the save names a place or restaurant type this version doesn't have")
+		return false
+	location = loc
+	format = fmt
+	restaurant_name = String(meta.get("name", restaurant_name))
+	difficulty_started = int(meta.get("difficulty", -1))
+	tour = meta.get("tour", {}) if meta.get("tour") is Dictionary else {}
 	if not tour.is_empty():
 		replicator.publish(&"tour", tour)
 	RecipeManager.menu = format.menu.duplicate()
@@ -134,16 +145,32 @@ func load_save(data: Dictionary) -> void:
 			continue
 		if r.get("def", "") == "chair":
 			continue   # older saves: tables bring their own chairs now
-		spawn_entity(StringName(r["k"]), StringName(r.get("def", "")), r.get("st", {}), r.get("loc", {}), int(r.get("id", 0)))
-	economy.load_data(data.get("economy", {}))
-	deliveries.load_data(data.get("deliveries", {}))
-	staff.load_data(data.get("staff", {}))
-	build.load_data(data.get("build", {}))
-	orders.load_menu(data.get("menu", {}))
-	day.load_data(data.get("day", {}))
+		spawn_entity(StringName(r["k"]), StringName(String(r.get("def", ""))), r.get("st", {}), r.get("loc", {}), int(r.get("id", 0)))
+	var sections: Dictionary = data.get("systems", {}) if data.get("systems") is Dictionary else {}
+	for n in _saving_systems():
+		if n != day:
+			n.load_data(_section(sections, String(n.name)))
+	orders.load_menu(_section(data, "menu"))
+	# The day goes last: resuming a morning plans the day from everything else.
+	day.load_data(_section(sections, "Day"))
 	build.setup_plots()
 	_ensure_layout_fixtures()
 	_after_start()
+	return true
+
+
+## Systems that save: every node under Systems with save_data()/load_data(),
+## under its node name (contract 3.1). New systems join in with no edit here.
+func _saving_systems() -> Array[Node]:
+	var out: Array[Node] = []
+	for n in $Systems.get_children():
+		if n.has_method("save_data") and n.has_method("load_data"):
+			out.push_back(n)
+	return out
+
+
+static func _section(d: Dictionary, key: String) -> Dictionary:
+	return d[key] if d.get(key) is Dictionary else {}
 
 
 ## The kitchen depends on the kind of restaurant: the format names the
@@ -318,8 +345,7 @@ func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("zoom_out"):
 		camera.zoom_bias = clampf(camera.zoom_bias + 0.08, -0.35, 0.35)
 	if Input.is_action_just_pressed("quick_save") and Net.is_authority():
-		if Saves.save_game(self):
-			Events.notify("Game saved", &"info")
+		Saves.save_now(self)   # hook: F1 (refuses mid-day and says why)
 	_update_state_labels()
 
 
@@ -479,12 +505,22 @@ func make_save() -> Dictionary:
 			ents.push_back({"k": String(k), "id": id, "def": String(f.def_id), "st": f.get_state(), "loc": {"cell": [c.x, c.y], "rot": f.rot}})
 			continue
 		ents.push_back({"k": String(k), "id": id, "def": String(e.def_id), "st": e.get_state(), "loc": e.get_location()})
+	if difficulty_started < 0:
+		difficulty_started = Difficulty.level()
+	var systems := {}
+	for n in _saving_systems():
+		systems[String(n.name)] = n.save_data()
 	return {
 		"version": GameConst.SAVE_VERSION,
 		"meta": {
 			"name": restaurant_name,
 			"location": String(location.id) if location else "main_street",
 			"format": String(format.id) if format else "diner",
+			"place": location.display_name if location else "",
+			"type": format.display_name if format else "",
+			"mode": "career" if tour.is_empty() else "tour",
+			"difficulty": difficulty_started,
+			"phase": day.phase_key(),
 			"day": day.day,
 			"money": economy.money,
 			"reputation": economy.reputation,
@@ -493,12 +529,8 @@ func make_save() -> Dictionary:
 		},
 		"layout": grid.save_layout(),
 		"entities": ents,
-		"economy": economy.save_data(),
-		"deliveries": deliveries.save_data(),
-		"staff": staff.save_data(),
-		"build": build.save_data(),
+		"systems": systems,
 		"menu": orders.save_menu(),
-		"day": day.save_data(),
 		"unlocks": unlocks.map(func(u): return String(u)),
 	}
 

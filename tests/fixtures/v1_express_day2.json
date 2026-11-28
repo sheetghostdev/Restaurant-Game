@@ -1,0 +1,1101 @@
+{
+	"build": {
+		"upgrades": {}
+	},
+	"day": {
+		"day": 2,
+		"paper": {
+			"offers": [
+				{
+					"fx": {
+						"price": 1.25,
+						"recipe": "croissant",
+						"weight": 3.0
+					},
+					"icon": "recipe:croissant",
+					"id": "craze",
+					"kind": "Trend",
+					"text": "Everybody wants croissant: ordered three times as often, and it sells for 25% more.",
+					"title": "Croissant craze"
+				},
+				{
+					"fx": {
+						"drink_price": 1.3,
+						"drinks": 2.0
+					},
+					"id": "heat",
+					"kind": "Weather",
+					"text": "Everyone's thirsty: drinks are ordered twice as often and sell for 30% more.",
+					"title": "Heatwave!"
+				},
+				{
+					"fx": {
+						"critic": true,
+						"hour": 8,
+						"rep_mult": 2.0
+					},
+					"id": "critic",
+					"kind": "News",
+					"text": "Reviews count double today: every star you win or lose counts twice. And a critic is coming.",
+					"title": "Food critic in town"
+				}
+			],
+			"pick": -1
+		},
+		"today": {}
+	},
+	"deliveries": {
+		"auto": [],
+		"order": {},
+		"pending": []
+	},
+	"economy": {
+		"lifetime": 0.0,
+		"money": 250.0,
+		"reputation": 1.0
+	},
+	"entities": [
+		{
+			"def": "table",
+			"id": 1,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					2,
+					0
+				],
+				"rot": 0
+			},
+			"st": {
+				"SeatingTable": {
+					"n": 1
+				}
+			}
+		},
+		{
+			"def": "table",
+			"id": 2,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					2,
+					1
+				],
+				"rot": 0
+			},
+			"st": {
+				"SeatingTable": {
+					"n": 1
+				}
+			}
+		},
+		{
+			"def": "table",
+			"id": 3,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					2,
+					4
+				],
+				"rot": 0
+			},
+			"st": {
+				"SeatingTable": {
+					"n": 3
+				}
+			}
+		},
+		{
+			"def": "table",
+			"id": 4,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					2,
+					5
+				],
+				"rot": 0
+			},
+			"st": {
+				"SeatingTable": {
+					"n": 3
+				}
+			}
+		},
+		{
+			"def": "table",
+			"id": 5,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					6,
+					0
+				],
+				"rot": 0
+			},
+			"st": {
+				"SeatingTable": {
+					"n": 2
+				}
+			}
+		},
+		{
+			"def": "table",
+			"id": 6,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					6,
+					1
+				],
+				"rot": 0
+			},
+			"st": {
+				"SeatingTable": {
+					"n": 2
+				}
+			}
+		},
+		{
+			"def": "table",
+			"id": 7,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					6,
+					4
+				],
+				"rot": 0
+			},
+			"st": {
+				"SeatingTable": {
+					"n": 4
+				}
+			}
+		},
+		{
+			"def": "table",
+			"id": 8,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					6,
+					5
+				],
+				"rot": 0
+			},
+			"st": {
+				"SeatingTable": {
+					"n": 4
+				}
+			}
+		},
+		{
+			"def": "open_sign",
+			"id": 9,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					0,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "register",
+			"id": 10,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					0,
+					5
+				],
+				"rot": 2
+			},
+			"st": {}
+		},
+		{
+			"def": "menu_board",
+			"id": 11,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					4,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "plant_pot",
+			"id": 12,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					9,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "plant_pot",
+			"id": 13,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					9,
+					5
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "counter",
+			"id": 14,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					10,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "fridge",
+			"id": 15,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					15,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "fridge",
+			"id": 16,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					16,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "plate_rack",
+			"id": 17,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					10,
+					5
+				],
+				"rot": 2
+			},
+			"st": {
+				"DishRack": {
+					"n": 8
+				}
+			}
+		},
+		{
+			"def": "mug_rack",
+			"id": 18,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					11,
+					5
+				],
+				"rot": 2
+			},
+			"st": {
+				"DishRack": {
+					"n": 10
+				}
+			}
+		},
+		{
+			"def": "counter",
+			"id": 19,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					12,
+					5
+				],
+				"rot": 2
+			},
+			"st": {}
+		},
+		{
+			"def": "sink",
+			"id": 20,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					13,
+					5
+				],
+				"rot": 2
+			},
+			"st": {
+				"Sink": {
+					"cm": 0,
+					"cp": 0,
+					"dm": 0,
+					"dp": 0,
+					"pr": 0.0,
+					"w": false
+				}
+			}
+		},
+		{
+			"def": "counter",
+			"id": 21,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					14,
+					5
+				],
+				"rot": 2
+			},
+			"st": {}
+		},
+		{
+			"def": "trash_bin",
+			"id": 22,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					15,
+					5
+				],
+				"rot": 2
+			},
+			"st": {
+				"TrashBin": {
+					"f": 0
+				}
+			}
+		},
+		{
+			"def": "counter",
+			"id": 23,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					16,
+					5
+				],
+				"rot": 2
+			},
+			"st": {}
+		},
+		{
+			"def": "mop_station",
+			"id": 24,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					16,
+					3
+				],
+				"rot": 3
+			},
+			"st": {}
+		},
+		{
+			"def": "extinguisher_station",
+			"id": 25,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					16,
+					4
+				],
+				"rot": 3
+			},
+			"st": {}
+		},
+		{
+			"def": "shelf",
+			"id": 26,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					17,
+					5
+				],
+				"rot": 2
+			},
+			"st": {}
+		},
+		{
+			"def": "terminal",
+			"id": 27,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					20,
+					5
+				],
+				"rot": 2
+			},
+			"st": {}
+		},
+		{
+			"def": "dumpster",
+			"id": 28,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					20,
+					3
+				],
+				"rot": 3
+			},
+			"st": {
+				"TrashBin": {
+					"f": 0
+				}
+			}
+		},
+		{
+			"def": "extinguisher",
+			"id": 29,
+			"k": "item",
+			"loc": {
+				"slot": [
+					25,
+					0
+				]
+			},
+			"st": {}
+		},
+		{
+			"def": "mop",
+			"id": 30,
+			"k": "item",
+			"loc": {
+				"slot": [
+					24,
+					0
+				]
+			},
+			"st": {}
+		},
+		{
+			"def": "oven",
+			"id": 31,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					11,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "oven",
+			"id": 32,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					12,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "mixing_bowl",
+			"id": 33,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					13,
+					0
+				],
+				"rot": 0
+			},
+			"st": {}
+		},
+		{
+			"def": "coffee_machine",
+			"id": 34,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					14,
+					0
+				],
+				"rot": 0
+			},
+			"st": {
+				"CoffeeBrewer": {
+					"b": 10
+				}
+			}
+		},
+		{
+			"def": "counter",
+			"id": 35,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					12,
+					3
+				],
+				"rot": 2
+			},
+			"st": {}
+		},
+		{
+			"def": "counter",
+			"id": 36,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					13,
+					3
+				],
+				"rot": 2
+			},
+			"st": {}
+		},
+		{
+			"def": "coffee_machine",
+			"id": 37,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					11,
+					3
+				],
+				"rot": 2
+			},
+			"st": {
+				"CoffeeBrewer": {
+					"b": 10
+				}
+			}
+		},
+		{
+			"def": "counter",
+			"id": 38,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					14,
+					3
+				],
+				"rot": 2
+			},
+			"st": {}
+		},
+		{
+			"def": "crate",
+			"id": 39,
+			"k": "item",
+			"loc": {
+				"none": true
+			},
+			"st": {
+				"n": 6,
+				"su": "supply_croissants"
+			}
+		},
+		{
+			"def": "crate",
+			"id": 40,
+			"k": "item",
+			"loc": {
+				"none": true
+			},
+			"st": {
+				"n": 4,
+				"su": "supply_flour"
+			}
+		},
+		{
+			"def": "crate",
+			"id": 41,
+			"k": "item",
+			"loc": {
+				"none": true
+			},
+			"st": {
+				"n": 6,
+				"su": "supply_jam"
+			}
+		},
+		{
+			"def": "galley_through",
+			"id": 42,
+			"k": "plot",
+			"loc": {
+				"pos": [
+					19.0,
+					0.0,
+					3.0
+				],
+				"yaw": 0.0
+			},
+			"st": {}
+		},
+		{
+			"def": "crate",
+			"id": 50,
+			"k": "item",
+			"loc": {
+				"floor": [
+					18.5,
+					0.0,
+					2.5,
+					0.00872126501053572
+				]
+			},
+			"st": {
+				"n": 4,
+				"su": "supply_coffee"
+			}
+		},
+		{
+			"def": "crate",
+			"id": 51,
+			"k": "item",
+			"loc": {
+				"floor": [
+					19.5,
+					0.0,
+					2.5,
+					0.0647424161434174
+				]
+			},
+			"st": {
+				"n": 4,
+				"su": "supply_coffee"
+			}
+		},
+		{
+			"def": "crate",
+			"id": 52,
+			"k": "item",
+			"loc": {
+				"floor": [
+					18.5,
+					0.0,
+					3.5,
+					0.0584285445511341
+				]
+			},
+			"st": {
+				"n": 10,
+				"su": "supply_croissants"
+			}
+		},
+		{
+			"def": "crate",
+			"id": 53,
+			"k": "item",
+			"loc": {
+				"floor": [
+					19.5,
+					0.0,
+					3.5,
+					-0.0486594215035439
+				]
+			},
+			"st": {
+				"n": 12,
+				"sp": 0.6,
+				"su": "supply_eggs"
+			}
+		},
+		{
+			"def": "crate",
+			"id": 54,
+			"k": "item",
+			"loc": {
+				"floor": [
+					17.5,
+					0.0,
+					1.5,
+					-0.13757786154747
+				]
+			},
+			"st": {
+				"n": 6,
+				"su": "supply_flour"
+			}
+		},
+		{
+			"def": "crate",
+			"id": 55,
+			"k": "item",
+			"loc": {
+				"floor": [
+					17.5,
+					0.0,
+					2.5,
+					0.0284450184553862
+				]
+			},
+			"st": {
+				"n": 6,
+				"sp": 0.6,
+				"su": "supply_milk"
+			}
+		},
+		{
+			"def": "market_stall",
+			"id": 56,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					16,
+					8
+				],
+				"rot": 2
+			},
+			"st": {
+				"MarketStall": {
+					"n": 4,
+					"p": 8.0,
+					"s": "supply_coffee",
+					"tag": ""
+				}
+			}
+		},
+		{
+			"def": "market_stall",
+			"id": 57,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					14,
+					8
+				],
+				"rot": 2
+			},
+			"st": {
+				"MarketStall": {
+					"n": 4,
+					"p": 7.0,
+					"s": "supply_croissants",
+					"tag": ""
+				}
+			}
+		},
+		{
+			"def": "market_stall",
+			"id": 58,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					12,
+					8
+				],
+				"rot": 2
+			},
+			"st": {
+				"MarketStall": {
+					"n": 4,
+					"p": 5.0,
+					"s": "supply_eggs",
+					"tag": ""
+				}
+			}
+		},
+		{
+			"def": "market_stall",
+			"id": 59,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					20,
+					8
+				],
+				"rot": 2
+			},
+			"st": {
+				"MarketStall": {
+					"n": 4,
+					"p": 5.0,
+					"s": "supply_flour",
+					"tag": ""
+				}
+			}
+		},
+		{
+			"def": "market_stall",
+			"id": 60,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					10,
+					8
+				],
+				"rot": 2
+			},
+			"st": {
+				"MarketStall": {
+					"n": 4,
+					"p": 4.0,
+					"s": "supply_jam",
+					"tag": ""
+				}
+			}
+		},
+		{
+			"def": "market_stall",
+			"id": 61,
+			"k": "fixture",
+			"loc": {
+				"cell": [
+					8,
+					8
+				],
+				"rot": 2
+			},
+			"st": {
+				"MarketStall": {
+					"n": 4,
+					"p": 6.0,
+					"s": "supply_milk",
+					"tag": ""
+				}
+			}
+		}
+	],
+	"layout": {
+		"built_expansions": [],
+		"delivery_zone": [
+			[
+				18,
+				2
+			],
+			[
+				19,
+				2
+			],
+			[
+				18,
+				3
+			],
+			[
+				19,
+				3
+			]
+		],
+		"front_door": [
+			0,
+			2,
+			-1,
+			2
+		],
+		"lot": [
+			-24,
+			-3,
+			60,
+			13
+		],
+		"openings": [
+			[
+				9,
+				2,
+				10,
+				2,
+				"swing"
+			],
+			[
+				16,
+				2,
+				17,
+				2,
+				"door"
+			],
+			[
+				18,
+				5,
+				18,
+				6,
+				"train_door"
+			],
+			[
+				19,
+				5,
+				19,
+				6,
+				"train_door"
+			],
+			[
+				-4,
+				5,
+				-4,
+				6,
+				"train_door"
+			],
+			[
+				-3,
+				5,
+				-3,
+				6,
+				"train_door"
+			],
+			[
+				-7,
+				2,
+				-6,
+				2,
+				"door"
+			],
+			[
+				-7,
+				3,
+				-6,
+				3,
+				"door"
+			]
+		],
+		"rooms": [
+			{
+				"id": "gangway",
+				"rect": [
+					-7,
+					1,
+					1,
+					4
+				],
+				"type": "gangway"
+			},
+			{
+				"id": "coach",
+				"rect": [
+					-6,
+					0,
+					6,
+					6
+				],
+				"type": "coach"
+			},
+			{
+				"id": "dining",
+				"rect": [
+					0,
+					0,
+					10,
+					6
+				],
+				"type": "dining_car"
+			},
+			{
+				"id": "kitchen",
+				"rect": [
+					10,
+					0,
+					7,
+					6
+				],
+				"type": "galley"
+			},
+			{
+				"id": "baggage",
+				"rect": [
+					17,
+					0,
+					4,
+					6
+				],
+				"type": "baggage"
+			},
+			{
+				"id": "platform",
+				"rect": [
+					-6,
+					6,
+					27,
+					3
+				],
+				"type": "platform"
+			}
+		],
+		"street": {
+			"board": [
+				[
+					-4.0,
+					7.0
+				],
+				[
+					-3.0,
+					7.0
+				]
+			],
+			"inside_door": [
+				18.0,
+				4.0
+			],
+			"player_spawn": [
+				13.0,
+				2.0
+			],
+			"queue": [
+				-2.0,
+				2.0
+			],
+			"queue_dir": [
+				-1.0,
+				0.0
+			],
+			"spawn_a": [
+				-7.0,
+				1.0
+			],
+			"spawn_b": [
+				-7.0,
+				2.0
+			],
+			"staff_spawn": [
+				19.0,
+				4.0
+			]
+		}
+	},
+	"menu": {
+		"struck": [
+			"coffee_beans"
+		]
+	},
+	"meta": {
+		"day": 2,
+		"format": "coffee_shop",
+		"location": "express",
+		"money": 250.0,
+		"name": "Bean There",
+		"reputation": 1.0,
+		"saved_at": "2026-11-28T02:54:23",
+		"tour": {}
+	},
+	"staff": {},
+	"unlocks": [],
+	"version": 1
+}

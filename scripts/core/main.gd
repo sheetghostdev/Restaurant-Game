@@ -119,11 +119,27 @@ func _on_world_init(meta: Dictionary, layout: Dictionary) -> void:
 	w.start_client(meta, layout)
 
 
-func _launch(continue_save: bool, setup := {}) -> void:
+## Opens the active save slot (`continue_save`) or starts a new restaurant.
+## A save that can't be opened never turns into a new game: the title
+## screen comes back and says why. Returns false in that case.
+func _launch(continue_save: bool, setup := {}) -> bool:
+	var data := {}
+	var note := ""
+	if continue_save:
+		var res := Saves.load_slot()
+		if not (res["status"] in [Saves.ST_OK, Saves.ST_BACKUP]):
+			_launch_failed(String(res["message"]) if res["status"] != Saves.ST_NONE else "There is no saved restaurant in this slot.")
+			return false
+		data = res["data"]
+		note = String(res["message"])
 	var w := _new_world()
-	var data := Saves.load_data() if continue_save else {}
-	if not data.is_empty():
-		w.load_save(data)
+	if continue_save:
+		if not w.load_save(data):
+			_teardown_world()
+			_launch_failed("This save can't be opened by this version of the game.")
+			return false
+		if note != "":
+			Events.notify(note, &"warning")
 	else:
 		var fmt := StringName(setup.get("format", "diner"))
 		var loc := StringName(setup.get("location", "main_street"))
@@ -140,6 +156,21 @@ func _launch(continue_save: bool, setup := {}) -> void:
 	w.add_local_player(Inputs.KB_A)
 	if "--coop-test" in OS.get_cmdline_user_args():
 		w.add_local_player(Inputs.KB_B)
+	return true
+
+
+func _launch_failed(message: String) -> void:
+	if Net.is_online():
+		Net.leave()
+	show_menu()
+	menu.set_status(message)
+
+
+## Closing the window saves too, but only at a safe point (a morning, the
+## day's results or an evening); mid-day the last safe point stands.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and world and is_instance_valid(world):
+		Saves.save_on_quit(world)
 
 
 ## Franchise Tour: the leg was won, so open at the next place, with the
@@ -169,12 +200,17 @@ func end_tour() -> void:
 	show_menu()
 
 
+## Quit to title: saves at a safe point; mid-day it keeps the last safe
+## point (this morning) and says so on the title screen.
 func return_to_menu() -> void:
-	if world and Net.is_authority() and world.day.phase != GameConst.Phase.RESULTS:
-		Saves.save_game(world)
+	var note := ""
+	if world and Net.is_authority():
+		note = Saves.save_on_quit(world)
 	_teardown_world()
 	Net.leave()
 	show_menu()
+	if note != "":
+		menu.set_status(note)
 
 
 func debug_reset() -> void:
