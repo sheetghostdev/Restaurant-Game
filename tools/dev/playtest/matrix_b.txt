@@ -1,0 +1,10 @@
+# place type crew skill days seed   (baseline, process B)
+main_street diner 4 average 14 11
+main_street diner 2 average 4 11
+main_street coffee_shop 2 average 4 11
+main_street pizza_parlor 2 average 4 11
+main_street bar 2 average 4 11
+orbital diner 2 average 1 21
+orbital coffee_shop 2 average 1 21
+orbital pizza_parlor 2 average 1 21
+orbital bar 2 average 1 21
