@@ -57,6 +57,14 @@ extends RefCounted
 ## `_process` follow their own clock, which is not the physics one over short
 ## spans: wait for their RESULT (`until`), never for a number of frames.
 ##
+## Do not capture, in the condition, an object the game may free (a dish that
+## breaks, a guest who leaves, a despawned crate): once it is freed the lambda
+## prints "Lambda capture ... was freed" and sees null. Ask about the thing
+## from something that stays (`p.held() == null`, a lookup by id), and say what
+## you waited for in terms of the player or the world. Also: dice in the game
+## (a stack of plates that breaks 60% of the time each) make "it happened to
+## this object" checks luck-dependent; seed them or check the outcome you mean.
+##
 ## `Engine.max_physics_steps_per_frame` is deliberately NOT raised: at 64 the
 ## probes had physics running 14% ahead of `_process` instead of in step, and
 ## nothing here depends on it. `TU.fast_time()` is the one place that sets the

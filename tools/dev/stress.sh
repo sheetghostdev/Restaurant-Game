@@ -2,10 +2,11 @@
 # Dev helper: run a test suite N times while the CPU is saturated, to find
 # tests that only pass on a quiet machine.
 #
-#   tools/dev/stress.sh <suite> [runs] [burners]
+#   tools/dev/stress.sh <suite> [runs] [burners] [suite args...]
 #       suite    a name for `tools/dev/gd.sh test` (e.g. test_runner, places_test)
 #       runs     how many times to run it (default 10)
 #       burners  busy loops to start (default 4; use 0 for a quiet baseline)
+#       suite args  handed to the suite, e.g. --only=hazards for places_test
 #
 # Every run's full output goes to $STRESS_LOGS (default: .godot/xdg/stress/);
 # failing runs keep their log, passing ones are deleted. Prints the result
@@ -17,6 +18,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SUITE="${1:?usage: stress.sh <suite> [runs] [burners]}"
 RUNS="${2:-10}"
 BURNERS="${3:-4}"
+shift 3 2>/dev/null || shift $#
 LOGS="${STRESS_LOGS:-$ROOT/.godot/xdg/stress}"
 mkdir -p "$LOGS"
 PIDS=()
@@ -43,7 +45,7 @@ fail=0
 for ((n = 1; n <= RUNS; n++)); do
 	log="$LOGS/${SUITE}_$(date +%H%M%S)_$n.log"
 	start=$SECONDS
-	"$ROOT/tools/dev/gd.sh" test "$SUITE" >"$log" 2>&1
+	"$ROOT/tools/dev/gd.sh" test "$SUITE" "$@" >"$log" 2>&1
 	code=$?
 	sum="$(grep -E '^==== ' "$log" | tail -1)"
 	errs="$(grep -c 'SCRIPT ERROR' "$log")"

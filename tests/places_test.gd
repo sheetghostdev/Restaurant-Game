@@ -425,8 +425,10 @@ func t_train_hazards() -> void:
 	check(tl._board != null, "a warning board by the line")
 	check(p.held() == pile, "nothing falls during the warning")
 	await _until_active()
-	await TU.until(get_tree(), func(): return p.held() != pile or hz().phase == PlaceHazards.Phase.NONE, 90.0, "the stack to rattle out of their hands")
-	check(p.held() != pile, "the stack of four rattled out of their hands")
+	# (The stack is gone from their hands. When all four plates break the game despawns
+	# the pile itself, so do not compare with `pile` inside the wait: it may be freed.)
+	await TU.until(get_tree(), func(): return p.held() == null or hz().phase == PlaceHazards.Phase.NONE, 90.0, "the stack to rattle out of their hands")
+	check(p.held() == null or (is_instance_valid(pile) and p.held() != pile), "the stack of four rattled out of their hands (waited %.0f s)" % TU.last_wait)
 	await _until_done()
 	_own(&"sprung_bogies", 2)
 	if p.held():
