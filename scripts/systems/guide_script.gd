@@ -240,7 +240,7 @@ static func walkthrough(t: Tutorial) -> Array:
 	if not dm.is_empty():
 		var product: StringName = dm["product"]
 		steps.push_back({"id": "drink", "topic": "cooking",
-			"text": "Drinks: take a cup from the cup rack and put it in the %s with {grab}. It fills by itself; take it when it's full." % String(dm["name"]),
+			"text": "Drinks: put a cup from the cup rack in the %s with {grab}. Take it when it's full." % String(dm["name"]),
 			"how": "a player holds a cup of %s poured to the perfect stage" % product,
 			"target": func(tt): return tt.nearest(tt.fixtures_def(dm["def"])),
 			"done": func(tt): return tt.someone_holds(func(it): return it is DishItem and tt.poured(it, product))})
@@ -301,7 +301,7 @@ static func _service_steps(t: Tutorial, steps: Array) -> Array:
 	var evening := func(tt): return tt.world.day.phase == GameConst.Phase.EVENING
 	if t.mode() == "truck":
 		steps.push_back({"id": "supplies", "topic": "evening",
-			"text": "Evening is for planning. The truck only brings what you order: {use} the manager's desk and order tomorrow's supplies.",
+			"text": "Evening: the truck only brings what you order. {use} the manager's desk to order for tomorrow.",
 			"how": "something is on tomorrow's order",
 			"when": evening,
 			"target": func(tt): return tt.nearest(tt.fixtures("Terminal")),
@@ -360,7 +360,7 @@ static func tips(t: Tutorial) -> Array:
 				"text": "Machines move things the way their arrows point. Carry one and press {alt} to turn it.",
 				"how": "read", "read": 9.0},
 			{"id": "plans_lamp", "topic": "machines",
-				"text": "Every machine has a lamp: green is working, amber is waiting, red is stuck. Look at it to see why.",
+				"text": "A machine's lamp: green is working, amber is waiting, red is stuck. Look at it to see why.",
 				"how": "read", "read": 9.0}]})
 	out.push_back({"id": "filter", "when": func(tt): return tt.has_filter_part(),
 		"steps": [{"id": "filter", "topic": "machines",

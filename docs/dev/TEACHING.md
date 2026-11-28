@@ -129,7 +129,10 @@ The host runs the script. The current step goes to every screen on the
 shared `guide` channel (a snapshot channel, so a late joiner sees it).
 Each screen draws the buttons of its own players' devices ("Space / A" when
 two local players use different devices). "I know this" from a joining
-player is the `guide_skip` request. The tips log is per player: each
+player is the `guide_skip` request (the view carries the walkthrough's state,
+`ws`, so a joiner's pause menu knows to offer it). Checked by
+`tools/dev/gd.sh net net_teaching_test`: a late joiner sees the step with
+its own buttons, finishes it by walking, and skips for everyone. The tips log is per player: each
 screen records what it was shown.
 
 ## The checklist
@@ -176,7 +179,7 @@ The evening steps wait (hidden) until the evening.
 | 2 | `dash` | In a hurry? Tap {dash} to dash. | a player dashes | – |
 | 3 | `pickup` | Press {grab} to pick something up, and {grab} again to put it down. | one player picks something up with GRAB, then puts it down with GRAB | nearest loose item or crate |
 | 4 | *`market`* (train) | No truck comes to a train. Buy crates at the market stalls on the platform: {grab} a stall. | GRAB on a market stall | nearest stall |
-| 4 | *`grow`* (station) | Nothing is delivered in orbit. Planters grow vegetables: {use} to pick a crop, {grab} to harvest. | a player uses a planter or the printer | nearest planter |
+| 4 | *`grow`* (station, if the menu has something to grow) | Nothing is delivered in orbit. Planters grow your vegetables: {grab} a ripe one to harvest it. (Waiting: "…this one is nearly ripe.") | a player harvests a planter (GRAB) | a ripe planter |
 | 5 | *`printer`* (station) | The food printer makes the rest, for credits: {use} to choose, {grab} to take it. | a player uses the printer | the printer |
 | 6 | `shelf` | Your stock is on the loading dock. Carry a crate to a shelf: {grab} to lift it, {grab} to set it down. (Waiting: "The delivery truck is on its way…") | a crate that wasn't on a shelf is on one | nearest crate on the floor |
 | 7 | `fridge` | Chilled crates go bad if they stay out. Put one in the fridge. | a chilled crate that wasn't cold is in a fridge (skipped if none is out) | nearest warm chilled crate |
@@ -185,7 +188,7 @@ The evening steps wait (hidden) until the evening.
 | 10 | *`cook`* | Put it on the *fryer* with {grab}. Watch the ring: take it off with {grab} when it turns green. (Overdone: "That one went too far…") | a player holds it at its perfect stage | the cooker it is on |
 | 11 | `plate` | Now plate it: hold the *fries* and press {grab} on the plate rack. | a clean plate holds it | the plate rack |
 | 12 | *`assemble`* | Add the rest of the *garden salad*: *sliced tomato*. Hold the plate and {use} a crate to add straight onto it. | the whole dish is on a plate | a crate it still needs |
-| 13 | *`drink`* (drink-heavy types) | Drinks: take a cup from the cup rack and put it in the *coffee machine* with {grab}. It fills by itself; take it when it's full. | a player holds a perfect pour | the machine |
+| 13 | *`drink`* (drink-heavy types) | Drinks: put a cup from the cup rack in the *coffee machine* with {grab}. Take it when it's full. | a player holds a perfect pour | the machine |
 | 14 | `open` | Ready for your first guest? Hold {use} on the OPEN sign. | service has started | the OPEN sign |
 | 15 | `order` | Your first guest is waving! Press {use} on their table to take the order. (Waiting: "…Wait for them to sit down and wave.") | the guide's guest has ordered | their table |
 | 16 | `ticket` | Their order is now a ticket at the top of the screen. Make exactly what it shows. | a dish that satisfies their order exists | arrow at the ticket |
@@ -195,7 +198,7 @@ The evening steps wait (hidden) until the evening.
 | 20 | `bin` | Burnt or spoiled food goes in the bin. Practise with a *potato*: hold {grab} at the bin. | something went in a bin | the bin |
 | 21 | `real_table` | Here comes a real table. Look after them yourself: order, cook, serve, clear. | the day's first planned group has left | their table |
 | – | | *The clock starts: "The clock is running: have a great first day!"* | | |
-| 22 | *`supplies`* (truck) | Evening is for planning. The truck only brings what you order: {use} the manager's desk and order tomorrow's supplies. | something is on tomorrow's order | the desk |
+| 22 | *`supplies`* (truck) | Evening: the truck only brings what you order. {use} the manager's desk to order for tomorrow. | something is on tomorrow's order | the desk |
 | 23 | `shop` | The manager's desk also sells equipment and teaches new dishes. Have a look: {use} the desk. | a player opened the catalog | the desk |
 | 24 | `tomorrow` | That's everything! Hold {use} on the OPEN sign when you're ready for tomorrow. | the next morning has started | the OPEN sign |
 
@@ -212,8 +215,8 @@ coffee machine. Pizza parlor: a salad (chop lettuce, add tomato), no cooker.
 |---|---|---|
 | `paper` | the first Morning Paper | Pick one story: each one changes today a little. (done when picked) |
 | `upgrade` | the first evening with money for an upgrade | Find them in the Upgrades tab at the manager's desk. |
-| `dish` | the first time a dish can be learned | The Menu tab at the manager's desk has your cookbook. |
-| `plans` | the first machine plans you can afford | the Workshop tab; arrows and turning with {alt}; the status lamp |
+| `dish` | the first evening a dish can be learned | The Menu tab at the manager's desk has your cookbook. |
+| `plans` | the first evening machine plans are affordable | the Workshop tab; arrows and turning with {alt}; the status lamp |
 | `filter` | the first smart arm or sorter | Hold an item and press {use} on one to set its filter. |
 | `rent` | the morning of the first rent day | Rent is due tonight, every 3 days. |
 | `hazard_<place>` | the first hazard warning in each place | warnings come early with a countdown; upgrades soften them |

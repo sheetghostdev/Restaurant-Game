@@ -266,7 +266,8 @@ func skip_walk() -> void:
 
 
 func walk_active() -> bool:
-	return walk_state in ["running", "evening"]
+	var ws := walk_state if Net.is_authority() else String(view.get("ws", ""))
+	return ws in ["running", "evening"]
 
 
 func _look_for_tip() -> void:
@@ -344,6 +345,7 @@ func _target_ref(t: Variant) -> Dictionary:
 
 
 func _set_view(v: Dictionary) -> void:
+	v["ws"] = walk_state   # other screens' pause menus offer "I know this" from it
 	if v == _published:
 		return
 	_published = v.duplicate(true)
@@ -805,8 +807,9 @@ func can_buy_upgrade() -> bool:
 	return false
 
 
+## (Dish and plans tips wait for an evening: the time for shopping.)
 func can_learn_dish() -> bool:
-	if not world.is_calm() or world.orders == null:
+	if world.day.phase != GameConst.Phase.EVENING or world.orders == null:
 		return false
 	for id in world.orders.all_dishes():
 		if world.orders.learn_lock_reason(id) == "":
@@ -815,7 +818,7 @@ func can_learn_dish() -> bool:
 
 
 func can_buy_plans() -> bool:
-	if not world.is_calm():
+	if world.day.phase != GameConst.Phase.EVENING:
 		return false
 	for b in Content.blueprints.values():
 		var bd := b as BlueprintDef

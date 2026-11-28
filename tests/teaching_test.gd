@@ -490,7 +490,7 @@ func t_off_by_default() -> void:
 	await start("main_street", "diner")
 	check(not w.tutorial.teach and not w.tutorial.walk_active(), "a dev/test start has no tips and no guided day")
 	check(not w.day.held, "the clock is not held")
-	check(w.tutorial.view.is_empty(), "nothing on screen")
+	check(not w.tutorial.view.get("on", false), "nothing on screen")
 
 
 func t_guided_day(loc: String, fmt: String) -> void:
@@ -731,6 +731,8 @@ func t_tips() -> void:
 	await wait_until(func(): return tu._tip.is_empty(), 5.0)
 	check(tu._tip.is_empty(), "pinging finishes it")
 	# A hazard warning.
+	await wait_until(func(): return w.disasters.hazards.phase == PlaceHazards.Phase.NONE, 90.0)   # (a natural one may still be on)
+	await drain(got)
 	w.disasters.hazards.start(&"power_dip")
 	await wait_until(func(): return String(tu.view.get("id", "")).begins_with("hazard"), 4.0)
 	check(String(tu.view.get("id", "")) == "hazard_street", "the first hazard warning on Main Street is explained (view %s, tip %s, hz %s %d)" % [tu.view.get("id", ""), tu._tip.get("id", ""), w.disasters.hazards.id, w.disasters.hazards.phase])
@@ -755,7 +757,7 @@ func t_tips() -> void:
 	w.day.day = 6
 	w.economy.reputation = 3.6
 	await wait(3.0)
-	check(w.tutorial.view.is_empty(), "a second restaurant doesn't repeat tips already seen (%s)" % w.tutorial.view.get("id", ""))
+	check(not w.tutorial.view.get("on", false), "a second restaurant doesn't repeat tips already seen (%s)" % w.tutorial.view.get("id", ""))
 	w.day.phase = GameConst.Phase.MORNING
 	check(w.tutorial.force_tip("rent"), "the rent tip exists")
 	await wait(0.6)
