@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_ti3ii"]
+
+[resource]
+script = ExtResource("1_ti3ii")
+id = &"ink_cartridges"
+display_name = "Bulk Ink Cartridges"
+category = "supply"
+icon = "fixture:food_printer"
+max_level = 3
+prices = PackedFloat32Array(110, 260, 520)
+price = 110.0
+effects = {
+&"printer_price": {
+"mul": -0.1
+}
+}
+unlock_day = 2
+only_theme = "space"
+description = "Big refill cartridges for the food printer. Every portion it prints costs less."

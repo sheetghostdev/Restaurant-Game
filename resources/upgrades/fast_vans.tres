@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_fq8pg"]
+
+[resource]
+script = ExtResource("1_fq8pg")
+id = &"fast_vans"
+display_name = "Express Vans"
+category = "supply"
+icon = "model:truck"
+max_level = 2
+prices = PackedFloat32Array(120, 280)
+price = 120.0
+effects = {
+&"rush_delay": {
+"mul": -0.2
+}
+}
+requires = &"courier_contract"
+unlock_day = 3
+description = "Quicker vans with a driver who knows the shortcuts. Rush orders arrive sooner."

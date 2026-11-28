@@ -125,7 +125,7 @@ func perform(actor: Node, verb: int, delta: float) -> bool:
 
 ## Whisking work (by hand, or by itself when a machine filled it).
 func _whisk(delta: float, r: ItemDef) -> void:
-	work += delta
+	work += delta * stat_mul(&"mix_speed")   # hook: U1 (Stand Mixer)
 	_clink -= delta
 	if _clink <= 0.0:
 		_clink = 0.3

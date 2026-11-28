@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_tc42u"]
+
+[resource]
+script = ExtResource("1_tc42u")
+id = &"fine_china"
+display_name = "Fine China"
+category = "service"
+icon = "fixture:plate_dispenser"
+max_level = 3
+prices = PackedFloat32Array(280, 680, 1400)
+price = 280.0
+effects = {
+&"menu_spend": {
+"mul": 0.05
+}
+}
+requires = &"smart_uniforms"
+unlock_stars = 3.0
+unlock_day = 8
+description = "Nicer plates and a proper menu card. Guests spend a little more on every dish."

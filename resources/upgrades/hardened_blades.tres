@@ -9,13 +9,12 @@ display_name = "Hardened Blades"
 category = "machines"
 icon = "fixture:auto_chopper"
 max_level = 2
-prices = PackedFloat32Array(150, 320)
-price = 150.0
+prices = PackedFloat32Array(170, 380)
+price = 170.0
 effects = {
 &"auto_chop_speed": {
 "mul": 0.3
 }
 }
 requires_blueprint = &"bp_auto_chopper"
-unlock_stars = 2.5
 description = "Steel that stays sharp. Auto-choppers get through a crate much faster."

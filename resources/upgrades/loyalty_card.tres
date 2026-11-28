@@ -9,7 +9,7 @@ display_name = "Supplier Loyalty Card"
 category = "supply"
 icon = "model:crate"
 max_level = 3
-prices = PackedFloat32Array(150, 350, 700)
+prices = PackedFloat32Array(150, 400, 1100)
 price = 150.0
 effects = {
 &"supply_price": {

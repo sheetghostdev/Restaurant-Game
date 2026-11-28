@@ -9,8 +9,8 @@ display_name = "Belt Gearbox"
 category = "machines"
 icon = "fixture:conveyor"
 max_level = 3
-prices = PackedFloat32Array(80, 180, 360)
-price = 80.0
+prices = PackedFloat32Array(90, 220, 480)
+price = 90.0
 effects = {
 &"belt_speed": {
 "mul": 0.25

@@ -183,6 +183,37 @@ const WORDS := {
 	&"track_rough": ["rough track rattles %s more", "rough track rattles %s less"],  # hook: L1
 	&"gravity_drift": ["things drift %s further", "things drift %s less"],  # hook: L1
 	&"flare_pause": ["solar flares stop things %s longer", "solar flares stop things %s less"],  # hook: L1
+	# Package U1 (the full upgrade tree).
+	&"mix_speed": ["whisking and blending is %s faster", "whisking and blending is %s slower"],
+	&"rack_capacity": ["racks hold %s more dishes", "racks hold %s fewer dishes"],
+	&"staff_walk": ["staff walk %s faster", "staff walk %s slower"],
+	&"skill_server": ["waiters work %s faster", "waiters work %s slower"],
+	&"skill_busser": ["bussers work %s faster", "bussers work %s slower"],
+	&"skill_stocker": ["stockers work %s faster", "stockers work %s slower"],
+	&"skill_dishwasher": ["dish hands work %s faster", "dish hands work %s slower"],
+	&"queue_patience": ["guests at the door wait %s longer", "guests at the door wait %s less"],
+	&"pad_penalty": ["the order-pad tip penalty is %s bigger", "the order-pad tip penalty is %s smaller"],
+	&"pad_delay": ["order pads take %s longer to fill in", "order pads are filled in %s sooner"],
+	&"dessert_chance": ["%s more guests want dessert", "%s fewer guests want dessert"],
+	&"menu_spend": ["dishes sell for %s more", "dishes sell for %s less"],
+	&"menu_appeal": ["%s more guests come for the menu", "%s fewer guests come for the menu"],
+	&"rush_delay": ["rush orders take %s longer", "rush orders arrive %s sooner"],
+	&"order_limit": ["you can order %s more crates of each food", "you can order %s fewer crates of each food"],
+	&"deal_slots": ["supplier deals a day: %s more", "supplier deals a day: %s fewer"],
+	&"market_price": ["market stalls charge %s more", "market stalls charge %s less"],
+	&"printer_price": ["the food printer costs %s more", "the food printer costs %s less"],
+	&"grow_speed": ["plants grow %s faster", "plants grow %s slower"],
+	&"rent": ["rent is %s higher", "rent is %s lower"],
+	&"build_cost": ["building costs %s more", "building costs %s less"],
+	&"equip_price": ["equipment costs %s more", "equipment costs %s less"],
+	&"decor": ["decor works %s harder", "decor works %s less"],
+	&"hopper_empties": ["hoppers stack %s more empty crates", "hoppers stack %s fewer empty crates"],
+	&"dispenser_capacity": ["dispensers hold %s more dishes", "dispensers hold %s fewer dishes"],
+	&"pass_hold": ["the heated pass keeps food fresh %s longer", "the heated pass keeps food fresh %s less"],
+	&"assembler_speed": ["assemblers work %s faster", "assemblers work %s slower"],
+	&"valve_slack": ["order valves send %s more ahead of the tickets", "order valves send %s fewer ahead of the tickets"],
+	&"ticket_lookahead": ["ticket assemblers look ahead %s more", "ticket assemblers look ahead %s fewer"],
+	&"dining_belt_speed": ["dining belts run %s faster", "dining belts run %s slower"],
 }
 
 

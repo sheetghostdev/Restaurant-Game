@@ -6,9 +6,10 @@
 script = ExtResource("1_whj40")
 id = &"bp_order_valve"
 display_name = "Order Valve"
-price = 340.0
+price = 480.0
 requires = Array[StringName]([&"bp_assembler", &"bp_sorter"])
 unlock_stars = 3.5
-unlock_day = 6
+unlock_day = 12
 unlocks = Array[StringName]([&"order_valve"])
+branch = "deciding"
 description = "A gate that only lets food down a line while guests have ordered it: the kitchen works to the tickets, and nothing piles up to spoil."

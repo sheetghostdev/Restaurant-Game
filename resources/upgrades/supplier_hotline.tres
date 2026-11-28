@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_xia73"]
+
+[resource]
+script = ExtResource("1_xia73")
+id = &"supplier_hotline"
+display_name = "Supplier Hotline"
+category = "supply"
+icon = "model:flatpack"
+max_level = 2
+prices = PackedFloat32Array(160, 420)
+price = 160.0
+effects = {
+&"deal_slots": {
+"add": 1
+}
+}
+unlock_stars = 2.0
+description = "A direct line to Dot's. One more piece of equipment is on special every morning."

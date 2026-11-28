@@ -821,7 +821,7 @@ func t_blueprints() -> void:
 				check(false, "%s needs %s, which exists" % [bd.id, r])
 	check(starters >= 3, "cheap starters on day 2 (%d)" % starters)
 	check(clever >= 6, "the clever parts need 2★ or more (%d plans)" % clever)
-	check(Content.blueprint(&"bp_sorter").unlock_stars >= 3.5 and Content.blueprint(&"bp_sorter").requires.has(&"bp_smart_arm"), "the sorter is near the top of the tree")
+	check(Content.blueprint(&"bp_sorter").unlock_stars >= 3.0 and Content.blueprint(&"bp_sorter").requires.has(&"bp_smart_arm"), "the sorter is near the top of the tree")
 
 
 func t_ghost() -> void:

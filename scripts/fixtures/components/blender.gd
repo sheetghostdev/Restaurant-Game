@@ -80,7 +80,7 @@ func perform(actor: Node, verb: int, delta: float) -> bool:
 
 
 func _blend(amount: float, r: ItemDef) -> void:
-	work += amount
+	work += amount * stat_mul(&"mix_speed")   # hook: U1 (Stand Mixer)
 	if work >= r.made_work:
 		work = 0.0
 		make_batch(r)

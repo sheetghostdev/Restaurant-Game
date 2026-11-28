@@ -70,7 +70,7 @@ func _ready() -> void:
 	_label.modulate = Pal.UI_INK
 	_label.outline_size = 0
 	_label.position = Vector3(0, 0.95, 0.07)
-	_label.text = "%s\n%s" % [e.display_name, GameConst.money(e.price)]
+	_label.text = "%s\n%s" % [e.display_name, GameConst.money(world.build.expansion_price(e) if world and world.build else e.price)]   # hook: U1
 	_label.width = 300
 	add_child(_label)
 
@@ -125,7 +125,7 @@ func interact_query(actor: Node, verb: int) -> Dictionary:
 		return {}
 	if not world.is_calm():
 		return {"label": "Build after closing", "blocked": true}
-	return {"label": "Build %s (%s)" % [e.display_name, GameConst.money(e.price)], "hold": true, "progress": _hold / HOLD, "anim": CharacterRig.Anim.REPAIR}
+	return {"label": "Build %s (%s)" % [e.display_name, GameConst.money(world.build.expansion_price(e))], "hold": true, "progress": _hold / HOLD, "anim": CharacterRig.Anim.REPAIR}
 
 
 func interact_perform(_actor: Node, verb: int, delta: float) -> bool:

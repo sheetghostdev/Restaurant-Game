@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_ry42a"]
+
+[resource]
+script = ExtResource("1_ry42a")
+id = &"trade_account"
+display_name = "Trade Account"
+category = "building"
+icon = "model:flatpack"
+max_level = 3
+prices = PackedFloat32Array(260, 620, 1250)
+price = 260.0
+effects = {
+&"equip_price": {
+"mul": -0.05
+}
+}
+unlock_stars = 2.5
+unlock_day = 6
+description = "An account at the supplier's. Every piece of equipment you buy costs a little less."

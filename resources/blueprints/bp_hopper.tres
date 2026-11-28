@@ -10,4 +10,5 @@ price = 70.0
 requires = Array[StringName]([&"bp_conveyor"])
 unlock_day = 2
 unlocks = Array[StringName]([&"hopper"])
+branch = "feeding"
 description = "A hopper holds a whole crate and feeds a line one at a time. Put it at the start of a belt."

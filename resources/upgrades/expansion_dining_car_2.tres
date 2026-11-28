@@ -10,7 +10,7 @@ room_type = &"dining_car"
 rect = Rect2i(-15, 0, 8, 6)
 price = 600.0
 doors = Array[Vector4i]([Vector4i(-8, 2, -7, 2), Vector4i(-8, 3, -7, 3)])
-unlock_day = 3
+unlock_day = 2
 unlock_stars = 1.0
 layout_patch = {
 "grow": [["platform", [-15, 6, 9, 3]]],

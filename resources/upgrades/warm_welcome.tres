@@ -9,7 +9,7 @@ display_name = "Warm Welcome"
 category = "service"
 icon = "fixture:waiting_bench"
 max_level = 3
-prices = PackedFloat32Array(90, 200, 400)
+prices = PackedFloat32Array(90, 220, 450)
 price = 90.0
 effects = {
 &"patience": {

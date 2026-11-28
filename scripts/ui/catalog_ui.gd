@@ -16,15 +16,16 @@ var _refresh_t := 0.0
 const TABS := [["menu", "Menu"], ["equipment", "Equipment"], ["supplies", "Supplies"], ["staff", "Staff"], ["upgrades", "Upgrades"], ["workshop", "Workshop"], ["expansions", "Expansions"]]
 ## Upgrade families, in the order the Upgrades tab shows them.
 const UPGRADE_FAMILIES := [
-	["kitchen", "Kitchen", "Faster cooking, chopping and washing up."],
-	["service", "Service", "Happier guests, bigger tips, more dishware."],
-	["supply", "Supply", "Cheaper crates, quicker rush orders, fresher food."],
-	["building", "Building", "Fires, repairs, trash and mess."],
-	["staff", "Staff", "Quicker, cheaper hired help."],
-	["machines", "Machines", "Faster belts, arms and choppers. Buy their plans in the Workshop first."],
+	["kitchen", "Kitchen", "Faster hands, quicker washing up, bigger racks."],
+	["service", "Service", "Happier guests, bigger tips, fuller rooms, dearer dishes."],
+	["supply", "Supply", "Cheaper crates, quicker vans, fresher food, better deals."],
+	["building", "Building", "Rent, building costs, decor, fires and repairs."],
+	["staff", "Staff", "Quicker, cheaper hired help, and each job's own skill."],
+	["machines", "Machines", "Faster parts. Buy their plans in the Workshop first."],
 ]
 var _hooked_world: GameWorld
 var _rebuild_queued := false
+var _card: PanelContainer
 
 
 func _ready() -> void:
@@ -40,6 +41,7 @@ func _ready() -> void:
 	var card := UITheme.panel()
 	card.custom_minimum_size = Vector2(980, 640)
 	center.add_child(card)
+	_card = card
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	card.add_child(v)
@@ -67,6 +69,8 @@ func _ready() -> void:
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true   # keyboard / gamepad selection scrolls the list
 	v.add_child(_scroll)
+	_detail = _build_detail()   # hook: U1 (the Workshop's strip under the tree)
+	v.add_child(_detail)
 	_content = VBoxContainer.new()
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content.add_theme_constant_override("separation", 8)
@@ -118,6 +122,8 @@ func _select(id: String) -> void:
 	for c in _content.get_children():
 		_content.remove_child(c)
 		c.queue_free()
+	_focus_pref = null
+	_detail.visible = id == "workshop"
 	match id:
 		"menu": _build_menu()
 		"equipment": _build_equipment()
@@ -126,7 +132,7 @@ func _select(id: String) -> void:
 		"upgrades": _build_upgrades()
 		"workshop": _build_workshop()
 		"expansions": _build_expansions()
-	var first := _first_button(_content)
+	var first := _focus_pref as Button if is_instance_valid(_focus_pref) else _first_button(_content)
 	if first:
 		_focus_later(first)
 	else:
@@ -247,6 +253,8 @@ func _update_affordability() -> void:
 	for b in _all_buttons(_content):
 		if b.has_meta(&"price") and not b.has_meta(&"locked"):
 			b.disabled = hud.world.economy.money < float(b.get_meta(&"price"))
+		elif b.has_meta(&"cost"):   # hook: U1 (upgrades and plans stay focusable; they just dim)
+			b.modulate = Color.WHITE if hud.world.economy.money >= float(b.get_meta(&"cost")) - 0.001 else Color(1, 1, 1, 0.62)
 
 
 func _all_buttons(n: Node) -> Array:
@@ -635,38 +643,174 @@ func _refresh_later_tab(t: String) -> void:
 			_select(t))
 
 
-## Upgrades by family. Each row shows its level, what the next level does
+# -----------------------------------------------------------------------------
+# Upgrades (package U1: families, filters, level pips, what's next)
+# -----------------------------------------------------------------------------
+
+## Dimmed when you can't afford it yet; still reachable with the keyboard.
+func _style_cost(b: Button, cost: float) -> void:
+	b.set_meta(&"cost", cost)
+	if hud and hud.world:
+		b.modulate = Color.WHITE if hud.world.economy.money >= cost - 0.001 else Color(1, 1, 1, 0.62)
+
+
+## A button that can always be focused. Locked or unaffordable, pressing it
+## says why instead of doing nothing.
+func _gate_button(text: String, cb: Callable, cost := -1.0, size := 20) -> Button:
+	var b := UITheme.button(text, cb, size)
+	b.custom_minimum_size = Vector2(170, 0)
+	if cost >= 0.0:
+		_style_cost(b, cost)
+	return b
+
+
+## Upgrades by family. Chips at the top pick Ready (what can be bought now),
+## All, or one family; each row shows its level, what the next level does
 ## and, if it can't be bought yet, why.
 func _build_upgrades() -> void:
 	var w := hud.world
-	var hint := UITheme.label("Upgrades stay with this restaurant. Each level adds to the one before.", 16, "regular", Pal.UI_INK_SOFT)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_content.add_child(hint)
-	var by_family := {}
+	var all: Array = []
 	for u in Content.sorted_values(Content.upgrades):
-		var ud := u as UpgradeDef
-		if not w.build.upgrade_offered(ud):
+		if w.build.upgrade_offered(u):
+			all.push_back(u)
+	var ready: Array = all.filter(func(u): return _upgrade_ready(u))
+	# Chips.
+	var chips := HFlowContainer.new()
+	chips.add_theme_constant_override("h_separation", 5)
+	chips.add_theme_constant_override("v_separation", 5)
+	_content.add_child(chips)
+	if _up_filter != "ready" and _up_filter != "all" and not UPGRADE_FAMILIES.any(func(f): return f[0] == _up_filter):
+		_up_filter = "ready"
+	var chip_defs: Array = [["ready", "Ready (%d)" % ready.size()], ["all", "All (%d)" % all.size()]]
+	for f in UPGRADE_FAMILIES:
+		if all.any(func(u): return u.category == f[0]):
+			chip_defs.push_back([f[0], f[1]])
+	var focus_chip: Button = null
+	for cd in chip_defs:
+		var cid: String = cd[0]
+		var cb := UITheme.button(cd[1], func(): set_upgrade_filter(cid), 17)
+		cb.tooltip_text = _chip_tip(cid, all)
+		cb.toggle_mode = true
+		cb.button_pressed = cid == _up_filter
+		cb.name = "chip_" + cid
+		cb.set_meta(&"chip", cid)
+		chips.add_child(cb)
+		if cid == _up_filter:
+			focus_chip = cb
+	_content.add_child(_upgrade_hint(all, ready))
+	# Rows.
+	var shown := 0
+	for fam in UPGRADE_FAMILIES:
+		if _up_filter != "ready" and _up_filter != "all" and _up_filter != fam[0]:
 			continue
-		var fam := ud.category if UPGRADE_FAMILIES.any(func(f): return f[0] == ud.category) else "other"
-		if not by_family.has(fam):
-			by_family[fam] = []
-		by_family[fam].push_back(ud)
-	var families := UPGRADE_FAMILIES.duplicate()
-	families.push_back(["other", "Other", ""])
-	for fam in families:
-		var list: Array = by_family.get(fam[0], [])
+		var list: Array = all.filter(func(u): return u.category == fam[0] and (_up_filter != "ready" or _upgrade_ready(u)))
 		if list.is_empty():
 			continue
 		list.sort_custom(func(a, b): return a.price_for(1) < b.price_for(1) or (a.price_for(1) == b.price_for(1) and String(a.id) < String(b.id)))
+		var got := 0
+		var max_l := 0
+		for u in all:
+			if u.category == fam[0] and not (u as UpgradeDef).unlimited():
+				got += w.build.upgrade_level(u.id)
+				max_l += u.max_level
 		var head := HBoxContainer.new()
 		head.add_theme_constant_override("separation", 12)
 		head.add_child(UITheme.heading(fam[1], 22, Pal.UI_ACCENT))
+		head.add_child(UITheme.label("%d of %d levels" % [got, max_l], 15, "bold", Pal.UI_GOOD if got == max_l else Pal.UI_INK_SOFT))
 		var sub := UITheme.label(fam[2], 15, "regular", Pal.UI_INK_SOFT)
 		sub.size_flags_vertical = Control.SIZE_SHRINK_END
+		sub.clip_text = true
+		sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		head.add_child(sub)
 		_content.add_child(head)
 		for ud in list:
 			_upgrade_row(ud)
+			shown += 1
+	if shown == 0:
+		var none := UITheme.label("Nothing is open right now. Come back after the next service, or look at All.", 18, "bold", Pal.UI_INK)
+		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_content.add_child(none)
+	# Focus: the chip just pressed, else the first thing to buy.
+	_focus_pref = focus_chip
+	if not _focus_chip_pending:
+		for b in _all_buttons(_content):
+			if (b as Button).has_meta(&"upgrade") and not (b as Button).has_meta(&"locked"):
+				_focus_pref = b
+				break
+	_focus_chip_pending = false
+
+
+var _up_filter := "ready"
+var _focus_pref: Control = null
+var _focus_chip_pending := false
+
+
+## Picks Ready, All or a family (keyboard, gamepad or mouse); focus stays on
+## the chip that was pressed.
+func set_upgrade_filter(id: String) -> void:
+	_up_filter = id
+	if _tab == "upgrades" and visible:
+		_focus_chip_pending = true
+		_select("upgrades")
+		_scroll.scroll_vertical = 0
+
+
+## Hover text for a chip: how much of that family is bought.
+func _chip_tip(id: String, all: Array) -> String:
+	var w := hud.world
+	if id == "ready":
+		return "Everything you can buy right now (money aside)."
+	if id == "all":
+		return "Every upgrade, open or not."
+	var got := 0
+	var max_l := 0
+	for u in all:
+		if u.category == id and not (u as UpgradeDef).unlimited():
+			got += w.build.upgrade_level(u.id)
+			max_l += u.max_level
+	return "%d of %d levels bought." % [got, max_l]
+
+
+func _upgrade_ready(u: UpgradeDef) -> bool:
+	var w := hud.world
+	return not u.is_maxed(w.build.upgrade_level(u.id)) and w.build.upgrade_lock_reason(u) == ""
+
+
+## What to buy now, what to save for, what opens next.
+func _upgrade_hint(all: Array, ready: Array) -> Control:
+	var w := hud.world
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", UITheme.card(Color("e6f2ef"), Pal.UI_ACCENT, 12, 3, false))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	box.add_child(v)
+	var money := w.economy.money
+	var now: Array = ready.filter(func(u): return w.build.upgrade_price(u) <= money)
+	now.sort_custom(func(a, b): return w.build.upgrade_price(a) > w.build.upgrade_price(b))
+	var later: Array = ready.filter(func(u): return w.build.upgrade_price(u) > money)
+	later.sort_custom(func(a, b): return w.build.upgrade_price(a) < w.build.upgrade_price(b))
+	var locked: Array = all.filter(func(u): return not u.is_maxed(w.build.upgrade_level(u.id)) and w.build.upgrade_lock_reason(u) != "")
+	locked.sort_custom(func(a, b): return a.price_for(1) < b.price_for(1))
+	var lines: Array[String] = []
+	if not now.is_empty():
+		var names: Array[String] = []
+		for u in now.slice(0, 3):
+			names.push_back("%s (%s)" % [u.display_name, GameConst.money(w.build.upgrade_price(u))])
+		lines.push_back("You can buy now: %s." % ", ".join(names))
+	else:
+		lines.push_back("Nothing you can afford right now.")
+	if not later.is_empty():
+		var g: UpgradeDef = later[0]
+		lines.push_back("Save for: %s, %s. %s." % [g.display_name, GameConst.money(w.build.upgrade_price(g)), g.describe_level(w.build.upgrade_level(g.id) + 1)])
+	var opens := locked.filter(func(u): return (w.build.upgrade_lock_reason(u).contains("★") or w.build.upgrade_lock_reason(u).begins_with("From day")))
+	if not opens.is_empty():
+		var o: UpgradeDef = opens[0]
+		lines.push_back("Opens next: %s (%s)." % [o.display_name, w.build.upgrade_lock_reason(o).to_lower().replace("needs ", "needs ")])
+	for l in lines:
+		var lb := UITheme.label(l, 16, "bold" if l == lines[0] else "regular", Pal.UI_INK)
+		lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(lb)
+	return box
 
 
 func _upgrade_row(ud: UpgradeDef) -> void:
@@ -675,12 +819,14 @@ func _upgrade_row(ud: UpgradeDef) -> void:
 	var lvl := w.build.upgrade_level(id)
 	var maxed := ud.is_maxed(lvl)
 	var why := w.build.upgrade_lock_reason(ud)
+	var icon := ud.icon if ud.icon != "" else "model:flatpack"
+	if maxed or why != "":
+		_compact_upgrade_row(ud, icon, lvl, maxed, why)
+		return
 	var verb := "Buy" if lvl == 0 or ud.unlimited() else "Level %d" % (lvl + 1)
-	var b := _buy_button(verb, w.build.upgrade_price(ud), func(): Net.request("buy_upgrade", [String(id)]), why == "")
-	if why != "":
-		b.text = why if why.length() <= 16 else "Locked"
-		b.set_meta(&"locked", true)
-		b.disabled = true
+	var price := w.build.upgrade_price(ud)
+	var b := _gate_button("%s  %s" % [verb, GameConst.money(price)], func(): Net.request("buy_upgrade", [String(id)]), price)
+	b.set_meta(&"upgrade", id)
 	var info := VBoxContainer.new()
 	info.add_theme_constant_override("separation", 0)
 	var pips: Control = null
@@ -691,17 +837,107 @@ func _upgrade_row(ud: UpgradeDef) -> void:
 	else:
 		if ud.max_level > 1:
 			pips = _pips(lvl, ud.max_level)
-		if lvl > 0:
-			info.add_child(_info_line("Now: %s" % ud.describe_level(lvl).to_lower(), Pal.UI_ACCENT))
+		info.add_child(_info_line("%s: %s" % ["Next level" if lvl > 0 else "Buy it", ud.describe_level(lvl + 1).to_lower()], Pal.UI_ACCENT if lvl > 0 else Pal.UI_INK))
+	_upgrade_card(icon, ud.display_name, ud.description, b, info, pips)
+
+
+## A row like the other tabs' but tighter, so more upgrades fit on screen.
+func _upgrade_card(icon_key: String, title: String, desc: String, right: Control, extra: Control, title_extra: Control) -> void:
+	var p := PanelContainer.new()
+	var st := UITheme.card(Color("fffaf0"), Pal.UI_INK_SOFT, 10, 2, false)
+	st.content_margin_top = 6
+	st.content_margin_bottom = 6
+	p.add_theme_stylebox_override("panel", st)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	p.add_child(h)
+	var tr := TextureRect.new()
+	tr.custom_minimum_size = Vector2(56, 56)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.texture = IconRenderer.get_icon(icon_key)
+	tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(tr)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 0)
+	var th := HBoxContainer.new()
+	th.add_theme_constant_override("separation", 12)
+	th.add_child(UITheme.label(title, 20, "bold"))
+	if title_extra:
+		title_extra.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		th.add_child(title_extra)
+	v.add_child(th)
+	var d := UITheme.label(desc, 15, "regular", Pal.UI_INK_SOFT)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(d)
+	if extra:
+		v.add_child(extra)
+	h.add_child(v)
+	right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(right)
+	_content.add_child(p)
+
+
+## One slim line for something fully upgraded or not open yet.
+func _compact_upgrade_row(ud: UpgradeDef, icon: String, lvl: int, maxed: bool, why: String) -> void:
+	var id: StringName = ud.id
+	var w := hud.world
+	var p := PanelContainer.new()
+	var bg := Color("eaf5ea") if maxed else Color("f1ece4")
+	p.add_theme_stylebox_override("panel", UITheme.card(bg, Pal.UI_GOOD if maxed else Pal.UI_INK_SOFT, 10, 2, false))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	p.add_child(h)
+	var tr := TextureRect.new()
+	tr.custom_minimum_size = Vector2(40, 40)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.texture = IconRenderer.get_icon(icon)
+	if not maxed:
+		tr.modulate = Color(1, 1, 1, 0.5)
+	h.add_child(tr)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 0)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	top.add_child(UITheme.label(ud.display_name, 19, "bold", Pal.UI_INK if maxed else Pal.UI_INK_SOFT))
+	if ud.max_level > 1:
+		var pp := _pips(lvl, ud.max_level, false)
+		pp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(pp)
+	v.add_child(top)
+	if maxed:
+		v.add_child(_info_line("Now: %s" % ud.describe_level(lvl).to_lower(), Pal.UI_GOOD))
+	else:
+		v.add_child(_info_line("Locked. %s" % _gate_text(why, w), Pal.UI_BAD))
+		v.add_child(_info_line("Next: %s" % ud.describe_level(lvl + 1).to_lower(), Pal.UI_INK_SOFT))
+	h.add_child(v)
+	var b := _gate_button("Fully upgraded" if maxed else _short_lock(why), func():
 		if not maxed:
-			info.add_child(_info_line("%s: %s" % ["Next level" if lvl > 0 else "Buy it", ud.describe_level(lvl + 1).to_lower()], Pal.UI_INK))
-	if why != "" and not maxed:
-		var extra := ""
-		if why.contains("★"):
-			extra = " (you have %s)" % BuildManager.stars_text(snappedf(w.economy.reputation, 0.1))
-		info.add_child(_info_line("Locked: %s%s." % [why.substr(0, 1).to_lower() + why.substr(1), extra], Pal.UI_BAD))
-	var icon := ud.icon if ud.icon != "" else "model:flatpack"
-	_row(icon, ud.display_name, ud.description, b, info, pips)
+			Events.notify("%s: %s" % [ud.display_name, why], &"error"), -1.0, 17)
+	b.set_meta(&"locked", true)
+	b.set_meta(&"upgrade", id)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(b)
+	_content.add_child(p)
+
+
+## A word or two for a button: "Day 6", "2.5★", or just "Locked".
+func _short_lock(why: String) -> String:
+	if why.begins_with("From day"):
+		return why.replace("From day", "Day")
+	if why.contains("★"):
+		return why.replace("Needs ", "")
+	return "Locked"
+
+
+## The whole reason, with where you stand when it is about stars.
+func _gate_text(why: String, w: GameWorld) -> String:
+	if why.contains("★"):
+		return "%s. Your best rating so far is %s." % [why, BuildManager.stars_text(snappedf(w.build.stars_best(), 0.1))]
+	return why + "."
 
 
 func _info_line(text: String, color: Color) -> Label:
@@ -711,7 +947,7 @@ func _info_line(text: String, color: Color) -> Label:
 
 
 ## Level pips: one box per level, filled up to `level`.
-func _pips(level: int, max_level: int) -> Control:
+func _pips(level: int, max_level: int, words := true) -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 4)
 	for i in max_level:
@@ -725,23 +961,173 @@ func _pips(level: int, max_level: int) -> Control:
 		p.add_theme_stylebox_override("panel", sb)
 		p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(p)
-	var l := UITheme.label("  level %d of %d" % [level, max_level], 15, "regular", Pal.UI_INK_SOFT)
+	var l := UITheme.label(("  level %d of %d" % [level, max_level]) if words else " %d/%d" % [level, max_level], 15, "regular", Pal.UI_INK_SOFT)
 	h.add_child(l)
 	return h
 
 
 # -----------------------------------------------------------------------------
-# Workshop: plans for machine parts
+# Workshop: plans for machine parts, in branches (package U1)
 # -----------------------------------------------------------------------------
 
-const WORKSHOP_COLUMNS := 3
+## The branches of the plan tree, in the order they are drawn.
+const WORKSHOP_BRANCHES := [
+	["moving", "Moving", "Belts and arms that carry things from place to place."],
+	["feeding", "Feeding", "Hoppers and dispensers that hand out food and dishes one at a time."],
+	["deciding", "Deciding", "Filters, sorters and valves that choose what goes where."],
+	["making", "Making", "Machines that chop, stir, scoop and put whole dishes together."],
+	["serving", "Serving", "Boards, passes and belts that get dishes to guests and back."],
+	["place", "Only here", "Parts that only this place has."],
+]
+const TILE_SIZE := Vector2(134, 86)
 
-## Plans as a tree read left to right: step 1 needs nothing, each later step
-## needs plans from an earlier one. Steps sit side by side, joined by arrows,
-## three to a band. A "next up" card says what to aim for.
+var _detail: PanelContainer
+var _detail_icon: TextureRect
+var _detail_title: Label
+var _detail_tag: Label
+var _detail_text: Label
+var _detail_unlocks: Label
+var _detail_needs: HFlowContainer
+var _detail_state: Label
+var _shown_plan: StringName = &""
+
+
+## Built once with the card: the strip under the plan tree that says what a
+## plan does, what it needs and what happens if you press it.
+func _build_detail() -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UITheme.card(Color("fffaf0"), Pal.UI_ACCENT, 12, 3, false))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	p.add_child(h)
+	_detail_icon = TextureRect.new()
+	_detail_icon.custom_minimum_size = Vector2(76, 76)
+	_detail_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_detail_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_detail_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(_detail_icon)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 1)
+	h.add_child(v)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	_detail_title = UITheme.label("", 21, "bold")
+	_detail_tag = UITheme.label("", 15, "regular", Pal.UI_INK_SOFT)
+	_detail_tag.size_flags_vertical = Control.SIZE_SHRINK_END
+	top.add_child(_detail_title)
+	top.add_child(_detail_tag)
+	v.add_child(top)
+	_detail_text = UITheme.label("", 16, "regular", Pal.UI_INK)
+	_detail_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(_detail_text)
+	_detail_unlocks = UITheme.label("", 15, "body", Pal.UI_ACCENT)
+	_detail_unlocks.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(_detail_unlocks)
+	_detail_needs = HFlowContainer.new()
+	_detail_needs.add_theme_constant_override("h_separation", 10)
+	v.add_child(_detail_needs)
+	_detail_state = UITheme.label("", 16, "bold")
+	v.add_child(_detail_state)
+	p.visible = false
+	return p
+
+
+## What the strip says for `b`: its words, its parts, what it needs (green
+## when you have it, red when you don't) and what pressing it will do.
+func _show_plan(b: BlueprintDef) -> void:
+	if _detail == null or hud == null or hud.world == null:
+		return
+	var w := hud.world
+	_shown_plan = b.id
+	_detail_icon.texture = IconRenderer.get_icon(b.icon_key())
+	_detail_title.text = b.display_name
+	var branch := _branch_name(b.branch)
+	_detail_tag.text = "%s plans · %s" % [branch, GameConst.money(b.price)]
+	_detail_text.text = b.description
+	_detail_unlocks.text = "Gives you: %s" % _unlock_names(b)
+	var ups: Array[String] = []
+	for u in Content.sorted_values(Content.upgrades):
+		if (u as UpgradeDef).requires_blueprint == b.id and w.build.upgrade_offered(u):
+			ups.push_back(u.display_name)
+	if not ups.is_empty():
+		_detail_unlocks.text += "   ·   Upgrades for it: %s" % ", ".join(ups)
+	for c in _detail_needs.get_children():
+		_detail_needs.remove_child(c)
+		c.queue_free()
+	var owned := w.build.has_blueprint(b.id)
+	var needs: Array = _plan_needs(b)
+	if not needs.is_empty():
+		_detail_needs.add_child(UITheme.label("To buy:", 15, "body", Pal.UI_INK_SOFT))
+	for n in needs:
+		var l := UITheme.label(n["text"] if n["met"] else "Needs " + n["text"], 15, "body", Pal.UI_GOOD if n["met"] else Pal.UI_BAD)
+		_detail_needs.add_child(l)
+	_detail_needs.visible = not owned and not needs.is_empty()
+	var why := w.build.blueprint_lock_reason(b)
+	if owned:
+		_detail_state.text = "You own these plans. Order the parts under Equipment."
+		_detail_state.add_theme_color_override("font_color", Pal.UI_GOOD)
+	elif why == "":
+		var afford := w.economy.money >= b.price - 0.001
+		_detail_state.text = "Press to buy for %s." % GameConst.money(b.price) if afford else "Ready to buy for %s: you have %s." % [GameConst.money(b.price), GameConst.money(w.economy.money)]
+		_detail_state.add_theme_color_override("font_color", Pal.UI_ACCENT if afford else Pal.UI_WARN)
+	else:
+		_detail_state.text = "Locked. %s" % _gate_text(why, w)
+		_detail_state.add_theme_color_override("font_color", Pal.UI_BAD)
+
+
+## Each thing a plan waits for: {text, met}.
+func _plan_needs(b: BlueprintDef) -> Array:
+	var w := hud.world
+	var out := []
+	if b.unlock_day > 1:
+		out.push_back({"text": "day %d" % b.unlock_day, "met": w.day.day >= b.unlock_day})
+	if b.unlock_stars > 0.0:
+		var met := w.build.stars_best() + 0.001 >= b.unlock_stars
+		out.push_back({"text": "%s (best so far %s)" % [BuildManager.stars_text(b.unlock_stars), BuildManager.stars_text(snappedf(w.build.stars_best(), 0.1))] if not met else BuildManager.stars_text(b.unlock_stars), "met": met})
+	for r in b.requires:
+		var rb := Content.blueprint(r)
+		out.push_back({"text": "%s plans" % (rb.display_name if rb else String(r)), "met": w.build.has_blueprint(r)})
+	return out
+
+
+func _branch_name(id: String) -> String:
+	for br in WORKSHOP_BRANCHES:
+		if br[0] == id:
+			return br[1]
+	return id.capitalize()
+
+
+## The text of the strip, for tests.
+func workshop_detail_text() -> String:
+	var out: Array[String] = []
+	if _detail:
+		_collect_labels(_detail, out)
+	return "\n".join(out)
+
+
+func _collect_labels(n: Node, out: Array[String]) -> void:
+	for c in n.get_children():
+		if c is Label and (c as Label).is_visible_in_tree() and (c as Label).text != "":
+			out.push_back((c as Label).text)
+		_collect_labels(c, out)
+
+
+## Every plan tile on screen.
+func _plan_buttons() -> Array:
+	return _all_buttons(_content).filter(func(b): return (b as Button).has_meta(&"plan"))
+
+
+func card_panel() -> Control:
+	return _card
+
+
+## The plan tree: one row of tiles for each branch, left to right in the order
+## to buy them, with an arrow where a tile needs the one before it. The strip
+## under the tree tells the story of whichever tile is highlighted.
 func _build_workshop() -> void:
 	var w := hud.world
-	var hint := UITheme.label("Buy the plans for a part once, then order as many as you like under Equipment. Later plans need earlier ones, and more stars.", 16, "regular", Pal.UI_INK_SOFT)
+	var hint := UITheme.label("Buy the plans for a part once, then order as many as you like under Equipment. Highlight a plan to read about it; press it to buy.", 16, "regular", Pal.UI_INK_SOFT)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_content.add_child(hint)
 	var plans: Array = []
@@ -754,50 +1140,72 @@ func _build_workshop() -> void:
 	var steps := {}
 	for b in plans:
 		steps[b.id] = _plan_step(b, {})
-	plans.sort_custom(func(x, y): return steps[x.id] < steps[y.id] or (steps[x.id] == steps[y.id] and (x.price < y.price or (x.price == y.price and String(x.id) < String(y.id)))))
 	_content.add_child(_next_up(plans))
-	var deepest := 0
-	for b in plans:
-		deepest = maxi(deepest, steps[b.id])
-	var band: HBoxContainer
-	for st in range(1, deepest + 1):
-		if (st - 1) % WORKSHOP_COLUMNS == 0:
-			band = HBoxContainer.new()
-			band.add_theme_constant_override("separation", 6)
-			_content.add_child(band)
-		else:
-			band.add_child(_arrow())
-		var col := VBoxContainer.new()
-		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.add_theme_constant_override("separation", 8)
-		band.add_child(col)
-		var head := VBoxContainer.new()
-		head.add_theme_constant_override("separation", -4)
-		head.add_child(UITheme.heading("Step %d" % st, 22, Pal.UI_ACCENT))
-		head.add_child(UITheme.label("Starter parts" if st == 1 else "Needs plans from step %d" % (st - 1), 15, "regular", Pal.UI_INK_SOFT))
-		col.add_child(head)
-		for b in plans:
-			if steps[b.id] == st:
-				col.add_child(_plan_card(b))
-	# Fill the last band so its columns keep the same width as the others.
-	if band and deepest % WORKSHOP_COLUMNS != 0:
-		for i in WORKSHOP_COLUMNS - deepest % WORKSHOP_COLUMNS:
-			var pad := Control.new()
-			pad.custom_minimum_size = Vector2(26, 0)
-			band.add_child(pad)
-			var spacer := Control.new()
-			spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			band.add_child(spacer)
+	var tiles: Array[Button] = []
+	var branches: Array = WORKSHOP_BRANCHES.duplicate()
+	if plans.any(func(b): return not WORKSHOP_BRANCHES.any(func(x): return x[0] == b.branch)):
+		branches.push_back(["", "More plans", "Plans that don't belong to a branch yet."])   # a branch added later still shows up
+	for br in branches:
+		var list: Array = plans.filter(func(b): return b.branch == br[0] or (br[0] == "" and not WORKSHOP_BRANCHES.any(func(x): return x[0] == b.branch)))
+		if list.is_empty():
+			continue
+		list.sort_custom(func(x, y): return steps[x.id] < steps[y.id] or (steps[x.id] == steps[y.id] and (x.price < y.price or (x.price == y.price and String(x.id) < String(y.id)))))
+		var own := 0
+		for b in list:
+			if w.build.has_blueprint(b.id):
+				own += 1
+		var sect := VBoxContainer.new()
+		sect.add_theme_constant_override("separation", 4)
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 12)
+		var title: String = br[1]
+		var blurb: String = br[2]
+		if br[0] == "place":
+			title = "Only on %s" % (w.location.display_name if w.location else "this street")
+			blurb = "Parts this place has and nowhere else."
+		head.add_child(UITheme.heading(title, 22, Pal.UI_ACCENT))
+		head.add_child(UITheme.label("%d of %d owned" % [own, list.size()], 15, "bold", Pal.UI_GOOD if own == list.size() else Pal.UI_INK_SOFT))
+		var bl := UITheme.label(blurb, 15, "regular", Pal.UI_INK_SOFT)
+		bl.size_flags_vertical = Control.SIZE_SHRINK_END
+		head.add_child(bl)
+		sect.add_child(head)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 0)
+		sect.add_child(row)
+		var prev: BlueprintDef = null
+		for b in list:
+			row.add_child(_chevron(prev != null and prev.id in b.requires))
+			var tile := _plan_tile(b)
+			row.add_child(tile)
+			tiles.push_back(tile)
+			prev = b
+		_content.add_child(sect)
+	# Focus starts on the first plan you can buy now (top to bottom), else the first you could.
+	var focus_tile: Button = null
+	for t in tiles:
+		var tb := Content.blueprint(t.get_meta(&"plan"))
+		if w.build.blueprint_lock_reason(tb) == "":
+			if tb.price <= w.economy.money:
+				focus_tile = t
+				break
+			if focus_tile == null:
+				focus_tile = t
+	_focus_pref = focus_tile
+	if focus_tile:
+		var fb: BlueprintDef = Content.blueprint(focus_tile.get_meta(&"plan"))
+		_show_plan(fb)
 
 
-## A chevron between two steps of the tree.
-func _arrow() -> Control:
-	var a := Control.new()
-	a.custom_minimum_size = Vector2(26, 0)
-	a.draw.connect(func():
-		var y := 80.0
-		a.draw_colored_polygon(PackedVector2Array([Vector2(6, y - 12), Vector2(22, y), Vector2(6, y + 12)]), Pal.UI_ACCENT))
-	return a
+## The little arrow between two tiles when the second needs the first.
+func _chevron(linked: bool) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(18, TILE_SIZE.y)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if linked:
+		c.draw.connect(func():
+			var y := c.size.y * 0.5
+			c.draw_colored_polygon(PackedVector2Array([Vector2(4, y - 9), Vector2(15, y), Vector2(4, y + 9)]), Pal.UI_ACCENT))
+	return c
 
 
 func _plan_step(b: BlueprintDef, seen: Dictionary) -> int:
@@ -813,25 +1221,37 @@ func _plan_step(b: BlueprintDef, seen: Dictionary) -> int:
 	return deepest + 1
 
 
-## What to buy next: the cheapest plans that can be bought now, or else the
-## nearest locked ones and what they wait for.
+## What to buy next, and what to aim for.
 func _next_up(plans: Array) -> Control:
 	var w := hud.world
 	var box := PanelContainer.new()
 	box.add_theme_stylebox_override("panel", UITheme.card(Color("e6f2ef"), Pal.UI_ACCENT, 12, 3, false))
-	var text := ""
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	box.add_child(v)
 	var open: Array = plans.filter(func(b): return w.build.blueprint_lock_reason(b) == "")
 	var waiting: Array = plans.filter(func(b): return not w.build.has_blueprint(b.id) and w.build.blueprint_lock_reason(b) != "")
+	var lines: Array[String] = []
 	if not open.is_empty():
 		open.sort_custom(func(a, b): return a.price < b.price)
-		text = "Next up: the %s plans, %s. They unlock %s." % [open[0].display_name, GameConst.money(open[0].price), _unlock_names(open[0])]
-	elif not waiting.is_empty():
-		text = "Next up: the %s plans. %s." % [waiting[0].display_name, w.build.blueprint_lock_reason(waiting[0])]
-	else:
-		text = "You own every plan sold here. More parts come with bigger kitchens and new places."
-	var l := UITheme.label(text, 18, "bold", Pal.UI_INK)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(l)
+		var o: BlueprintDef = open[0]
+		var afford: Array = open.filter(func(b): return b.price <= w.economy.money)
+		if afford.is_empty():
+			lines.push_back("Next up: the %s plans, %s. They give you %s." % [o.display_name, GameConst.money(o.price), _unlock_names(o)])
+		else:
+			afford.sort_custom(func(a, b): return a.price > b.price)
+			var a: BlueprintDef = afford[0]
+			lines.push_back("Next up: the %s plans, %s. They give you %s." % [a.display_name, GameConst.money(a.price), _unlock_names(a)])
+	if not waiting.is_empty():
+		waiting.sort_custom(func(a, b): return a.unlock_stars < b.unlock_stars or (a.unlock_stars == b.unlock_stars and a.price < b.price))
+		var g: BlueprintDef = waiting[0]
+		lines.push_back("Aim for: the %s plans. %s" % [g.display_name, _gate_text(w.build.blueprint_lock_reason(g), w)])
+	if lines.is_empty():
+		lines.push_back("You own every plan sold here. More parts come with bigger kitchens and new places.")
+	for l in lines:
+		var lb := UITheme.label(l, 17 if l == lines[0] else 16, "bold" if l == lines[0] else "regular", Pal.UI_INK)
+		lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(lb)
 	return box
 
 
@@ -844,57 +1264,103 @@ func _unlock_names(b: BlueprintDef) -> String:
 	return ", ".join(names) if not names.is_empty() else "nothing yet"
 
 
-func _plan_card(b: BlueprintDef) -> Control:
+## One plan on the tree: its picture, name and what is stopping you (or the
+## price). Always focusable; locked tiles explain themselves when pressed.
+func _plan_tile(b: BlueprintDef) -> Button:
 	var w := hud.world
 	var owned := w.build.has_blueprint(b.id)
 	var why := w.build.blueprint_lock_reason(b)
-	var bg := Color("eaf5ea") if owned else (Color("fffaf0") if why == "" else Color("f1ece4"))
-	var border := Pal.UI_GOOD if owned else (Pal.UI_ACCENT if why == "" else Pal.UI_INK_SOFT)
-	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UITheme.card(bg, border, 10, 2, false))
+	var open := not owned and why == ""
+	var bg := Color("eaf5ea") if owned else (Color("fffaf0") if open else Color("f1ece4"))
+	var border := Pal.UI_GOOD if owned else (Pal.UI_ACCENT if open else Pal.UI_INK_SOFT)
+	var btn := Button.new()
+	btn.custom_minimum_size = TILE_SIZE
+	btn.clip_text = true
+	btn.set_meta(&"plan", b.id)
+	btn.name = "plan_%s" % b.id
+	var normal := UITheme.card(bg, border, 10, 3 if open else 2, false)
+	var hover := UITheme.card(bg.lightened(0.35), border, 10, 3, false)
+	var focus := UITheme.card(Color("fff2cf"), Pal.UI_ACCENT, 10, 5)
+	for s in [normal, hover, focus]:
+		s.content_margin_left = 6
+		s.content_margin_right = 6
+		s.content_margin_top = 4
+		s.content_margin_bottom = 4
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", hover)
+	btn.add_theme_stylebox_override("focus", focus)
+	btn.add_theme_stylebox_override("disabled", normal)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 4)
-	card.add_child(v)
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.offset_left = 6
+	v.offset_right = -6
+	v.offset_top = 4
+	v.offset_bottom = -4
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 0)
+	btn.add_child(v)
 	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 8)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_theme_constant_override("separation", 4)
 	v.add_child(top)
 	var tr := TextureRect.new()
-	tr.custom_minimum_size = Vector2(56, 56)
+	tr.custom_minimum_size = Vector2(34, 34)
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tr.texture = IconRenderer.get_icon(b.icon_key())
-	if not owned and why != "":
-		tr.modulate = Color(1, 1, 1, 0.55)
+	tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if not owned and not open:
+		tr.modulate = Color(1, 1, 1, 0.5)
 	top.add_child(tr)
-	var nv := VBoxContainer.new()
-	nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var nl := UITheme.label(b.display_name, 19, "bold")
+	var nl := UITheme.label(b.display_name, 14, "bold", Pal.UI_INK if (owned or open) else Pal.UI_INK_SOFT)
 	nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	nv.add_child(nl)
-	var ul := UITheme.label(("Unlocked: %s" if owned else "Unlocks: %s") % _unlock_names(b), 15, "body", Pal.UI_GOOD if owned else Pal.UI_ACCENT)
-	ul.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	nv.add_child(ul)
-	top.add_child(nv)
-	var d := UITheme.label(b.description, 14, "regular", Pal.UI_INK_SOFT)
-	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(d)
-	var ups: Array[String] = []
-	for u in Content.sorted_values(Content.upgrades):
-		if (u as UpgradeDef).requires_blueprint == b.id and w.build.upgrade_offered(u):
-			ups.push_back(u.display_name)
-	if not ups.is_empty():
-		var upl := UITheme.label("Upgrades for it: %s" % ", ".join(ups), 14, "body", Pal.UI_INK_SOFT)
-		upl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		v.add_child(upl)
+	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	nl.clip_text = false
+	nl.max_lines_visible = 2
+	top.add_child(nl)
+	var state := "Owned" if owned else (GameConst.money(b.price) if open else _tile_reason(b, why))
+	var color := Pal.UI_GOOD if owned else (Pal.UI_ACCENT if open else Pal.UI_BAD)
+	var sl := UITheme.label(state, 14, "bold", color)
+	sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sl.max_lines_visible = 2
+	v.add_child(sl)
+	if open:
+		_style_cost(btn, b.price)
 	var id: StringName = b.id
-	var btn := _buy_button("Buy plans", b.price, func(): Net.request("buy_blueprint", [String(id)]), why == "")
-	btn.custom_minimum_size = Vector2(0, 0)
-	if why != "":
-		btn.text = "Owned" if owned else why
-		btn.set_meta(&"locked", true)
-		btn.disabled = true
-	v.add_child(btn)
-	return card
+	btn.pressed.connect(func():
+		_show_plan(Content.blueprint(id))
+		if hud.world.build.has_blueprint(id):
+			return
+		var lock := hud.world.build.blueprint_lock_reason(Content.blueprint(id))
+		if lock != "":
+			Audio.play_ui(&"error")
+			Events.notify("%s: %s" % [Content.blueprint(id).display_name, lock], &"error")
+		else:
+			Net.request("buy_blueprint", [String(id)]))
+	btn.focus_entered.connect(func():
+		_show_plan(Content.blueprint(id))
+		Audio.play_ui(&"ui_move", -6.0))
+	btn.mouse_entered.connect(func(): _show_plan(Content.blueprint(id)))
+	return btn
+
+
+## What stops a tile, in a word or two.
+func _tile_reason(b: BlueprintDef, why: String) -> String:
+	var w := hud.world
+	if b.unlock_day > w.day.day:
+		return "Day %d" % b.unlock_day
+	if b.unlock_stars > w.build.stars_best() + 0.001:
+		return BuildManager.stars_text(b.unlock_stars)
+	for r in b.requires:
+		if not w.build.has_blueprint(r):
+			var rb := Content.blueprint(r)
+			return "Needs " + (rb.display_name if rb else String(r))
+	return why
 
 
 func _build_expansions() -> void:
@@ -908,14 +1374,14 @@ func _build_expansions() -> void:
 		_content.add_child(UITheme.label("Nothing left to build here — for now.", 18, "bold"))
 	for e in avail:
 		var id: StringName = e.id
-		var b := _buy_button("Build", e.price, func():
+		var b := _buy_button("Build", w.build.expansion_price(e), func():   # hook: U1
 			Net.request("buy_expansion", [String(id)])
 			_refresh_later_tab("expansions"), calm)
 		if e.unlock_day > w.day.day:
 			b.text = "Day %d" % e.unlock_day
 			b.set_meta(&"locked", true)
 			b.disabled = true
-		elif e.unlock_stars > w.economy.reputation + 0.001:  # hook: L1
+		elif e.unlock_stars > w.build.stars_best() + 0.001:  # hook: L1, U1
 			b.text = "Needs %s" % BuildManager.stars_text(e.unlock_stars)  # hook: L1
 			b.set_meta(&"locked", true)  # hook: L1
 			b.disabled = true  # hook: L1

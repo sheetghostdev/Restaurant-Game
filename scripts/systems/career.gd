@@ -348,7 +348,7 @@ static func show_milestone(d: Dictionary) -> void:
 
 func rent_amount() -> float:
 	var ex := world.grid.built_expansions.size() if world.grid else 0
-	return RENT_BASE + RENT_PER_EXPANSION * ex
+	return roundf((RENT_BASE + RENT_PER_EXPANSION * ex) * Stats.mul_of(world, &"rent"))   # hook: U1 (Friendly Landlord)
 
 
 ## The next day whose end brings the rent (today if it's due tonight).

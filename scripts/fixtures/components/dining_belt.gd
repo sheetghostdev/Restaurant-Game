@@ -31,6 +31,10 @@ var _line: Array[Fixture] = []
 var _line_epoch := -1
 
 
+func _extra_speed() -> float:   # hook: U1 (Dining Belt Gearbox)
+	return stat_mul(&"dining_belt_speed")
+
+
 func machine_tick(delta: float) -> void:
 	var s := fixture.primary_slot()
 	if not check_working():

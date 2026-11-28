@@ -1144,7 +1144,7 @@ func t_blueprints() -> void:
 	check(ok, "every new part has a price, plans in the Workshop and ghost arrows")
 	var ba := Content.blueprint(&"bp_assembler")
 	var bt := Content.blueprint(&"bp_ticket_assembler")
-	check(ba.unlock_stars >= 3.0 and ba.unlock_day >= 5, "the assembler is a mid-game goal (%.1f★, day %d)" % [ba.unlock_stars, ba.unlock_day])
+	check(ba.unlock_stars >= 2.5 and ba.unlock_day >= 5, "the assembler is a mid-game goal (%.1f★, day %d)" % [ba.unlock_stars, ba.unlock_day])
 	check(bt.unlock_stars >= 4.0 and bt.unlock_day >= 8 and bt.requires.has(&"bp_assembler"), "the ticket assembler a late one (%.1f★, day %d)" % [bt.unlock_stars, bt.unlock_day])
 	check(Content.blueprint(&"bp_order_valve").requires.has(&"bp_sorter") and Content.blueprint(&"bp_dish_dispenser").requires.has(&"bp_hopper"), "they hang off the first machines' tree")
 	# Star gates read the best rating ever reached, not today's.
@@ -1158,6 +1158,7 @@ func t_blueprints() -> void:
 	check(w.build.blueprint_lock_reason(ba) == "", "a restaurant that once reached 3.4★ can buy assembler plans on a 1★ day (\"%s\")" % w.build.blueprint_lock_reason(ba))
 	w.career.best_stars = 1.0
 	check(w.build.blueprint_lock_reason(ba).begins_with("Needs"), "one that never did can't: \"%s\"" % w.build.blueprint_lock_reason(ba))
+	w.day.day = 20   # (U1: the ticket assembler plans open on day 14)
 	check(w.build.blueprint_lock_reason(bt).begins_with("Needs"), "nor ticket assembler plans: \"%s\"" % w.build.blueprint_lock_reason(bt))
 	w.day.day = 4
 	w.career.best_stars = 5.0

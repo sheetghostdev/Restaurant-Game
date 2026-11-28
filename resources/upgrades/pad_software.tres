@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_ajx6b"]
+
+[resource]
+script = ExtResource("1_ajx6b")
+id = &"pad_software"
+display_name = "Pad Software"
+category = "service"
+icon = "fixture:order_pad"
+max_level = 3
+prices = PackedFloat32Array(160, 340, 640)
+price = 160.0
+effects = {
+&"pad_delay": {
+"mul": -0.15
+},
+&"pad_penalty": {
+"mul": [0.67, 0.34, 0.0]
+}
+}
+requires_blueprint = &"bp_order_pad"
+description = "Friendlier order pads: tables order sooner, and a pad order tips almost like a hand-taken one."

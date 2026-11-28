@@ -8,7 +8,7 @@ id = &"hot_burners"
 display_name = "Hotter Burners"
 icon = "fixture:grill"
 max_level = 3
-prices = PackedFloat32Array(120, 260, 480)
+prices = PackedFloat32Array(120, 340, 1100)
 price = 120.0
 effects = {
 &"cook_speed": {

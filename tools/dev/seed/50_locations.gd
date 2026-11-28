@@ -95,7 +95,7 @@ static func _train(s) -> void:
 		[{"def": "table", "cell": Vector2i(-13, 0), "rot": 0}, {"def": "table", "cell": Vector2i(-13, 5), "rot": 0},
 		{"def": "table", "cell": Vector2i(-10, 0), "rot": 0}, {"def": "table", "cell": Vector2i(-10, 5), "rot": 0}],
 		"Couple a dining car at the back of the train. Passengers from the other cars walk through it to reach you.",
-		{"unlock_day": 3, "unlock_stars": 1.0,
+		{"unlock_day": 2, "unlock_stars": 1.0,
 		"layout_patch": {"grow": [["platform", [-15, 6, 9, 3]]], "openings": [[-12, 5, -12, 6, "train_door"], [-11, 5, -11, 6, "train_door"]],
 			"street": {"spawn_a": [-15, 2], "spawn_b": [-15, 3]}}})
 	s._expansion("dining_car_3", "Third Dining Car", "dining_car", Rect2i(-23, 0, 8, 6), 1100.0,
@@ -123,7 +123,7 @@ static func _station(s) -> void:
 		[Vector4i(0, 7, 0, 8), Vector4i(3, 7, 3, 8)],
 		[{"def": "table", "cell": Vector2i(1, 10), "rot": 0}, {"def": "table", "cell": Vector2i(4, 10), "rot": 0}],
 		"A lounge module with a view of the planet. More seats, further from the galley.",
-		{"unlock_day": 3})
+		{"unlock_day": 2})
 	s._expansion("sky_lounge", "Sky Lounge", "lounge", Rect2i(-2, -4, 8, 4), 900.0,
 		[Vector4i(0, -1, 0, 0), Vector4i(4, -1, 4, 0)],
 		[{"def": "table", "cell": Vector2i(0, -3), "rot": 0}, {"def": "table", "cell": Vector2i(3, -3), "rot": 0}],
@@ -153,7 +153,9 @@ static func _places(s) -> void:
 
 
 ## Each place's own problems can be softened or prevented (PlaceHazards
-## reads these stats; 1.0 = the full problem, 0 = none of it).
+## reads these stats; 1.0 = the full problem, 0 = none of it), and each place
+## has a money-saver of its own (package U1): the train's market pass, the
+## station's ink cartridges and grow lights. Prices follow 60_upgrades.gd.
 static func _counters(s) -> void:
 	s._upgrade("back_alley_route", "Back-alley Route", "supply", [120], {"truck_delay": {"mul": -0.75}},
 		"Your driver learns the back streets. Traffic jams hold up deliveries a quarter as long.",
@@ -173,3 +175,12 @@ static func _counters(s) -> void:
 	s._upgrade("flare_shield", "Flare Shielding", "building", [170, 360], {"flare_pause": {"mul": [0.4, 0.0]}},
 		"Shutters for the planters and the printer. A solar flare stops them for less time, then not at all.",
 		{"only_theme": "space", "unlock_day": 3, "icon": "fixture:food_printer"})
+	s._upgrade("market_pass", "Market Pass", "supply", [120, 280, 560], {"market_price": {"mul": -0.08}},
+		"A stamp card from every stall on the line. Everything you buy on the platform costs a little less.",
+		{"only_theme": "train", "unlock_day": 2, "icon": "fixture:market_stall"})
+	s._upgrade("ink_cartridges", "Bulk Ink Cartridges", "supply", [110, 260, 520], {"printer_price": {"mul": -0.1}},
+		"Big refill cartridges for the food printer. Every portion it prints costs less.",
+		{"only_theme": "space", "unlock_day": 2, "icon": "fixture:food_printer"})
+	s._upgrade("grow_lights", "Grow Lights", "supply", [100, 240, 480], {"grow_speed": {"mul": 0.25}},
+		"Warm lamps over every planter. Crops are ready sooner.",
+		{"only_theme": "space", "unlock_day": 2, "icon": "fixture:hydro_planter"})

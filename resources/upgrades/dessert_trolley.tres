@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_n8o3v"]
+
+[resource]
+script = ExtResource("1_n8o3v")
+id = &"dessert_trolley"
+display_name = "Dessert Trolley"
+category = "service"
+icon = "recipe:sundae"
+max_level = 3
+prices = PackedFloat32Array(180, 400, 800)
+price = 180.0
+effects = {
+&"dessert_chance": {
+"mul": 0.25
+}
+}
+unlock_stars = 2.0
+description = "A little trolley that rolls past every table. More guests stay for dessert."

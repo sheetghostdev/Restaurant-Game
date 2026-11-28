@@ -487,7 +487,8 @@ func decor_bonus(kind: String) -> float:
 			total += f.def.decor_amount
 		elif kind == "patience" and f.def.decor == "" and f.def.ambience > 0.0:
 			total += f.def.ambience
-	return minf(total, float(DECOR_CAP.get(kind, 0.5)))
+	var bonus := minf(total, float(DECOR_CAP.get(kind, 0.5))) * Stats.mul_of(world, &"decor")   # hook: U1 (Interior Designer)
+	return minf(bonus, 0.9) if kind == "tidy" else bonus
 
 
 ## "guests wait 10% longer · tips +8%" for the catalog.
@@ -602,7 +603,23 @@ const DESSERT_CHANCE := 0.3
 ## (the restaurant type's dessert_chance, by archetype).
 func dessert_chance(a: CustomerArchetype) -> float:
 	var t: Dictionary = world.format.dessert_chance if world.format else {}
-	return clampf(float(t.get(String(a.id), t.get("*", DESSERT_CHANCE))), 0.0, 1.0)
+	return clampf(float(t.get(String(a.id), t.get("*", DESSERT_CHANCE))) * Stats.mul_of(world, &"dessert_chance"), 0.0, 1.0)   # hook: U1
+
+
+## How long a group waits at the door for a table. # hook: U1
+func queue_patience() -> float:
+	return QUEUE_PATIENCE * Stats.mul_of(world, &"queue_patience")
+
+
+## Seconds before a table with an order pad orders by itself. # hook: U1
+func pad_delay() -> float:
+	return CustomerGroup.PAD_DELAY * Stats.mul_of(world, &"pad_delay")
+
+
+## What a pad order tips, as a share of a hand-taken one. The penalty
+## (1 − PAD_TIP) shrinks with Pad Software. # hook: U1
+func pad_tip() -> float:
+	return 1.0 - (1.0 - CustomerGroup.PAD_TIP) * Stats.mul_of(world, &"pad_penalty")
 
 
 ## A guest's dessert for the second round ({} if nothing they'd have is on).

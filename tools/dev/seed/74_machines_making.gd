@@ -56,39 +56,39 @@ static func run(s) -> void:
 		{"blocks_movement": false, "powered": true, "only_theme": "space", "model": &"part_tractor_pad"})
 
 	# --- Plans, after A1's tree. Star gates read the best rating reached.
-	s._blueprint("bp_dish_dispenser", "Plate & Cup Dispensers", 120.0, ["plate_dispenser", "cup_dispenser"],
+	s._blueprint("bp_dish_dispenser", "Plate & Cup Dispensers", 140.0, ["plate_dispenser", "cup_dispenser"],
 		"Dispensers hold clean dishes and hand one to a line only when it is wanted, so belts never fill up with plates.",
-		{"requires": ["bp_hopper"], "unlock_day": 3, "unlock_stars": 2.0})
-	s._blueprint("bp_auto_stirrer", "Auto-Stirrer", 110.0, ["auto_stirrer"],
+		{"requires": ["bp_hopper"], "unlock_day": 5, "unlock_stars": 2.0, "branch": "feeding"})
+	s._blueprint("bp_auto_stirrer", "Auto-Stirrer", 120.0, ["auto_stirrer"],
 		"A paddle that stirs a soup pot or a milk pan for you, so a machine line can ladle from it without it boiling over.",
-		{"requires": ["bp_grabber"], "unlock_day": 3, "unlock_stars": 2.0})
+		{"requires": ["bp_grabber"], "unlock_day": 4, "unlock_stars": 2.0, "branch": "making"})
 	s._blueprint("bp_scoop_arm", "Scoop Arm", 160.0, ["scoop_arm"],
 		"An arm with an ice cream scoop. Put it in front of the freezer and it scoops for the machine in front.",
-		{"requires": ["bp_grabber"], "unlock_day": 4, "unlock_stars": 2.5})
-	s._blueprint("bp_assembler", "Assembler", 300.0, ["assembler"],
+		{"requires": ["bp_grabber"], "unlock_day": 4, "unlock_stars": 2.0, "branch": "making"})
+	s._blueprint("bp_assembler", "Assembler", 420.0, ["assembler"],
 		"The machine that puts a dish together. Show it a finished dish and it builds that dish from what your belts and arms bring.",
-		{"requires": ["bp_grabber", "bp_dish_dispenser"], "unlock_day": 5, "unlock_stars": 3.0})
-	s._blueprint("bp_order_valve", "Order Valve", 340.0, ["order_valve"],
+		{"requires": ["bp_grabber", "bp_dish_dispenser"], "unlock_day": 8, "unlock_stars": 2.5, "branch": "making"})
+	s._blueprint("bp_order_valve", "Order Valve", 480.0, ["order_valve"],
 		"A gate that only lets food down a line while guests have ordered it: the kitchen works to the tickets, and nothing piles up to spoil.",
-		{"requires": ["bp_assembler", "bp_sorter"], "unlock_day": 6, "unlock_stars": 3.5})
-	s._blueprint("bp_ticket_assembler", "Ticket Assembler", 600.0, ["ticket_assembler"],
+		{"requires": ["bp_assembler", "bp_sorter"], "unlock_day": 12, "unlock_stars": 3.5, "branch": "deciding"})
+	s._blueprint("bp_ticket_assembler", "Ticket Assembler", 1200.0, ["ticket_assembler"],
 		"An assembler that reads the order tickets and builds exactly what each guest asked for, extras and all.",
-		{"requires": ["bp_assembler", "bp_order_valve"], "unlock_day": 8, "unlock_stars": 4.5})
-	s._blueprint("bp_clockwork_arm", "Clockwork Arm", 120.0, ["clockwork_arm"],
+		{"requires": ["bp_assembler", "bp_order_valve"], "unlock_day": 14, "unlock_stars": 4.0, "branch": "making"})
+	s._blueprint("bp_clockwork_arm", "Clockwork Arm", 200.0, ["clockwork_arm"],
 		"A wind-up arm for Main Street: no power needed, so it doesn't stop when the street's power dips.",
-		{"requires": ["bp_grabber"], "unlock_day": 3, "unlock_stars": 2.0, "only_theme": "street"})
-	s._blueprint("bp_cellar_chute", "Cellar Chute", 180.0, ["cellar_chute"],
+		{"requires": ["bp_grabber"], "unlock_day": 6, "unlock_stars": 2.5, "branch": "place", "only_theme": "street"})
+	s._blueprint("bp_cellar_chute", "Cellar Chute", 320.0, ["cellar_chute"],
 		"Chutes through Main Street's cellar: drop crates in at the loading dock and they come up in the kitchen.",
-		{"requires": ["bp_hopper"], "unlock_day": 4, "unlock_stars": 2.5, "only_theme": "street"})
-	s._blueprint("bp_overhead_rail", "Overhead Rail", 140.0, ["overhead_rail"],
+		{"requires": ["bp_hopper"], "unlock_day": 9, "unlock_stars": 3.0, "branch": "place", "only_theme": "street"})
+	s._blueprint("bp_overhead_rail", "Overhead Rail", 220.0, ["overhead_rail"],
 		"A belt hung from the carriage roof, so a line can cross the galley's only aisle and people still walk through.",
-		{"requires": ["bp_conveyor"], "unlock_day": 3, "unlock_stars": 2.0, "only_theme": "train"})
-	s._blueprint("bp_larder_hopper", "Ice-Box Larder", 200.0, ["larder_hopper"],
+		{"requires": ["bp_conveyor"], "unlock_day": 6, "unlock_stars": 2.5, "branch": "place", "only_theme": "train"})
+	s._blueprint("bp_larder_hopper", "Ice-Box Larder", 320.0, ["larder_hopper"],
 		"A chilled hopper for three crates: buy at the stop, load it, and the line is fed until the next station.",
-		{"requires": ["bp_hopper"], "unlock_day": 4, "unlock_stars": 2.5, "only_theme": "train"})
-	s._blueprint("bp_pneumatic_tube", "Pneumatic Tubes", 200.0, ["pneumatic_tube"],
+		{"requires": ["bp_hopper"], "unlock_day": 9, "unlock_stars": 3.0, "branch": "place", "only_theme": "train"})
+	s._blueprint("bp_pneumatic_tube", "Pneumatic Tubes", 260.0, ["pneumatic_tube"],
 		"Tubes that shoot one thing at a time across the station, through any wall, to the tube with the same band.",
-		{"requires": ["bp_conveyor"], "unlock_day": 3, "unlock_stars": 2.0, "only_theme": "space"})
-	s._blueprint("bp_tractor_pad", "Tractor Pad", 160.0, ["tractor_pad"],
+		{"requires": ["bp_conveyor"], "unlock_day": 6, "unlock_stars": 2.5, "branch": "place", "only_theme": "space"})
+	s._blueprint("bp_tractor_pad", "Tractor Pad", 280.0, ["tractor_pad"],
 		"A magnetic plate that gathers up loose things nearby and puts them back on the line: made for gravity hiccups.",
-		{"requires": ["bp_grabber"], "unlock_day": 4, "unlock_stars": 2.5, "only_theme": "space"})
+		{"requires": ["bp_grabber"], "unlock_day": 9, "unlock_stars": 3.0, "branch": "place", "only_theme": "space"})

@@ -6,7 +6,7 @@ extends Machine
 ## into a corner when its only feed comes from one side.
 
 @export var travel_time := 1.1:
-	get: return travel_time / stat_mul(&"belt_speed")   # hook: F4
+	get: return travel_time / (stat_mul(&"belt_speed") * _extra_speed())   # hook: F4, U1
 @export var cleats_path: NodePath
 @export var model_path: NodePath = ^"../Model"
 
@@ -31,6 +31,11 @@ func _ready() -> void:
 		_cleats = get_node_or_null(cleats_path)
 	_model = get_node_or_null(model_path) as ProceduralModel
 	_hook_slot.call_deferred()
+
+
+## A kind of belt with its own upgrade overrides this (the dining belt). # hook: U1
+func _extra_speed() -> float:
+	return 1.0
 
 
 ## Something put on the belt by hand starts from the middle.

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_do81k"]
+
+[resource]
+script = ExtResource("1_do81k")
+id = &"neighbourhood_ads"
+display_name = "Neighbourhood Ads"
+category = "service"
+icon = "fixture:menu_board"
+max_level = 3
+prices = PackedFloat32Array(220, 560, 1200)
+price = 220.0
+effects = {
+&"guests": {
+"mul": 0.06
+}
+}
+unlock_stars = 2.5
+unlock_day = 6
+description = "Flyers and a sign on the corner. More guests come through the door each day, if you have the room."

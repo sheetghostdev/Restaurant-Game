@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_v6y7b"]
+
+[resource]
+script = ExtResource("1_v6y7b")
+id = &"comfy_clogs"
+display_name = "Comfy Clogs"
+category = "staff"
+icon = "staff:stocker"
+max_level = 2
+prices = PackedFloat32Array(100, 240)
+effects = {
+&"staff_walk": {
+"mul": 0.1
+}
+}
+requires = &"staff_training"
+unlock_day = 3
+description = "Soft soles for the long shifts. Your staff walk faster."

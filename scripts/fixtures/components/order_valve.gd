@@ -98,7 +98,13 @@ func decide(it: Item) -> void:
 					want += 1
 	if want > 0:
 		have = downstream(it)
-	_set_open(want > have)
+	_set_open(want > 0 and want + slack() > have)   # hook: U1
+
+
+## Units it lets through ahead of the tickets (Valve Look-ahead), so the
+## line in front is stocked before the next order lands. # hook: U1
+func slack() -> int:
+	return int(stat_add(&"valve_slack"))
 
 
 ## How many of `it` (or what it becomes) the line in front already holds.

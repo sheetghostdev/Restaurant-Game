@@ -23,7 +23,7 @@ const TRAY := 2
 
 ## Seconds to lay one thing on the dish.
 @export var place_time := 0.6:
-	get: return place_time / stat_mul(&"arm_speed")
+	get: return place_time / (stat_mul(&"arm_speed") * stat_mul(&"assembler_speed"))   # hook: U1
 ## Where the picture of the dish floats (local space).
 @export var sign_pos := Vector3(0, 1.38, -0.3)
 

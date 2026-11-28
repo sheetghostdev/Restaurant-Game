@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_fe773"]
+
+[resource]
+script = ExtResource("1_fe773")
+id = &"builders_discount"
+display_name = "Builder's Discount"
+category = "building"
+icon = "model:cone"
+max_level = 3
+prices = PackedFloat32Array(300, 720, 1500)
+price = 300.0
+effects = {
+&"build_cost": {
+"mul": -0.08
+}
+}
+unlock_stars = 2.0
+unlock_day = 5
+description = "A builder who owes you a favour. Expansions, doorways and hatches cost less."

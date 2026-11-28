@@ -132,8 +132,14 @@ func read_tickets() -> void:
 			fixture.mark_dirty()
 	_ahead.clear()
 	for o in cands:
-		if o["id"] != claim_id and _ahead.size() < LOOK_AHEAD:
+		if o["id"] != claim_id and _ahead.size() < look_ahead():   # hook: U1
 			_ahead.push_back(o["code"])
+
+
+## Tickets beyond the one it builds whose food it gathers (Wider Ticket
+## Board adds more). # hook: U1
+func look_ahead() -> int:
+	return LOOK_AHEAD + int(stat_add(&"ticket_lookahead"))
 
 
 func on_dish_in(_d: DishItem) -> void:

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_ghhoc"]
+
+[resource]
+script = ExtResource("1_ghhoc")
+id = &"deep_racks"
+display_name = "Deeper Racks"
+icon = "fixture:plate_rack"
+max_level = 3
+prices = PackedFloat32Array(90, 210, 420)
+price = 90.0
+effects = {
+&"rack_capacity": {
+"add": 4
+}
+}
+unlock_day = 2
+description = "Taller plate and cup racks: four more places each, so the washing up can wait a little longer."

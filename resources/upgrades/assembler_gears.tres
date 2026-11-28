@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_1wv3s"]
+
+[resource]
+script = ExtResource("1_1wv3s")
+id = &"assembler_gears"
+display_name = "Assembler Gears"
+category = "machines"
+icon = "fixture:assembler"
+max_level = 3
+prices = PackedFloat32Array(300, 700, 1500)
+price = 300.0
+effects = {
+&"assembler_speed": {
+"mul": 0.25
+}
+}
+requires_blueprint = &"bp_assembler"
+description = "A quicker arm inside every assembler. Each layer goes on sooner."

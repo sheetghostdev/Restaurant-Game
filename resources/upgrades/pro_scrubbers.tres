@@ -8,7 +8,7 @@ id = &"pro_scrubbers"
 display_name = "Pro Scrubbers"
 icon = "fixture:sink"
 max_level = 3
-prices = PackedFloat32Array(70, 160, 320)
+prices = PackedFloat32Array(70, 170, 360)
 price = 70.0
 effects = {
 &"wash_speed": {

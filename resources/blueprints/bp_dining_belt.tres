@@ -6,9 +6,10 @@
 script = ExtResource("1_r418c")
 id = &"bp_dining_belt"
 display_name = "Dining Belt"
-price = 300.0
+price = 500.0
 requires = Array[StringName]([&"bp_heated_pass", &"bp_splitter"])
 unlock_stars = 3.5
-unlock_day = 5
+unlock_day = 10
 unlocks = Array[StringName]([&"dining_belt"])
+branch = "serving"
 description = "Run a belt past the tables: guests take the dish they ordered off it themselves, the longest-waiting first."

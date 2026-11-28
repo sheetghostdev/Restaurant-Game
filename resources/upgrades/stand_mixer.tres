@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_jh4cd"]
+
+[resource]
+script = ExtResource("1_jh4cd")
+id = &"stand_mixer"
+display_name = "Stand Mixer"
+icon = "fixture:mixing_bowl"
+max_level = 2
+prices = PackedFloat32Array(140, 340)
+price = 140.0
+effects = {
+&"mix_speed": {
+"mul": 0.25
+}
+}
+unlock_day = 3
+description = "A heavy motor for the mixing bowl and the blender. Batters and shakes are ready sooner."

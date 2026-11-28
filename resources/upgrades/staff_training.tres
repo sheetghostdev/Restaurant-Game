@@ -9,7 +9,7 @@ display_name = "Staff Training"
 category = "staff"
 icon = "staff:waiter"
 max_level = 3
-prices = PackedFloat32Array(120, 280, 560)
+prices = PackedFloat32Array(120, 300, 1000)
 price = 120.0
 effects = {
 &"staff_speed": {

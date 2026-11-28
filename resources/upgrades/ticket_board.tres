@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_ab84b"]
+
+[resource]
+script = ExtResource("1_ab84b")
+id = &"ticket_board"
+display_name = "Wider Ticket Board"
+category = "machines"
+icon = "fixture:ticket_assembler"
+max_level = 3
+prices = PackedFloat32Array(400, 900, 1800)
+price = 400.0
+effects = {
+&"ticket_lookahead": {
+"add": 1
+}
+}
+requires_blueprint = &"bp_ticket_assembler"
+description = "Ticket assemblers read one more ticket ahead and gather its food early."

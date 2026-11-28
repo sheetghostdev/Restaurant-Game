@@ -48,7 +48,7 @@ func capacity() -> int:
 
 
 func hold_time() -> float:
-	return HOLD
+	return HOLD * stat_mul(&"pass_hold")   # hook: U1 (Brighter Heat Lamps)
 
 
 func machine_tick(delta: float) -> void:

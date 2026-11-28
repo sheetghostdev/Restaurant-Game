@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_mklx7"]
+
+[resource]
+script = ExtResource("1_mklx7")
+id = &"friendly_landlord"
+display_name = "Friendly Landlord"
+category = "building"
+icon = "model:for_sale_sign"
+max_level = 3
+prices = PackedFloat32Array(200, 520, 1100)
+price = 200.0
+effects = {
+&"rent": {
+"mul": -0.15
+}
+}
+unlock_stars = 2.0
+unlock_day = 6
+description = "Tea and a chat every month. The rent comes down a little each time."

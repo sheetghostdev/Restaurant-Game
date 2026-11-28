@@ -9,4 +9,5 @@ display_name = "Table Board"
 price = 30.0
 unlock_day = 2
 unlocks = Array[StringName]([&"status_board"])
+branch = "serving"
 description = "A board for the kitchen wall with a tile per table, so you can see who needs what without leaving the stove."

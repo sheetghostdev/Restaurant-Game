@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_e8xpr"]
+
+[resource]
+script = ExtResource("1_e8xpr")
+id = &"grow_lights"
+display_name = "Grow Lights"
+category = "supply"
+icon = "fixture:hydro_planter"
+max_level = 3
+prices = PackedFloat32Array(100, 240, 480)
+effects = {
+&"grow_speed": {
+"mul": 0.25
+}
+}
+unlock_day = 2
+only_theme = "space"
+description = "Warm lamps over every planter. Crops are ready sooner."
