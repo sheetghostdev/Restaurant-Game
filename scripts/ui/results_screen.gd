@@ -350,6 +350,11 @@ func _buttons(r: Dictionary, closed: bool) -> void:
 	else:
 		_continue = UITheme.button("Continue to the evening  ▸", func(): Net.request("continue_results"), 22)
 		row.add_child(_continue)
+	# hook: N2. The host decides where the tour goes and whether the restaurant closes.
+	if (closed or v == "franchised" or Tour.is_over(v)) and not Net.is_authority():
+		for c in row.get_children():
+			(c as Button).disabled = true
+		_continue.text = "Waiting for the host…"
 
 
 ## Franchise Tour: where the run stands, and the verdict on a leg's last day.

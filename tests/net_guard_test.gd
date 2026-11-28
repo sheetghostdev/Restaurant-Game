@@ -275,11 +275,15 @@ func _movement() -> void:
 	me.set_input(Vector2.ZERO, false, false, false, false)
 	await wait(0.5)
 	var home := me.global_position
-	# Not a number: ignored.
-	Net._c_motion.rpc_id(1, me.net_id, NAN, INF, 0.0, 0.0, 0.0)
+	# Malformed (too short, too long): ignored.
+	Net._c_motion.rpc_id(1, me.net_id, PackedByteArray([1, 2, 3]))
+	var junk := PackedByteArray()
+	junk.resize(200)
+	junk.fill(255)
+	Net._c_motion.rpc_id(1, me.net_id, junk)
 	await wait(0.3)
 	var seen = await ask("where")
-	if not (seen is Vector3) or not (seen as Vector3).is_finite(): fail("a non-finite position got through (%s)" % [seen])
+	if not (seen is Vector3) or not (seen as Vector3).is_finite() or (seen as Vector3).distance_to(home) > 0.5: fail("a malformed position got through (%s)" % [seen])
 	# Twelve metres in one frame: clamped, and we get snapped back.
 	_corrected = 0
 	me.global_position = home + Vector3(12, 0, 0)

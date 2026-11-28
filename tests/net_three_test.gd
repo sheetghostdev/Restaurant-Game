@@ -68,9 +68,19 @@ func _host() -> void:
 	print("HOST: ready peers %d after %.1f s, players %d" % [Net.ready_peers().size(), t, w.players().size()])
 	await wait(2.0)
 	_step.rpc("act")
-	await wait(4.0)
+	# Wait for what the joiners did (not a fixed time: this machine may be
+	# busy): B's walk seen here and both requests applied.
+	t = 0.0
+	while t < 90.0 and not (_b_walked and int(w.deliveries.order.get(&"supply_beef", 0)) == 2 and w.deliveries.is_auto(&"supply_beef") and _b_moved()):
+		await wait(0.25)
+		t += 0.25
+	print("HOST: joiners done after %.1f s (B walked %s, seen moved %s)" % [t, _b_walked, _b_moved()])
 	_step.rpc("check")
-	await wait(3.0)
+	t = 0.0
+	while _checked < 2 and t < 60.0:
+		await wait(0.25)
+		t += 0.25
+	await wait(0.5)
 	print("HOST: orders %s, auto %s; closing the game" % [w.deliveries.order, w.deliveries.auto_order])
 	main.return_to_menu()
 	await wait(4.0)
@@ -83,6 +93,29 @@ func _host() -> void:
 @rpc("authority", "reliable")
 func _step(name: String) -> void:
 	_step_name = name
+
+
+var _b_walked := false
+var _checked := 0
+
+
+## A joiner -> host: done checking (the host may close the game now).
+@rpc("any_peer", "reliable")
+func _done_checking() -> void:
+	_checked += 1
+
+
+## Client B -> host: done walking.
+@rpc("any_peer", "reliable")
+func _walked() -> void:
+	_b_walked = true
+
+
+func _b_moved() -> bool:
+	for p in w.players():
+		if p.player_name == "Bee" and p.global_position.distance_to(w._player_spawn(p.player_index)) >= 1.5:
+			return true
+	return false
 
 
 func _wait_step(name: String, limit: float) -> bool:
@@ -133,7 +166,8 @@ func _client() -> void:
 			for i in 40:
 				me.global_position += dir * 0.05
 				await get_tree().physics_frame
-	await _wait_step("check", 20.0)
+		_walked.rpc_id(1)
+	await _wait_step("check", 120.0)
 	var players := w.players()
 	var locals := 0
 	var other: PlayerCharacter = null
@@ -148,12 +182,19 @@ func _client() -> void:
 	if other == null: fail("the other joiner's player isn't here")
 	if int(w.deliveries.order.get(&"supply_beef", 0)) != 2: fail("client A's order didn't reach everyone")
 	if not w.deliveries.is_auto(&"supply_beef"): fail("client B's auto order didn't reach everyone")
+	if role == "a" and other:
+		# The host has seen it; give our copy a moment to play it back.
+		t = 0.0
+		while other.global_position.distance_to(_spawn(other)) < 1.5 and t < 15.0:
+			await wait(0.2)
+			t += 0.2
 	if role == "a" and other and other.global_position.distance_to(_spawn(other)) < 1.5:
 		fail("client B's walk wasn't seen here (%.2f m from its spawn)" % other.global_position.distance_to(_spawn(other)))
 	if role == "b" and me and me.global_position.distance_to(start + dir * 2.0) > 0.3:
 		fail("our walk was corrected (%.2f m off, going %s)" % [me.global_position.distance_to(start + dir * 2.0), dir])
+	_done_checking.rpc_id(1)
 	t = 0.0
-	while ended.is_empty() and t < 15.0:
+	while ended.is_empty() and t < 60.0:
 		await wait(0.2)
 		t += 0.2
 	var why := String(ended[0]) if not ended.is_empty() else "(nothing)"

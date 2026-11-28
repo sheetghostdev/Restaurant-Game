@@ -6,6 +6,8 @@ var hud: HUD
 var _list: VBoxContainer
 var _settings: SettingsPanel
 var _help: Label
+var _save_btn: Button          # hook: N2 (hidden for joiners: only the host saves)
+var _people: VBoxContainer     # hook: N2 (who is connected)
 
 
 func _ready() -> void:
@@ -32,10 +34,11 @@ func _ready() -> void:
 	_list.add_theme_constant_override("separation", 8)
 	v.add_child(_list)
 	_list.add_child(UITheme.button("Resume", close))
-	_list.add_child(UITheme.button("Save game", func():
+	_save_btn = UITheme.button("Save game", func():   # hook: N2 (kept in _save_btn)
 		# Only at a safe point (morning, results, evening); mid-day it says
 		# that today will restart from this morning.
-		Saves.save_now(hud.world if hud else GameWorld.current)))
+		Saves.save_now(hud.world if hud else GameWorld.current))
+	_list.add_child(_save_btn)
 	_list.add_child(UITheme.button("Recipe book", func():
 		close()
 		if hud:
@@ -44,6 +47,8 @@ func _ready() -> void:
 	_list.add_child(UITheme.button("Quit to title", func():
 		close()
 		get_tree().call_group(&"main", "return_to_menu")))
+	_people = LobbyPanel.people_box()   # hook: N2
+	_list.add_child(_people)   # hook: N2
 	_settings = SettingsPanel.make(true)   # hook: F5
 	_settings.visible = false
 	_settings.back_requested.connect(_toggle_settings)   # hook: F5
@@ -61,6 +66,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func open() -> void:
 	visible = true
+	_save_btn.visible = Net.is_authority()   # hook: N2
+	LobbyPanel.fill_people(_people)   # hook: N2
 	if not Net.is_online():
 		get_tree().paused = true
 	(_list.get_child(0) as Button).grab_focus.call_deferred()

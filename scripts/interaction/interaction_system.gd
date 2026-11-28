@@ -301,6 +301,8 @@ func is_destructive(t: Node, p: Node) -> bool:
 ## sense from here; otherwise what the host had highlighted for them.
 func _press_target(p: PlayerCharacter) -> Node:
 	if not p.is_local() and p.press_target_id != 0:
+		if p.press_target_id < 0:   # hook: N2 (the client had nothing highlighted)
+			return null
 		var c := world.get_entity(p.press_target_id)
 		if c and can_reach(p, c, CLAIM_SLACK):
 			return c

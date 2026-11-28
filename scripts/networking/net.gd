@@ -27,11 +27,22 @@ signal world_reinit_received(meta: Dictionary, layout: Dictionary)
 signal extra_player_ready(tag: int, player: Node)
 ## Client: the host corrected the position of one of our players.
 signal position_corrected(net_id: int)
+## The games found by `start_discovery()` changed.
+signal games_changed
+## The player accepted an invitation (Steam overlay, friends list): join it.
+signal invite_accepted(target: Dictionary)
+## Hosting: how friends reach this game changed (a Steam lobby is ready).
+signal reach_changed
+## Client: one of our players pressed a button; `shown` is what the screen
+## showed straight away ("" feedback only, "pickup", "putdown", "drop").
+signal press_feedback(player: Node, verb: int, shown: String)
+## Client: the host acted on a press of our player `net_id`.
+signal press_answered(net_id: int, seq: int, verb: int, target_id: int, label: String)
 
 const DEFAULT_PORT := 24680
 const MAX_CLIENTS := 5
 ## Bump whenever an RPC signature or a replicated record changes shape.
-const PROTOCOL := 2
+const PROTOCOL := 3
 const NAME_MAX := 16
 const NAME_HARD_MAX := 64           ## longer than this is not a typo: refuse
 const CONNECT_TIMEOUT := 12.0       ## client: seconds to get a world after join()
@@ -43,6 +54,9 @@ const REQ_RATE := 30.0              ## requests per second per peer...
 const REQ_BURST := 60.0             ## ...with this burst allowance
 const STRING_MAX := 128             ## longest string argument a request takes
 const WARN_EVERY_MS := 5000
+## Client: after a press, a change of highlight is still sent for this long.
+const WATCH_MS := 220
+const PING_EVERY := 1.0
 
 ## Movement sanity, applied by the host to clients' reported positions. The
 ## controls package tunes these when walking, sprinting or dashing change:
@@ -68,11 +82,24 @@ var player_name := "Chef"
 var local_device := 0
 ## Tests only: pretend to be another build in the hello.
 var version_override := ""
+## Tests only: stop sending our players' positions (the host keeps the last).
+var hold_motion := false
+## Development and tests: a worse network on purpose (see NetSimPeer).
+## Set from `--net-lag=MS --net-jitter=MS --net-loss=PERCENT`, or directly
+## before hosting or joining. `sim_measure` wraps the peer even with no lag,
+## to count bytes.
+var sim_lag := 0.0
+var sim_jitter := 0.0
+var sim_loss := 0.0
+var sim_measure := false
+## With `sim_measure`: broadcast kind -> bytes sent to each peer (roughly).
+var traffic := {}
 
 var _motion_t := {}            ## net_id -> seconds since the last motion send
+var _motion_last := {}         ## net_id -> [last packed position, repeats]
 var _last_buttons := {}
 var _peer_names := {}          ## host: ready peer -> name
-var _peer_extra := {}          ## host: ready peer -> [tags of extra players]
+var _peer_extra := {}          ## host: ready peer -> {tag of an extra player: its net_id}
 var _pending := {}             ## host: connected, no hello yet: peer -> msec
 var _kicking := {}             ## host: peer -> true while being removed
 var _budget := {}              ## host: peer -> [tokens, msec]
@@ -91,9 +118,31 @@ var _join_started := 0
 var _join_address := ""
 var _got_world := false
 var _bye_reason := ""
+var _bye_kind := ""            ## "closed", "kicked", "rejected" from the host's goodbye
+var _rejoin_offer := false
 var _extra_tag := 0
 var _extra_device := {}        ## tag -> device asked for
 var _extra_waiting := {}       ## tag -> [net_id, msec]
+var _awaiting_peer := false    ## joining: the transport hasn't given us a connection yet
+var _departed := {}            ## host: player name -> colour slot, for someone coming back
+var _join_target := {}
+var _info_sent := {}           ## host: what the transport last advertised
+var _info_check := 0
+## kind -> NetTransport (Steam, LAN, direct). See NetTransports.
+var transports := {}
+## The back end of the current session (null offline).
+var transport: NetTransport
+## The last game joined (for "Rejoin").
+var last_target := {}
+## Why the last host_via / join_target failed, in words for the player.
+var host_error := ""
+var join_error := ""
+var _button_queue := {}        ## host: net_id -> [[bits, claim, seq], ...] not applied yet
+var _press_seq := {}           ## host: net_id -> sequence number of the latest press applied
+var _rtt := {}                 ## peer -> round trip in ms
+var _ping_timer: Timer
+## Client: what this screen shows before the host answers a press.
+var predict := NetPredict.new()
 
 
 func _ready() -> void:
@@ -107,6 +156,47 @@ func _ready() -> void:
 	Events.world_closed.connect(func(): _moves.clear())
 	_builtin = NetRequests.new()
 	_builtin.register_all(self)
+	_parse_sim_args()
+	predict.net = self
+	set_transports(NetTransports.build())
+	Events.world_ready.connect(func(w: GameWorld):
+		if not w.interaction.acted.is_connected(_on_acted):
+			w.interaction.acted.connect(_on_acted))
+	_ping_timer = Timer.new()
+	_ping_timer.wait_time = PING_EVERY
+	_ping_timer.autostart = true
+	_ping_timer.timeout.connect(_ping_tick)
+	add_child(_ping_timer)
+
+
+func _parse_sim_args() -> void:
+	for a in OS.get_cmdline_user_args():
+		for pair in [["--net-lag=", "sim_lag"], ["--net-jitter=", "sim_jitter"], ["--net-loss=", "sim_loss"]]:
+			if a.begins_with(pair[0]) and a.substr(String(pair[0]).length()).is_valid_float():
+				set(pair[1], maxf(float(a.substr(String(pair[0]).length())), 0.0))
+	if "--net-measure" in OS.get_cmdline_user_args():
+		sim_measure = true
+
+
+## The peer actually used: `p` itself, or `p` behind a NetSimPeer when a
+## worse network (or byte counting) was asked for.
+func _wrap(p: MultiplayerPeer) -> MultiplayerPeer:
+	if sim_lag <= 0.0 and sim_jitter <= 0.0 and sim_loss <= 0.0 and not sim_measure:
+		return p
+	return NetSimPeer.wrap(p, sim_lag, sim_jitter, sim_loss)
+
+
+## The active NetSimPeer (null when the network isn't simulated).
+func sim() -> NetSimPeer:
+	return multiplayer.multiplayer_peer as NetSimPeer
+
+
+## The ENet peer under any wrapper (null on other transports).
+func _enet() -> ENetMultiplayerPeer:
+	var p := multiplayer.multiplayer_peer
+	if p is NetSimPeer:
+		p = (p as NetSimPeer).inner
+	return p as ENetMultiplayerPeer
 
 
 func _exit_tree() -> void:
@@ -147,58 +237,249 @@ static func default_port() -> int:
 	return DEFAULT_PORT
 
 
+# -----------------------------------------------------------------------------
+# Transports: how machines find and reach each other (see NetTransport)
+# -----------------------------------------------------------------------------
+
+## The back end for `kind` (&"steam", &"lan", &"direct"), or null.
+func transport_of(kind: StringName) -> NetTransport:
+	return transports.get(kind)
+
+
+## The ways to host or join, best first: [{kind, title, available, why}].
+func transport_choices() -> Array:
+	return NetTransports.choices(transports)
+
+
+## Tests: replace the back ends (e.g. with a stand-in for Steam).
+func set_transports(ts: Dictionary) -> void:
+	for t in transports.values():
+		(t as NetTransport).stop_discovery()
+	transports = ts
+	for k in transports:
+		_hook_transport(transports[k])
+
+
+func _hook_transport(t: NetTransport) -> void:
+	if not t.client_ready.is_connected(_on_transport_ready):
+		t.client_ready.connect(_on_transport_ready)
+		t.failed.connect(_on_transport_failed)
+		t.games_changed.connect(func(): games_changed.emit())
+		t.invite_accepted.connect(func(target: Dictionary): invite_accepted.emit(target))
+		t.reach_changed.connect(func(): reach_changed.emit())
+	if t is LanTransport:
+		(t as LanTransport).info_source = host_info
+
+
+## What a hosting game tells people looking for one.
+func host_info() -> Dictionary:
+	var w := GameWorld.current
+	var ok := w != null and is_instance_valid(w) and w.location != null
+	return {
+		"name": w.restaurant_name if ok else "",
+		"place": w.location.display_name if ok else "",
+		"host": sanitize_name(player_name),
+		"players": w.players().size() if ok else 1,
+		"max": GameConst.MAX_PLAYERS,
+		"version": build_version(),
+		"proto": PROTOCOL,
+		"open": ok,
+	}
+
+
+## Hosts on the home network (LAN, found by other games there; the address
+## works too). Kept for older callers: see `host_via`.
 func host(port := -1) -> Error:
-	if port <= 0:
-		port = default_port()
+	return host_via(&"lan", {"port": port})
+
+
+## Hosts a game that friends reach through `kind`. `opts`: "port" (LAN,
+## direct), "lobby": "friends" / "invite" / "public" (Steam). On failure
+## `host_error` says why, in words for the player.
+func host_via(kind: StringName, opts := {}) -> Error:
+	var tr := transport_of(kind)
+	if tr == null or not tr.available():
+		host_error = tr.unavailable_reason() if tr else "That way of playing together isn't available."
+		return ERR_UNAVAILABLE
 	_finish_linger()
-	var p := ENetMultiplayerPeer.new()
-	var err := p.create_server(port, MAX_CLIENTS)
-	if err != OK:
-		return err
+	_stop_transport()
+	var p := tr.host(opts)
+	if p == null:
+		host_error = tr.last_error
+		return ERR_CANT_CREATE
 	# Clients talk to the host only; never pass their packets on to others.
 	# (Godot only lets this change while no peer is active.)
 	if multiplayer is SceneMultiplayer:
 		multiplayer.multiplayer_peer = null
 		(multiplayer as SceneMultiplayer).server_relay = false
-	multiplayer.multiplayer_peer = p
+	multiplayer.multiplayer_peer = _wrap(p)
 	online = true
 	_reset_session()
+	transport = tr
+	host_error = ""
+	_info_sent = {}
 	hosted.emit()
+	# Advertise once the restaurant exists (it is opened right after this).
+	_after_hosted.call_deferred(tr)
 	return OK
 
 
-## `address` may carry its own port ("192.168.1.20:24680").
+func _after_hosted(tr: NetTransport) -> void:
+	if transport == tr and is_hosting():
+		_info_sent = host_info()
+		tr.after_hosted(_info_sent)
+
+
+## Joins by address ("192.168.1.20", "192.168.1.20:24680"). See `join_target`.
 func join(address: String, port := -1) -> Error:
-	if port <= 0:
-		port = default_port()
-	var a := address.strip_edges()
-	if a.count(":") == 1:
-		var parts := a.split(":")
-		if parts[1].is_valid_int():
-			a = parts[0]
-			port = int(parts[1])
-	if a == "":
-		a = "127.0.0.1"
+	var t := DirectTransport.parse_address(address, port if port > 0 else default_port())
+	if t.is_empty():
+		join_error = "\"%s\" doesn't look like an address. It should look like 192.168.1.20 or 192.168.1.20:%d." % [address.left(40), default_port()]
+		return ERR_INVALID_PARAMETER
+	t["kind"] = "direct"
+	t["label"] = String(t["address"])
+	return join_target(t)
+
+
+## Joins a game: a target from `found_games()` (LAN, Steam), an invitation,
+## or {"kind": "direct", "address", "port"}. The world arrives with
+## `world_init_received`; failure with `join_failed(reason)` (or an Error
+## here, with `join_error`).
+func join_target(target: Dictionary) -> Error:
+	var tr := transport_of(StringName(String(target.get("kind", "direct"))))
+	if tr == null or not tr.available():
+		join_error = tr.unavailable_reason() if tr else "That way of playing together isn't available."
+		return ERR_UNAVAILABLE
 	_finish_linger()
-	var p := ENetMultiplayerPeer.new()
-	var err := p.create_client(a, port)
-	if err != OK:
-		return err
-	multiplayer.multiplayer_peer = p
-	online = true
+	if online:
+		leave()
 	_reset_session()
+	_rejoin_offer = false
 	_is_client = true
 	_joining = true
 	_join_started = Time.get_ticks_msec()
-	_join_address = a
+	_join_address = String(target.get("label", target.get("address", "the host")))
+	_join_target = target.duplicate()
+	transport = tr
+	_awaiting_peer = true
+	var err := tr.join(target)
+	if err != OK:
+		_awaiting_peer = false
+		_is_client = false
+		_joining = false
+		transport = null
+		join_error = tr.last_error if tr.last_error != "" else "Could not connect to %s." % _join_address
+		return err
 	return OK
+
+
+## A transport has the connection for the game we are joining.
+func _on_transport_ready(peer: MultiplayerPeer) -> void:
+	if not _awaiting_peer:
+		peer.close()
+		return
+	_awaiting_peer = false
+	multiplayer.multiplayer_peer = _wrap(peer)
+	online = true
+
+
+func _on_transport_failed(reason: String) -> void:
+	if _awaiting_peer:
+		_rejoin_offer = not last_target.is_empty() and _join_target == last_target
+		_awaiting_peer = false
+		_is_client = false
+		_joining = false
+		_stop_transport()
+		join_failed.emit(reason)
+	elif is_hosting():
+		Events.notify(reason, &"warning")
+	elif _is_client and online:
+		_end_client(reason)
+
+
+func _stop_transport() -> void:
+	if transport:
+		transport.leave()
+		transport = null
+
+
+## True right after a session ended in a way "Rejoin" can fix (the
+## connection dropped, or getting back in failed).
+func offer_rejoin() -> bool:
+	return _rejoin_offer and can_rejoin()
+
+
+## The last game this machine got into (for "Rejoin"); {} if none.
+func can_rejoin() -> bool:
+	return not last_target.is_empty()
+
+
+func rejoin_label() -> String:
+	return String(last_target.get("label", ""))
+
+
+func rejoin() -> Error:
+	if last_target.is_empty():
+		join_error = "There's no game to go back to."
+		return ERR_DOES_NOT_EXIST
+	var tr := transport_of(StringName(String(last_target.get("kind", "direct"))))
+	return join_target(tr.rejoin_target(last_target) if tr else last_target)
+
+
+## Look for games to join (home network, Steam friends): `found_games()`,
+## signal `games_changed`.
+func start_discovery() -> void:
+	for t in transports.values():
+		(t as NetTransport).start_discovery()
+
+
+func stop_discovery() -> void:
+	for t in transports.values():
+		(t as NetTransport).stop_discovery()
+
+
+func found_games() -> Array:
+	return NetTransports.all_games(transports)
+
+
+## Hosting: how friends get in, in one sentence ("" when not hosting).
+func reach_text() -> String:
+	return transport.reach_text() if transport and is_hosting() else ""
+
+
+func hosting_kind() -> StringName:
+	return transport.kind if transport and is_hosting() else &""
+
+
+func can_invite() -> bool:
+	return transport != null and is_hosting() and transport.can_invite()
+
+
+## Steam: opens the overlay's invite dialog for this game.
+func invite_friends() -> void:
+	if can_invite():
+		transport.invite()
+
+
+## Tests and "Leave": drop the connection at once, as a crash or a cable
+## pulled would (no goodbye is sent).
+func drop_connection() -> void:
+	var p := multiplayer.multiplayer_peer
+	if not online or p == null or p is OfflineMultiplayerPeer:
+		return
+	if _is_client:
+		_end_client("Lost the connection to the host.")
+	else:
+		leave()
 
 
 ## Ends the session. A host tells everyone first ("The host closed the
 ## game") and keeps the connection alive a moment so the message gets out.
 func leave() -> void:
+	_awaiting_peer = false
+	_stop_transport()
 	var p := multiplayer.multiplayer_peer
-	if p and online and p is ENetMultiplayerPeer:
+	if p and online and not (p is OfflineMultiplayerPeer):
 		if is_hosting() and not _peer_names.is_empty():
 			for id in _peer_names:
 				_s_bye.rpc_id(id, "closed", "The host closed the game.")
@@ -237,6 +518,7 @@ func peer_name(peer: int) -> String:
 func _reset_session() -> void:
 	_last_buttons.clear()
 	_motion_t.clear()
+	_motion_last.clear()
 	_peer_names.clear()
 	_peer_extra.clear()
 	_pending.clear()
@@ -247,7 +529,13 @@ func _reset_session() -> void:
 	_joining = false
 	_got_world = false
 	_bye_reason = ""
+	_bye_kind = ""
+	_departed.clear()
 	_extra_waiting.clear()
+	_button_queue.clear()
+	_press_seq.clear()
+	_rtt.clear()
+	predict.clear()
 
 
 func _finish_linger() -> void:
@@ -256,15 +544,26 @@ func _finish_linger() -> void:
 		_linger_peer = null
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_req_from = 0
 	var now := Time.get_ticks_msec()
+	for t in transports.values():
+		(t as NetTransport).poll(delta)
 	if _linger_peer:
 		_linger_peer.poll()
 		if now >= _linger_until:
 			_finish_linger()
+	if _awaiting_peer and now - _join_started > int(CONNECT_TIMEOUT * 1000.0):
+		_on_transport_failed("Couldn't get into %s in time. The host may have closed the game." % _join_address)
+		return
 	if not online:
 		return
+	if is_hosting() and transport and now >= _info_check:
+		_info_check = now + 1000
+		var info := host_info()
+		if info != _info_sent:
+			_info_sent = info
+			transport.update_info(info)
 	if _joining and not _got_world and now - _join_started > int(CONNECT_TIMEOUT * 1000.0):
 		var connected := multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
 		_end_client("The host didn't answer. They may be on a different version of the game." if connected
@@ -291,7 +590,7 @@ func _on_peer_connected(id: int) -> void:
 
 
 func _set_peer_timeout(id: int) -> void:
-	var ep := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var ep := _enet()
 	if ep == null:
 		return
 	var pp := ep.get_peer(id)
@@ -329,12 +628,19 @@ func _remove_peer_players(peer: int) -> int:
 
 
 func _remove_player(w: GameWorld, p: PlayerCharacter) -> void:
-	if p.held():
-		var it: Item = p.take_held()
-		it.place_on_floor(p.global_position)
 	if p.carried_fixture:
 		w.build.drop_carried(p)
+	if p.held():
+		# Put down where it can be picked up again (fairness rule 5).
+		if w.interaction:
+			w.interaction.put_down_safely(p)
+		if p.held():
+			var it: Item = p.take_held()
+			it.place_on_floor(p.global_position)
 	_moves.erase(p.net_id)
+	_button_queue.erase(p.net_id)
+	if p.player_name != "":
+		_departed[p.player_name] = p.player_index
 	w.despawn(p)
 
 
@@ -358,6 +664,10 @@ func _end_client(reason: String) -> void:
 	if not online or not _is_client:
 		return
 	var had_world := _got_world
+	# "Rejoin" makes sense after a drop, or when getting back in failed;
+	# not after being removed, refused or the host closing the game.
+	_rejoin_offer = not last_target.is_empty() and _bye_kind == "" and (had_world or _join_target == last_target)
+	_stop_transport()
 	var p := multiplayer.multiplayer_peer
 	if p:
 		p.close()
@@ -388,6 +698,7 @@ func _reject(id: int, reason: String, kind := "rejected") -> void:
 @rpc("authority", "reliable")
 func _s_bye(kind: String, reason: String) -> void:
 	_bye_reason = reason
+	_bye_kind = kind
 	if kind != "closed":
 		_end_client.call_deferred(reason)
 
@@ -488,11 +799,11 @@ func _c_hello(info: Dictionary) -> void:
 		pname = "Chef"
 	_pending.erase(id)
 	_peer_names[id] = pname
-	_peer_extra[id] = []
+	_peer_extra[id] = {}
 	_s_world_init.rpc_id(id, w.client_init_meta(), w.grid.save_layout())
 	_builtin.refresh_shared(w)
 	w.replicator.send_snapshot(id)
-	w.add_remote_player(id, pname)
+	w.add_remote_player(id, pname, int(_departed.get(pname, -1)))
 	peer_ready.emit(id)
 	Events.notify("%s joined!" % pname, &"info")
 
@@ -513,15 +824,41 @@ func request_extra_player(device := -1) -> int:
 	return _extra_tag
 
 
-## Client: gives one of this machine's extra players back.
+## Client: gives one of this machine's extra players back (the host has it
+## leave safely: what it holds is put down, never lost).
 func release_player(net_id: int) -> void:
 	if is_authority():
 		var w := GameWorld.current
 		var p := w.get_entity(net_id) as PlayerCharacter if w else null
 		if p and _peer_count(w, p.peer_id) > 1:
-			_remove_player(w, p)
+			_forget_extra(p.peer_id, net_id)
+			_moves.erase(net_id)
+			p.leave_game()
 		return
 	_c_release_player.rpc_id(1, net_id)
+
+
+func _forget_extra(peer: int, net_id: int) -> void:
+	var tags: Dictionary = _peer_extra.get(peer, {})
+	for tag in tags.keys():
+		if int(tags[tag]) == net_id:
+			tags.erase(tag)
+
+
+## Client: which device a newly arrived player of ours plays with: the one
+## that asked for it (an extra couch player), else this machine's first
+## player's (the device used on the title screen, a gamepad included).
+func device_for_new_player(net_id: int) -> int:
+	for tag in _extra_waiting:
+		if int(_extra_waiting[tag][0]) == net_id:
+			var dev := int(_extra_device.get(tag, -1))
+			if dev >= 0:
+				Inputs.claim_online(dev)
+				return dev
+	var d := Inputs.assign_remote_device(local_device)
+	if Inputs.p1_device == d:
+		local_device = d   # the next restaurant of a tour keeps it
+	return d
 
 
 func _peer_count(w: GameWorld, peer: int) -> int:
@@ -541,13 +878,13 @@ func _c_extra_player(tag: int) -> void:
 	if not _peer_names.has(id) or w == null:
 		return
 	var p: PlayerCharacter = null
-	if w.players().size() < GameConst.MAX_PLAYERS:
+	if w.players().size() < GameConst.MAX_PLAYERS and not (_peer_extra[id] as Dictionary).has(tag):
 		p = w.add_remote_player(id, "")
 	if p == null:
 		notify_peer(id, "The game is full (%d players)." % GameConst.MAX_PLAYERS, &"error")
 		_s_extra_player.rpc_id(id, tag, 0)
 		return
-	(_peer_extra[id] as Array).push_back(tag)
+	(_peer_extra[id] as Dictionary)[tag] = p.net_id
 	_s_extra_player.rpc_id(id, tag, p.net_id)
 	Events.notify("%s joined!" % p.player_name, &"info")
 
@@ -561,15 +898,17 @@ func _c_release_player(net_id: int) -> void:
 	var p := _owned_player(net_id)
 	if w == null or p == null or _peer_count(w, id) <= 1:
 		return
-	var tags: Array = _peer_extra.get(id, [])
-	if not tags.is_empty():
-		tags.pop_back()
-	_remove_player(w, p)
+	_forget_extra(id, net_id)
+	_moves.erase(net_id)
+	_button_queue.erase(net_id)
+	p.leave_game()
 
 
 @rpc("authority", "reliable")
 func _s_extra_player(tag: int, net_id: int) -> void:
 	if net_id == 0:
+		# Refused (the game is full): the device is free to ask again later.
+		Inputs.cancel_online_join(int(_extra_device.get(tag, -1)))
 		_extra_device.erase(tag)
 		extra_player_ready.emit(tag, null)
 		return
@@ -591,6 +930,7 @@ func _check_extra_waiting(now: int) -> void:
 			extra_player_ready.emit(tag, p)
 		elif now - int(e[1]) > 5000:
 			_extra_waiting.erase(tag)
+			Inputs.cancel_online_join(int(_extra_device.get(tag, -1)))
 			extra_player_ready.emit(tag, null)
 
 
@@ -598,21 +938,68 @@ func _check_extra_waiting(now: int) -> void:
 # Client -> server: movement and buttons
 # -----------------------------------------------------------------------------
 
-## Called every physics frame for local players on a client.
+## Called every physics frame for local players on a client: 30 times a
+## second, 12 bytes (NetCodec.pack_player), and nothing while standing still
+## (after a couple of repeats, in case one is lost).
 func send_player_state(p: Node) -> void:
+	if hold_motion:
+		return
 	var t: float = _motion_t.get(p.net_id, 1.0) + get_physics_process_delta_time()
 	if t >= 1.0 / 30.0:
 		t = 0.0
-		_c_motion.rpc_id(1, p.net_id, p.global_position.x, p.global_position.z, p.rotation.y, p.input_move.x, p.input_move.y)
+		var b := NetCodec.pack_player(NetCodec.now_ms(), p.global_position, p.rotation.y, p.input_move)
+		var key := b.slice(4)
+		var last: Array = _motion_last.get(p.net_id, [])
+		if last.is_empty() or last[0] != key:
+			_motion_last[p.net_id] = [key, 0]
+			_c_motion.rpc_id(1, p.net_id, b)
+		elif int(last[1]) < 2:
+			last[1] = int(last[1]) + 1
+			_c_motion.rpc_id(1, p.net_id, b)
 	_motion_t[p.net_id] = t
 
 
+## Called every physics frame for local players on a client, before this
+## frame's press edges are used up. Sends the buttons when they change, with
+## what the player has highlighted (`claim`: the net_id, -1 for nothing, 0
+## for something without one). While a button is held, or just after a
+## press, a change of highlight is sent too: a press made a moment before
+## its target comes into reach (fairness rule 2) then lands on it.
+## Each press also gets immediate feedback here (NetPredict).
 func send_buttons(p: Node) -> void:
-	var key := [p.in_grab, p.in_use, p.in_alt, p.in_sprint]
-	if _last_buttons.get(p.net_id) == key:
+	var w := GameWorld.current
+	var pc := p as PlayerCharacter
+	if w == null or pc == null:
 		return
-	_last_buttons[p.net_id] = key
-	_c_buttons.rpc_id(1, p.net_id, p.in_grab, p.in_use, p.in_alt, p.in_sprint)
+	var now := Time.get_ticks_msec()
+	var bits := NetCodec.button_bits(pc.in_grab, pc.in_use, pc.in_alt, pc.in_sprint)
+	var st: Dictionary = _last_buttons.get(pc.net_id, {})
+	if st.is_empty():
+		st = {"bits": 0, "claim": 0, "seq": 0, "watch": 0}
+		_last_buttons[pc.net_id] = st
+	var claim := _claim_of(w, pc)
+	var edge: bool = pc.grab_pressed or pc.use_pressed or pc.alt_pressed
+	if edge:
+		st["seq"] = int(st["seq"]) + 1
+		st["watch"] = now + WATCH_MS
+	var watching: bool = (bits & 7) != 0 or now < int(st["watch"])
+	if edge or bits != int(st["bits"]) or (watching and claim != int(st["claim"])):
+		st["bits"] = bits
+		st["claim"] = claim
+		_c_buttons.rpc_id(1, pc.net_id, bits, claim, int(st["seq"]))
+	if edge:
+		var verb := GameConst.Verb.GRAB if pc.grab_pressed else (GameConst.Verb.USE if pc.use_pressed else InteractionSystem.VERB_ALT)
+		var shown := predict.on_press(w, pc, verb, int(st["seq"]), rtt_ms())
+		press_feedback.emit(pc, verb, shown)
+
+
+## What a local player has highlighted right now, as sent with a press.
+func _claim_of(w: GameWorld, p: PlayerCharacter) -> int:
+	var t := w.interaction.target_of(p)
+	if t == null:
+		return -1
+	var id = t.get("net_id")
+	return int(id) if id != null and int(id) > 0 else 0
 
 
 func _owned_player(net_id: int) -> PlayerCharacter:
@@ -629,15 +1016,16 @@ func _owned_player(net_id: int) -> PlayerCharacter:
 
 
 @rpc("any_peer", "unreliable_ordered")
-func _c_motion(net_id: int, x: float, z: float, yaw: float, mx: float, my: float) -> void:
+func _c_motion(net_id: int, data: PackedByteArray) -> void:
 	var p := _owned_player(net_id)
 	if p == null:
 		return
-	if not (is_finite(x) and is_finite(z) and is_finite(yaw) and is_finite(mx) and is_finite(my)):
-		_warn("nan%d" % p.peer_id, "Net: dropped a non-finite position from peer %d" % p.peer_id)
+	var m := NetCodec.unpack_player(data)
+	if m.is_empty():
+		_warn("badmove%d" % p.peer_id, "Net: dropped a malformed position from peer %d" % p.peer_id)
 		return
-	p.apply_remote_motion(vet_motion(p, Vector3(x, 0, z)), wrapf(yaw, -PI, PI))
-	p.input_move = Vector2(mx, my).limit_length(1.0)
+	p.push_net_motion(int(m["t"]), vet_motion(p, m["pos"]), m["yaw"])
+	p.input_move = m["move"]
 
 
 func _speed_stat() -> float:
@@ -690,12 +1078,103 @@ func _s_snap(net_id: int, x: float, z: float) -> void:
 		position_corrected.emit(net_id)
 
 
+## Buttons from a client, applied one message per physics frame in the order
+## they were sent (as the client's own frames were), so a press and a quick
+## change of highlight right after it never merge into one.
 @rpc("any_peer", "reliable")
-func _c_buttons(net_id: int, grab: bool, use: bool, alt: bool, sprint: bool) -> void:
+func _c_buttons(net_id: int, bits: int, claim: int, seq: int) -> void:
 	var p := _owned_player(net_id)
 	if p == null:
 		return
-	p.set_input(p.input_move, grab, use, alt, sprint)
+	var q: Array = _button_queue.get(net_id, [])
+	if q.size() >= 32:
+		q.pop_front()   # a flood: keep the newest
+	q.push_back([bits, claim, seq])
+	_button_queue[net_id] = q
+
+
+func _apply_buttons() -> void:
+	var w := GameWorld.current
+	for net_id in _button_queue.keys():
+		var q: Array = _button_queue[net_id]
+		var p := w.get_entity(net_id) as PlayerCharacter if w else null
+		if p == null or q.is_empty():
+			_button_queue.erase(net_id)
+			continue
+		var m: Array = q.pop_front()
+		var bits := int(m[0])
+		p.press_target_id = int(m[1])
+		_press_seq[net_id] = int(m[2])
+		p.set_input(p.input_move, bits & 1 != 0, bits & 2 != 0, bits & 4 != 0, bits & 8 != 0)
+		if q.is_empty():
+			_button_queue.erase(net_id)
+
+
+func _physics_process(_delta: float) -> void:
+	if not online:
+		return
+	if is_hosting():
+		if not _button_queue.is_empty():
+			_apply_buttons()
+	elif _is_client:
+		predict.tick()
+
+
+## Host: the interaction system acted for a player. A client's own player
+## hears back at once (after the state it changed), so its screen can settle
+## what it showed when the button was pressed.
+func _on_acted(player: Node, target: Node, verb: int, label: String) -> void:
+	if not is_hosting():
+		return
+	var p := player as PlayerCharacter
+	if p == null or p.peer_id == 1 or not _peer_names.has(p.peer_id):
+		return
+	var w := GameWorld.current
+	if w and w.replicator:
+		w.replicator.flush_now()
+	var tid = target.get("net_id") if target and is_instance_valid(target) else 0
+	_s_acted.rpc_id(p.peer_id, p.net_id, int(_press_seq.get(p.net_id, 0)), verb, int(tid) if tid != null else 0, label.left(STRING_MAX))
+
+
+@rpc("authority", "reliable")
+func _s_acted(net_id: int, seq: int, verb: int, target_id: int, label: String) -> void:
+	predict.answered(net_id, seq)
+	press_answered.emit(net_id, seq, verb, target_id, label)
+
+
+# Round trip time ------------------------------------------------------------
+
+func _ping_tick() -> void:
+	if not online or multiplayer.multiplayer_peer == null:
+		return
+	if is_hosting():
+		for id in _peer_names:
+			_ping.rpc_id(id, Time.get_ticks_msec())
+	elif _got_world:
+		_ping.rpc_id(1, Time.get_ticks_msec())
+
+
+@rpc("any_peer", "reliable")
+func _ping(t: int) -> void:
+	var from := multiplayer.get_remote_sender_id()
+	if is_hosting() and not _peer_names.has(from):
+		return
+	_pong.rpc_id(from, t)
+
+
+@rpc("any_peer", "reliable")
+func _pong(t: int) -> void:
+	var from := multiplayer.get_remote_sender_id()
+	var ms := float(Time.get_ticks_msec() - t)
+	if ms < 0.0 or ms > 30000.0:
+		return
+	var old: float = _rtt.get(from, -1.0)
+	_rtt[from] = ms if old < 0.0 else lerpf(old, ms, 0.3)
+
+
+## Round trip to `peer` in milliseconds (to the host by default; 0 = unknown).
+func rtt_ms(peer := 1) -> float:
+	return maxf(float(_rtt.get(peer, 0.0)), 0.0)
 
 
 # -----------------------------------------------------------------------------
@@ -882,6 +1361,10 @@ func _warn(key: String, msg: String) -> void:
 func send_all(method: StringName, args: Array) -> void:
 	if not is_hosting():
 		return
+	if sim_measure:
+		# Development: roughly what each kind of broadcast costs (bytes per peer).
+		var k := String(method) + (":" + String(args[0]) if method in [&"_s_shared", &"_s_shared_delta"] else "")
+		traffic[k] = int(traffic.get(k, 0)) + var_to_bytes(args).size()
 	for id in _peer_names:
 		callv(&"rpc_id", [id, method] + args)
 
@@ -911,6 +1394,8 @@ func _s_open_catalog(net_id: int, tab: String) -> void:
 func _s_world_init(meta: Dictionary, layout: Dictionary) -> void:
 	_got_world = true
 	_joining = false
+	if not _join_target.is_empty():
+		last_target = _join_target.duplicate()
 	world_init_received.emit(meta, layout)
 
 
@@ -926,8 +1411,13 @@ func reinit_peers() -> void:
 		_s_world_reinit.rpc_id(id, w.client_init_meta(), w.grid.save_layout())
 		w.replicator.send_snapshot(id)
 		w.add_remote_player(id, _peer_names[id])
-		for tag in _peer_extra.get(id, []):
+		var tags: Dictionary = _peer_extra.get(id, {})
+		for tag in tags.keys():
 			var p := w.add_remote_player(id, "")
+			if p:
+				tags[tag] = p.net_id
+			else:
+				tags.erase(tag)
 			_s_extra_player.rpc_id(id, int(tag), p.net_id if p else 0)
 
 
@@ -955,6 +1445,8 @@ func relay_sfx(name: StringName, pos: Vector3, vol: float, pitch: float) -> void
 
 @rpc("authority", "unreliable")
 func _s_sfx(name: String, pos: Vector3, vol: float, pitch: float) -> void:
+	if predict.take_echo(StringName(name), pos):
+		return   # already played when our own press was shown
 	Audio.play_at(StringName(name), pos, vol, pitch, true)
 
 
@@ -1014,10 +1506,10 @@ func _s_state(batch: Array) -> void:
 
 
 @rpc("authority", "unreliable_ordered")
-func _s_motion(batch: Array) -> void:
+func _s_motion(batch: PackedByteArray) -> void:
 	var w := GameWorld.current
 	if w:
-		w.replicator.apply_motion(batch)
+		w.replicator.apply_motion_packed(batch)
 
 
 @rpc("authority", "reliable")
@@ -1025,3 +1517,11 @@ func _s_shared(key: String, data: Dictionary) -> void:
 	var w := GameWorld.current
 	if w:
 		w.replicator.apply_shared(StringName(key), data)
+
+
+## Only the keys of a shared channel that changed since the last send.
+@rpc("authority", "reliable")
+func _s_shared_delta(key: String, changed: Dictionary, removed: Array) -> void:
+	var w := GameWorld.current
+	if w:
+		w.replicator.apply_shared_delta(StringName(key), changed, removed)

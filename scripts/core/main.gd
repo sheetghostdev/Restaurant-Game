@@ -7,6 +7,9 @@ const WORLD_SCENE := preload("res://scenes/world/game_world.tscn")
 var world: GameWorld
 var menu: MainMenu
 var _pending_client := false
+## How friends reach a game this computer hosts: {"kind": &"steam" / &"lan" /
+## &"direct", "opts": {...}} (picked on the lobby screen).
+var host_method := {}
 
 
 func _ready() -> void:
@@ -15,11 +18,17 @@ func _ready() -> void:
 	Net.world_reinit_received.connect(_on_world_reinit)
 	Net.join_failed.connect(_on_session_ended)
 	Net.disconnected.connect(_on_session_ended)
+	Net.invite_accepted.connect(_on_invite_accepted)
 	var args := OS.get_cmdline_user_args()
+	# Steam starts the game with "+connect_lobby <id>" to join a friend.
+	var lobby := SteamTransport.lobby_from_args(OS.get_cmdline_args())
 	if "--autostart" in args:
 		start_offline(false, setup_from_args())
 	elif "--host" in args:
 		start_host(setup_from_args())
+	elif lobby != 0:
+		show_menu()
+		start_join_target({"kind": "steam", "lobby": lobby, "label": "your friend's game"})
 	else:
 		var ji := args.find("--join")
 		if ji >= 0 and ji + 1 < args.size():
@@ -76,36 +85,91 @@ func start_offline(continue_save: bool, setup := {}) -> void:
 	_launch(continue_save, setup)
 
 
+## Hosts the saved restaurant (or a new one from `setup`) for friends, the
+## way `host_method` says (the home network when nothing was picked).
 func start_host(setup := {}) -> void:
-	var port := Net.default_port()
-	var err := Net.host(port)
+	var kind: StringName = host_method.get("kind", &"lan")
+	var err := Net.host_via(kind, host_method.get("opts", {}))
 	if err != OK:
 		show_menu()
-		menu.set_status("Could not host: port %d is in use. Is another game already hosting?" % port)
+		menu.set_status(Net.host_error if Net.host_error != "" else "Could not start hosting.")
 		return
 	_hide_menu()
-	_launch(setup.is_empty() and Saves.has_save(), setup)
-	Events.notify("Hosting on port %d — friends can join with your IP" % port, &"info")
+	if not _launch(setup.is_empty() and Saves.has_save(), setup):
+		return
+	match kind:
+		&"steam":
+			Events.notify("Hosting on Steam: friends can join from their friends list", &"info")
+		&"direct":
+			var ips := DirectTransport.local_addresses()
+			Events.notify("Hosting at %s:%d" % [ips[0] if not ips.is_empty() else "this computer", Net.default_port()], &"info")
+		_:
+			Events.notify("Hosting: friends on your home network can join", &"info")
 
 
+## Joins by typed address ("192.168.1.20", "192.168.1.20:24680").
 func start_join(address: String) -> void:
 	var err := Net.join(address)
 	if err != OK:
 		show_menu()
-		menu.set_status("Could not connect to %s" % address)
+		menu.set_status(Net.join_error if Net.join_error != "" else "Could not connect to %s" % address)
 		return
+	_joining_status("Connecting to %s…" % address.strip_edges())
+
+
+## Joins a game from the lobby list, an invitation or a rejoin.
+func start_join_target(target: Dictionary) -> void:
+	var err := Net.join_target(target)
+	if err != OK:
+		show_menu()
+		menu.set_status(Net.join_error)
+		return
+	_joining_status("Joining %s…" % String(target.get("label", "the game")))
+
+
+## After a dropped connection: back into the same game (lobby, host or address).
+func rejoin() -> void:
+	if not Net.can_rejoin():
+		return
+	var label := Net.rejoin_label()
+	var err := Net.rejoin()
+	if err != OK:
+		show_menu()
+		menu.set_status(Net.join_error)
+		return
+	_joining_status("Rejoining %s…" % label)
+
+
+func _joining_status(text: String) -> void:
 	_pending_client = true
 	if menu:
-		menu.set_status("Connecting to %s…" % address)
+		menu.clear_rejoin()
+		menu.set_status(text)
+
+
+## Steam: an invite was accepted (or "Join game" picked on a friend) while
+## the game runs. Whatever is going on here ends (saved at a safe point if
+## we host), then we join.
+func _on_invite_accepted(target: Dictionary) -> void:
+	if world:
+		if Net.is_authority():
+			Saves.save_on_quit(world)
+		_teardown_world()
+		Net.leave()
+		show_menu()
+	start_join_target(target)
 
 
 ## The online session ended (refused, kicked, host gone, connection lost):
-## back to the title, saying why in plain words.
+## back to the title, saying why in plain words, with "Rejoin" when the
+## connection just dropped.
 func _on_session_ended(reason: String) -> void:
 	_pending_client = false
 	_teardown_world()
 	show_menu()
 	menu.set_status(reason)
+	if Net.offer_rejoin():
+		menu.show_rejoin(Net.rejoin_label())
 
 
 ## The host moved on (the next tour leg): rebuild from its new restaurant.
