@@ -16,3 +16,6 @@ Thumbs.db
 .idea/
 __pycache__/
 *.pyc
+
+# Temporary working copies used during parallel development
+.claude/worktrees/
