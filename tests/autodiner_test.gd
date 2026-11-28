@@ -323,6 +323,7 @@ func run_service(built: Dictionary, guests: Array, opts := {}) -> Dictionary:
 	var r := {
 		"plates0": disp.count if disp else 0, "ware0": dishware(), "food0": food_units(), "money0": w.economy.money,
 		"ledger": Ledger.new(), "groups": [], "seated": {}, "left": {}, "touched": false, "ware_bad": 0, "parts": parts, "disp": disp,
+		"lamps": {},
 	}
 	var homes0 := {}
 	for role in parts:
@@ -364,6 +365,12 @@ func run_service(built: Dictionary, guests: Array, opts := {}) -> Dictionary:
 		if not player.is_valid() and p.held() != null:
 			r["touched"] = true
 		log_t += dt
+		if fmod(t, 5.0) < dt:
+			# How the lamps read across the line, every five seconds (A4).
+			for role in parts:
+				var lm := mach(parts[role])
+				if lm and lm.lamp != Machine.Lamp.OFF:
+					r["lamps"][lm.lamp] = int(r["lamps"].get(lm.lamp, 0)) + 1
 		if log_t >= 30.0:
 			log_t = 0.0
 			print("    t=%.0f tickets=%d served=%d missed=%d%s" % [t, w.orders.orders.size(), ledger.served, ledger.missed, _lamps(parts) if opts.get("verbose", false) else ""])
@@ -425,6 +432,16 @@ func check_service(r: Dictionary, what: String, pads := true) -> void:
 	check(food1 + ledger.served_units == r["food0"], "%s: no food made or lost: %d left + %d eaten = %d at the start" % [what, food1, ledger.served_units, r["food0"]])
 	var red := _red(r["parts"])
 	check(red.is_empty(), "%s: no machine ended the day on red %s" % [what, red])
+	# A4: on a healthy line almost every lamp is calm (working or standing
+	# by); amber is kept for a part that has waited longer than it should.
+	var lit: Dictionary = r["lamps"]
+	var n := 0
+	for k in lit:
+		n += int(lit[k])
+	var share := func(l: int) -> float: return 100.0 * float(lit.get(l, 0)) / maxf(n, 1)
+	var line := "%.0f%% working, %.0f%% standing by, %.0f%% amber, %.0f%% red" % [share.call(Machine.Lamp.GO), share.call(Machine.Lamp.IDLE), share.call(Machine.Lamp.WAIT), share.call(Machine.Lamp.STOP)]
+	_numbers.push_back("lamps over the %s service: %s" % [what, line])
+	check(n > 0 and share.call(Machine.Lamp.WAIT) <= 15.0 and share.call(Machine.Lamp.STOP) <= 5.0, "%s: the lamps read calm on a healthy line (%s)" % [what, line])
 
 
 func _tables_clean(tables: Array) -> void:
@@ -466,7 +483,7 @@ func _lamps(parts: Dictionary) -> String:
 		var f: Fixture = parts.get(role)
 		var m := mach(f) if f else null
 		if m:
-			s += "\n      %s[%s] %s" % [role, ["off", "go", "wait", "stop"][clampi(int(m.lamp), 0, 3)], m.status_text()]
+			s += "\n      %s[%s] %s" % [role, ["off", "go", "wait", "stop", "idle"][clampi(int(m.lamp), 0, 4)], m.status_text()]
 	return s
 
 
@@ -526,12 +543,14 @@ func t_gaps() -> void:
 	var t := sim_until(func(): return am.out_slot().item != null, 20.0)
 	sim(0.2)
 	check(t >= 0.0 and MakingRules.example_code(am.out_slot().item as DishItem) == "burger", "with nothing in front, the burger waits in its out spot (%.1fs)" % t)
-	check(am.lamp == Machine.Lamp.WAIT and am.why.begins_with("Done: take"), "amber, and says so: \"%s\"" % am.why)
+	check(am.lamp == Machine.Lamp.IDLE and am.why.begins_with("Done: take"), "calm at first, and says so: \"%s\"" % am.why)   # A4: was amber at once
 	for id in [&"bun", &"patty"]:
 		Automation.try_insert(a, perfect(id), back)
 	t = sim_until(func(): return am.dish() != null and am.remaining().is_empty(), 20.0)
 	check(t >= 0.0, "it still takes the next plate and builds the next burger meanwhile (%.1fs)" % t)
 	check((mach(disp) as DishDispenser).count == 1 and am.why.begins_with("Done: take"), "two plates out of three used; the lamp still says what to do: \"%s\"" % am.why)
+	sim(am.late_after)
+	check(am.lamp == Machine.Lamp.WAIT and am.why.begins_with("Done: take"), "amber once nobody has taken it for %.0f s: \"%s\"" % [am.late_after, am.why])   # A4
 	w.despawn(am.machine_extract(Automation.NO_CELL))
 	t = sim_until(func(): return am.out_slot().item != null and MakingRules.example_code(am.out_slot().item as DishItem) == "burger", 10.0)
 	check(t >= 0.0, "take the first and the second is ready at once (%.1fs)" % t)

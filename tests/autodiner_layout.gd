@@ -366,6 +366,41 @@ static func build_diner(w: GameWorld, plates := 12, belt_len := 8) -> Dictionary
 	return built
 
 
+## The burger line of tests/loop_test (package A4): BURGER without the
+## dessert parts and the shelves of spare crates, because the Stocker now
+## keeps every hopper topped up from the dock and the storeroom.
+## Tomatoes go in a cold hopper: a crate that waits overnight in a warm one
+## goes off on the second day.
+static func loop_plan() -> Array:
+	var drop := ["bun_store", "tomato_store", "fudge_valve", "fudge_hopper", "scoop", "freezer", "ice_cream_hopper"]
+	var out := []
+	for e in BURGER:
+		if drop.has(e[4]):
+			continue
+		if e[4] == "tomato_hopper":
+			e = [e[0], e[1], &"cold_hopper", e[3], e[4]]
+		out.push_back(e)
+	return out
+
+
+## What each hopper of a line is set to hold (the player's USE with a crate):
+## {role: item id}.
+const LOOP_HOLDS := {
+	"bun_hopper": &"bun", "beef_hopper": &"patty", "beef_hopper2": &"patty",
+	"tomato_hopper": &"tomato", "lettuce_hopper": &"lettuce", "lettuce_hopper2": &"lettuce",
+}
+
+
+static func set_holds(parts: Dictionary, holds: Dictionary) -> void:
+	for role in holds:
+		var f: Fixture = parts.get(role)
+		if f == null:
+			continue
+		for c in f.components:
+			if c is Hopper:
+				(c as Hopper).set_holds(holds[role])
+
+
 ## The Dining Car Express coffee shop: coffee and croissants (with or
 ## without jam). The galley is narrow, so the line out to the hatch crosses
 ## the aisle on an overhead rail and the croissants wait, chilled, three

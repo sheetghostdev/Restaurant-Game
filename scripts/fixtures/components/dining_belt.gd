@@ -43,7 +43,7 @@ func machine_tick(delta: float) -> void:
 		t = 0.0
 		_stuck_t = 0.0
 		_for = ""
-		set_status(Lamp.WAIT, "Waiting for dishes to carry")
+		set_status(Lamp.IDLE, "Waiting for dishes to carry")
 		return
 	var it := s.item
 	it.set_meta(&"ride", float(it.get_meta(&"ride", 0.0)) + delta)
@@ -67,7 +67,7 @@ func machine_tick(delta: float) -> void:
 		return
 	if front.get_component("DiningBelt") != null and front.slot(0).item != null:
 		# Dishes queue along a dining belt while guests take theirs: amber.
-		set_status(Lamp.WAIT, "Queued behind another dish")
+		set_status(Lamp.IDLE, "Queued behind another dish")
 		return
 	if pass_slot(s, fixture.front_dir()):
 		t = 0.0

@@ -222,7 +222,7 @@ func _physics_process(delta: float) -> void:
 	if world == null or not Net.is_authority():
 		return
 	_clock += delta
-	if _active and is_instance_valid(_active):
+	if _active and is_instance_valid(_active) and _active.is_inside_tree():   # hook: A4 (a truck that drove off is gone, even before it is freed)
 		return
 	_active = null
 	for i in pending.size():

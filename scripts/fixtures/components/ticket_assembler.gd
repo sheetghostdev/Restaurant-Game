@@ -204,7 +204,7 @@ func on_built(_d: DishItem, _code: String) -> void:
 func machine_tick(delta: float) -> void:
 	super.machine_tick(delta)
 	var d := dish()
-	if claim_code == "" and d and not d.contents.is_empty() and lamp == Lamp.WAIT:
+	if claim_code == "" and d and not d.contents.is_empty() and (asked == Lamp.WAIT or asked == Lamp.IDLE):
 		set_status(Lamp.WAIT, "Holding %s until a ticket wants it" % d.display_name().to_lower())
 
 

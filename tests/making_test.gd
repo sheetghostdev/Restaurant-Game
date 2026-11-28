@@ -302,7 +302,7 @@ func t_dispenser() -> void:
 	sim(12.0)
 	check(item_on(dst) is DishItem and item_on(b1) == null and item_on(b2) == null, "one plate reaches the counter; the belts stay clear")
 	check(dd.count == 2, "only one left the dispenser (%d left)" % dd.count)
-	check(dd.lamp == Machine.Lamp.WAIT and dd.why.contains("has a plate already"), "it waits and says why: \"%s\"" % dd.why)
+	check(dd.lamp == Machine.Lamp.IDLE and dd.why.contains("has a plate already"), "it stands by and says why: \"%s\"" % dd.why)   # A4: was amber
 	w.despawn(item_on(dst))
 	sim(8.0)
 	check(item_on(dst) is DishItem and dd.count == 1, "take the plate away and the next one comes (%d left)" % dd.count)
@@ -349,7 +349,7 @@ func t_assembler_setting() -> void:
 	act(a, dish_of([&"lettuce_chopped", &"tomato_sliced"]))
 	check(am.job == "salad", "and a salad sets it again")
 	sim(0.2)
-	check(am.lamp == Machine.Lamp.WAIT and am.why.begins_with("Waiting for a clean plate"), "it says what it waits for: \"%s\"" % am.why)
+	check(am.lamp == Machine.Lamp.IDLE and am.why.begins_with("Waiting for a clean plate"), "it says what it waits for (calm until it has waited too long): \"%s\"" % am.why)   # A4: was amber
 	var st: Dictionary = a.get_state()
 	var a2 := place(&"assembler", c(4, 2), S)
 	a2.set_state(st)
@@ -602,7 +602,7 @@ func t_valve() -> void:
 	var cr := crate_in(hop, &"supply_tomatoes", 6)
 	sim(10.0)
 	check(item_on(dst) == null and item_on(valve) != null, "nothing ordered: the valve holds the line")
-	check(vm.why.contains("no ticket needs it") and vm.lamp == Machine.Lamp.WAIT, "and says why: \"%s\"" % vm.why)
+	check(vm.why.contains("no ticket needs it") and vm.lamp == Machine.Lamp.IDLE, "and says why, standing by: \"%s\"" % vm.why)   # A4: was amber
 	var left := cr.count
 	var t1 := add_ticket(&"salad")
 	sim(8.0)

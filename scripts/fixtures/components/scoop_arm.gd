@@ -59,7 +59,7 @@ func machine_tick(delta: float) -> void:
 		return
 	if not front_wants(front):
 		t = 0.0
-		set_status(Lamp.WAIT, "Waiting for something in front to want a scoop")
+		set_status(Lamp.IDLE, "Waiting for something in front to want a scoop")
 		return
 	t += delta
 	if t < interval:

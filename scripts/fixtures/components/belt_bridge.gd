@@ -56,7 +56,7 @@ func machine_tick(delta: float) -> void:
 	elif busy:
 		set_status(Lamp.GO, "Carrying")
 	else:
-		set_status(Lamp.WAIT, "Waiting for something to carry")
+		set_status(Lamp.IDLE, "Waiting for something to carry")
 
 
 ## Which lane `from` feeds: "low", "high" or "" (the front: refused).

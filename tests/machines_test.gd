@@ -246,7 +246,7 @@ func t_belts() -> void:
 	var tom := food(&"tomato", b1)
 	sim(0.1)
 	check(lamp_of(b1) == Machine.Lamp.GO and why(b1).begins_with("Carrying"), "a loaded belt is green: \"%s\"" % why(b1))
-	check(lamp_of(b3) == Machine.Lamp.WAIT and why(b3) == "Waiting for something to carry", "an empty belt is amber: \"%s\"" % why(b3))
+	check(lamp_of(b3) == Machine.Lamp.IDLE and why(b3) == "Waiting for something to carry", "an empty belt is standing by (calm blue): \"%s\"" % why(b3))   # A4: was amber
 	var t := sim_until(func(): return item_on(dst) == tom, 10.0)
 	check(t > 3.0 and t < 3.6, "a tomato crossed three belts in %.2fs (3 × 1.1s)" % t)
 	# Merging: a belt feeding into the side of another.
@@ -392,7 +392,7 @@ func t_filters() -> void:
 	var whole := food(&"tomato", src)
 	sim(3.0)
 	check(item_on(src) == whole and item_on(dst) == null, "a smart arm set to slices leaves a whole tomato alone")
-	check(lamp_of(arm) == Machine.Lamp.WAIT and why(arm) == "Waiting for tomato slices", "and waits for slices: \"%s\"" % why(arm))
+	check(lamp_of(arm) == Machine.Lamp.IDLE and why(arm) == "Waiting for tomato slices", "and stands by for slices: \"%s\"" % why(arm))   # A4: was amber
 	w.despawn(whole)
 	var slices := food(&"tomato_sliced", src)
 	sim(3.0)
@@ -414,7 +414,9 @@ func t_arms() -> void:
 	check(item_on(dst) is FoodItem and item_on(dst).def_id == &"potato" and crate.count == 2, "a grabber takes one potato out of a crate")
 	sim(3.0)
 	check(crate.count == 2 and item_on(arm) == null, "and doesn't pick up another while nothing in front could take it")
-	check(lamp_of(arm) == Machine.Lamp.WAIT and why(arm) == "The counter in front is full", "it waits: \"%s\"" % why(arm))
+	check(lamp_of(arm) == Machine.Lamp.IDLE and why(arm) == "The counter in front is full", "it waits, calm at first: \"%s\"" % why(arm))   # A4: amber only once late
+	sim(mach(arm).late_after)
+	check(lamp_of(arm) == Machine.Lamp.WAIT and why(arm) == "The counter in front is full", "and amber once it has waited too long: \"%s\"" % why(arm))
 	# A long arm reaches over a counter and a belt.
 	clear()
 	var src := place(&"counter", Vector2i(10, 4), 0)
@@ -515,7 +517,7 @@ func t_hopper() -> void:
 	var buf := place(&"buffer_shelf", Vector2i(12, 2), E)
 	var hm := hop.get_component("Hopper") as Hopper
 	sim(0.1)
-	check(lamp_of(hop) == Machine.Lamp.WAIT and why(hop) == "Waiting for a crate", "an empty hopper waits: \"%s\"" % why(hop))
+	check(lamp_of(hop) == Machine.Lamp.IDLE and why(hop) == "Waiting for a crate", "an empty hopper that isn't set yet stands by: \"%s\"" % why(hop))   # A4: was amber
 	var crate := w.spawn_crate(&"supply_tomatoes", 3, {"slot": [hop.net_id, 0]})
 	sim(0.1)
 	check(why(hop).contains("left"), "with a crate it says how much is left: \"%s\"" % why(hop))
@@ -582,14 +584,14 @@ func t_status() -> void:
 	check(lamp_of(arm) == Machine.Lamp.STOP and why(arm) == "Nothing in front of me", "nothing in front: red, \"%s\"" % why(arm))
 	place(&"counter", Vector2i(13, 3), 0)
 	sim(1.6)
-	check(lamp_of(arm) == Machine.Lamp.WAIT and why(arm) == "Waiting for something behind me", "an empty counter behind: amber, \"%s\"" % why(arm))
+	check(lamp_of(arm) == Machine.Lamp.IDLE and why(arm) == "Waiting for something behind me", "an empty counter behind: standing by, \"%s\"" % why(arm))   # A4: was amber
 	var smart := place(&"smart_arm", Vector2i(12, 5), E)
 	place(&"counter", Vector2i(11, 5), 0)
 	place(&"counter", Vector2i(13, 5), 0)
 	food(&"bun", w.grid.fixture_at(Vector2i(11, 5)))
 	mach(smart).set_filter("tomato")
 	sim(1.6)
-	check(lamp_of(smart) == Machine.Lamp.WAIT and why(smart) == "Waiting for a tomato", "a smart arm set to tomatoes: \"%s\"" % why(smart))
+	check(lamp_of(smart) == Machine.Lamp.IDLE and why(smart) == "Waiting for a tomato", "a smart arm set to tomatoes: \"%s\"" % why(smart))   # A4: was amber
 	# A belt in front of a busy grill.
 	var belt := place(&"conveyor", Vector2i(10, 6), E)
 	var grill := place(&"grill", Vector2i(11, 6), S)
@@ -668,7 +670,7 @@ func t_compat() -> void:
 	food(&"tomato", b0)
 	t = sim_until(func(): return item_on(out) != null, 12.0)
 	check(item_on(out) != null and item_on(out).def_id == &"tomato_sliced", "belt → auto-chopper → belt: slices arrive (%.1fs)" % t)
-	check(lamp_of(ch) == Machine.Lamp.WAIT, "the chopper has a lamp too: \"%s\"" % why(ch))
+	check(lamp_of(ch) == Machine.Lamp.IDLE, "the chopper has a lamp too: \"%s\"" % why(ch))   # A4: was amber
 	# A chopper used by hand keeps its food (it only drops onto belts).
 	clear()
 	ch = place(&"auto_chopper", Vector2i(11, 6), E)

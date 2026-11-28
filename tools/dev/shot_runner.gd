@@ -1041,14 +1041,14 @@ func _stage_autodiner(w: GameWorld) -> void:
 				best = c
 	p.global_position = GameConst.cell_center(best)
 	w.camera.zoom_bias = -0.3
-	var lit := [0, 0, 0, 0]
+	var lit := [0, 0, 0, 0, 0]   # hook: A4 (Lamp.IDLE, standing by)
 	for role in built["parts"]:
 		for c in (built["parts"][role] as Fixture).components:
 			if c is Machine:
 				lit[int((c as Machine).lamp)] += 1
 				if (c as Machine).lamp == Machine.Lamp.STOP:
 					print("autodiner: red %s: %s" % [role, (c as Machine).why])
-	print("autodiner: lamps %d green, %d amber, %d red" % [lit[1], lit[2], lit[3]])
+	print("autodiner: lamps %d green, %d standing by, %d amber, %d red" % [lit[1], lit[4], lit[2], lit[3]])   # hook: A4
 	await get_tree().create_timer(0.5).timeout
 
 

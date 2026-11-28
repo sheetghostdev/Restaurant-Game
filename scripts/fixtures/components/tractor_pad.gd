@@ -51,7 +51,7 @@ func machine_tick(delta: float) -> void:
 	_look = LOOK_EVERY
 	var it := nearest_loose()
 	if it == null:
-		set_status(Lamp.WAIT, "Waiting for something loose nearby")
+		set_status(Lamp.IDLE, "Waiting for something loose nearby")
 		return
 	_from = it.global_position
 	s.put(it)

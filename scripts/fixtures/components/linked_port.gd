@@ -84,7 +84,7 @@ func machine_tick(delta: float) -> void:
 	if s.item == null:
 		t = 0.0
 		if out.item == null:
-			set_status(Lamp.WAIT, "Waiting for something to send (%s band)" % BANDS[channel])
+			set_status(Lamp.IDLE, "Waiting for something to send (%s band)" % BANDS[channel])
 		return
 	var p := partner()
 	if p == null:
@@ -97,7 +97,7 @@ func machine_tick(delta: float) -> void:
 		set_status(Lamp.GO, "Sending %s" % what)
 		return
 	if p.out_slot().item != null:
-		set_status(Lamp.WAIT, "The other end is still full")
+		set_status(Lamp.IDLE, "The other end is still full")
 		return
 	var it := s.take()
 	p.out_slot().put(it)

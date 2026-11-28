@@ -121,7 +121,7 @@ func machine_tick(delta: float) -> void:
 	if bits.is_empty():
 		set_status(Lamp.OFF if out.is_empty() else Lamp.GO, "All tables happy" if not out.is_empty() else "No tables")
 	else:
-		set_status(Lamp.WAIT if not ready.is_empty() else Lamp.GO, " · ".join(bits))
+		set_status(Lamp.WAIT if not ready.is_empty() else Lamp.GO, " · ".join(bits), true)
 
 
 # -----------------------------------------------------------------------------

@@ -36,7 +36,7 @@ func machine_tick(delta: float) -> void:
 		_settle()
 	if s.item == null:
 		t = 0.0
-		set_status(Lamp.WAIT, "Empty: waiting for things to hold")
+		set_status(Lamp.IDLE, "Empty: waiting for things to hold")
 		return
 	t = minf(t + delta, travel_time)
 	if t < travel_time:
@@ -50,7 +50,7 @@ func machine_tick(delta: float) -> void:
 	elif held_count() >= capacity():
 		set_status(Lamp.STOP, "Full · " + why)
 	else:
-		set_status(Lamp.WAIT, "Holding %d of %d · %s" % [held_count(), capacity(), why])
+		set_status(Lamp.IDLE, "Holding %d of %d · %s" % [held_count(), capacity(), why])
 
 
 ## Moves everything down so the oldest item is always in slot 0.

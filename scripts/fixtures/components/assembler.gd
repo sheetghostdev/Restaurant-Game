@@ -403,10 +403,10 @@ func machine_tick(delta: float) -> void:
 			# The finished dish waits in the out spot; meanwhile the next one
 			# is built (taking its plate and food) and waits on the work spot
 			# (hook: X1). The lamp keeps saying why the first can't leave.
-			var l0 := lamp
+			var l0 := asked
 			var w0 := why
 			_build(delta)
-			if lamp != Lamp.STOP or l0 == Lamp.STOP:
+			if asked != Lamp.STOP or l0 == Lamp.STOP:
 				set_status(l0, w0)
 			return
 	_build(delta)
@@ -416,7 +416,7 @@ func machine_tick(delta: float) -> void:
 func _build(delta: float) -> void:
 	var code := current_code()
 	if code == "":
-		set_status(Lamp.WAIT, idle_text())
+		set_status(Lamp.IDLE, idle_text())
 		return
 	for s in tray():
 		if s.item and s.item.spoiled:

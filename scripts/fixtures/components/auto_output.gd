@@ -22,7 +22,7 @@ func machine_tick(_delta: float) -> void:
 		return
 	var s := fixture.slot(slot_index)
 	if s == null or s.item == null:
-		set_status(Lamp.WAIT, "Waiting for something to chop")
+		set_status(Lamp.IDLE, "Waiting for something to chop")
 		return
 	var p := _proc()
 	if p and p.work_item() == s.item:

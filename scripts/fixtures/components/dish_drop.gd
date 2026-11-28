@@ -35,7 +35,7 @@ func machine_tick(delta: float) -> void:
 		return
 	if total() == 0:
 		t = 0.0
-		set_status(Lamp.WAIT, "Waiting for dirty dishes")
+		set_status(Lamp.IDLE, "Waiting for dirty dishes")
 		return
 	t = minf(t + delta, interval)
 	if t < interval:
@@ -48,7 +48,7 @@ func machine_tick(delta: float) -> void:
 	var p := mini(plates, STACK)
 	var m := mini(mugs, STACK - p)
 	if not Serving.takes_dirty(front, p + m, fixture.cell):
-		set_status(Lamp.WAIT, "%d dirty dishes · %s" % [total(), Automation.refusal(front, null, "in front", fixture.cell)])
+		set_status(Lamp.IDLE, "%d dirty dishes · %s" % [total(), Automation.refusal(front, null, "in front", fixture.cell)])
 		t = 0.0
 		return
 	var pile: DishItem = world().spawn_item(&"dishware", {"p": p, "m": m, "dt": true}, {"none": true})
