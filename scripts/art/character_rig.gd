@@ -32,6 +32,11 @@ const FAR_DIST := 48.0
 ## Seconds between poses: on screen near, on screen far, off screen.
 const TIER_INTERVAL := [0.0, 1.0 / 30.0, 1.0 / 6.0]
 const WORK_ANIMS := [Anim.CHOP, Anim.SCRUB, Anim.REPAIR, Anim.WIPE, Anim.SPRAY, Anim.COOK, Anim.MOP]
+## Bones whose rotation the pose sets every update, and the mouth shapes
+## (consts, so the update allocates no arrays: package Q1).
+const POSED := [B.TORSO, B.HEAD, B.ARM_L, B.ARM_R, B.FORE_L, B.FORE_R, B.THIGH_L, B.THIGH_R, B.SHIN_L, B.SHIN_R, B.SKIRT, B.P_BALLOON]
+const MOUTHS := [B.M_SMILE, B.M_FLAT, B.M_FROWN, B.M_OPEN]
+const PROP_BONES := [B.P_MENU, B.P_FORK, B.P_CUP, B.P_CARD, B.P_PHONE, B.P_PAPER, B.P_KNIFE, B.P_SPATULA, B.P_BRUSH, B.P_WRENCH, B.P_PAD, B.P_CLOTH, B.P_CASE, B.P_FINGER, B.P_BALLOON]
 
 var appearance := {}
 var anim := Anim.IDLE
@@ -78,6 +83,15 @@ var _fidget_t := 0.0
 var _fidget_next := 3.0
 var _rng := RandomNumberGenerator.new()
 var _seed := 0
+## What the look says, read once per build instead of every update (Q1).
+var _l_kid := false
+var _l_tired := false
+var _l_guest := true
+var _l_blush := false
+var _l_carry: StringName = &""
+var _l_props: Array = []      ## prop bones this look carries (others never show)
+var _posed := {}              ## bone -> last rotation written (unchanged ones are not rewritten)
+var _face_last := Vector4(INF, INF, INF, INF)   ## eye_y, tilt, brow y, joy as last written
 
 
 func build(app: Dictionary) -> void:
@@ -87,6 +101,7 @@ func build(app: Dictionary) -> void:
 		c.queue_free()
 	look = CharacterLooks.resolve(app)
 	_bd = look["build"]
+	_read_look()
 	_seed = CharacterLooks.seed_of(app) % 100000
 	_rng.seed = _seed
 	_t = _rng.randf() * 10.0
@@ -116,6 +131,8 @@ func build(app: Dictionary) -> void:
 	_hip = B.rest(B.HIPS, _bd)
 	_hip_tgt = _hip
 	_shown.clear()
+	_posed.clear()
+	_face_last = Vector4(INF, INF, INF, INF)
 	for bone in B.TOGGLES:
 		_show(bone, false)
 	_scale = float(app.get("scale", 1.0)) * BASE_SCALE
@@ -124,6 +141,19 @@ func build(app: Dictionary) -> void:
 	scale = Vector3.ONE * _scale
 	_acc = 1.0
 	_animate(0.0)
+
+
+func _read_look() -> void:
+	_l_kid = look.get("build_name", &"") == &"kid"
+	_l_tired = look.get("posture", &"normal") == &"tired"
+	_l_guest = look.get("role", &"guest") == &"guest"
+	_l_blush = bool(look.get("blush", false))
+	_l_carry = look.get("carry", &"")
+	_l_props = []
+	var props: Array = look.get("props", [])
+	for bone in PROP_BONES:
+		if bone in props:
+			_l_props.push_back(bone)
 
 
 ## The body mesh (tests, highlights).
@@ -237,9 +267,9 @@ func _animate(dt: float) -> void:
 	var spd := clampf(speed, 0.0, 1.6)
 	var moving := spd > 0.05
 	var dash := dashing or spd > 1.15
-	var kid: bool = look.get("build_name", &"") == &"kid"
-	var tired: bool = look.get("posture", &"normal") == &"tired"
-	var guest: bool = look.get("role", &"guest") == &"guest"
+	var kid := _l_kid
+	var tired := _l_tired
+	var guest := _l_guest
 	var hk := held_kind
 	if hk == &"" and carrying:
 		hk = &"heavy" if heavy else &"light"
@@ -403,7 +433,7 @@ func _animate(dt: float) -> void:
 			_tgt[B.THIGH_R] = Vector3(0.2, 0, 0.12)
 			face_override = &"effort"
 		Anim.THINK:
-			if guest and look.get("carry", &"") != &"pad":
+			if guest and _l_carry != &"pad":
 				_arm(1, -0.6, -0.35, -2.1)
 				head.z = 0.15
 				head.x = -0.15
@@ -547,7 +577,7 @@ func _animate(dt: float) -> void:
 						head.y = lerpf(head.y, 0.5, fw)
 	head.y += look_yaw
 	# --- Carried props ----------------------------------------------------------
-	var carry: StringName = look.get("carry", &"")
+	var carry := _l_carry
 	var free_hands := a in [Anim.IDLE, Anim.WALK, Anim.SIT, Anim.TALK, Anim.IMPATIENT, Anim.WAVE, Anim.CHEER, Anim.UPSET, Anim.THINK]
 	if carry == &"balloon":
 		_tgt[B.P_BALLOON] = Vector3(sin(_t * 1.3 + _seed) * 0.12 + spd * 0.35, 0, sin(_t * 0.9) * 0.15)
@@ -567,10 +597,14 @@ func _animate(dt: float) -> void:
 	var k := 1.0 if dt <= 0.0 else clampf(dt * 16.0, 0.0, 1.0)
 	_hip = _hip.lerp(_hip_tgt, 1.0 if dt <= 0.0 else clampf(dt * 20.0, 0.0, 1.0))
 	_skel.set_bone_pose_position(B.HIPS, _hip)
-	for i in [B.TORSO, B.HEAD, B.ARM_L, B.ARM_R, B.FORE_L, B.FORE_R, B.THIGH_L, B.THIGH_R, B.SHIN_L, B.SHIN_R, B.SKIRT, B.P_BALLOON]:
+	for i in POSED:
 		var r: Vector3 = _rot[i].lerp(_tgt[i], k)
 		_rot[i] = r
-		_skel.set_bone_pose_rotation(i, Quaternion.from_euler(r))
+		# A bone already at this rotation is not written again (the same
+		# pose, without the engine call: Q1).
+		if _posed.get(i) != r:
+			_posed[i] = r
+			_skel.set_bone_pose_rotation(i, Quaternion.from_euler(r))
 	_props(a, hk, carry, sit, moving)
 	_face(dt, a, hk, moving, face_override)
 	# Squash and stretch
@@ -585,26 +619,33 @@ func _animate(dt: float) -> void:
 
 
 func _props(a: int, hk: StringName, carry: StringName, sit: bool, moving: bool) -> void:
+	# Only the props this look carries can show (the rest stay hidden from
+	# the build): no dictionary per update (Q1).
+	if _l_props.is_empty():
+		return
 	var cyc := int((_t + _seed * 0.01) / 2.0) % 4 == 3
-	var want := {
-		B.P_MENU: a == Anim.READ,
-		B.P_FORK: a == Anim.EAT and not cyc,
-		B.P_CUP: a == Anim.DRINK or (a == Anim.EAT and cyc),
-		B.P_CARD: a == Anim.PAY,
-		B.P_PHONE: a == Anim.PHONE,
-		B.P_PAPER: carry == &"paper" and sit and a in [Anim.SIT, Anim.TALK, Anim.IMPATIENT],
-		B.P_KNIFE: a == Anim.CHOP,
-		B.P_SPATULA: a == Anim.COOK,
-		B.P_BRUSH: a == Anim.SCRUB,
-		B.P_WRENCH: a == Anim.REPAIR,
-		B.P_PAD: a == Anim.THINK or (carry == &"pad" and a in [Anim.SIT, Anim.IDLE, Anim.TALK, Anim.WALK, Anim.IMPATIENT]),
-		B.P_CLOTH: a == Anim.WIPE and hk != &"mop",
-		B.P_CASE: carry == &"case" and not sit,
-		B.P_FINGER: carry == &"finger" and not (a in [Anim.EAT, Anim.DRINK, Anim.READ, Anim.PAY, Anim.PHONE]),
-		B.P_BALLOON: carry == &"balloon",
-	}
-	for bone in want:
-		_show(bone, want[bone] and (bone in look.get("props", [])))
+	for bone in _l_props:
+		_show(bone, _want_prop(bone, a, hk, carry, sit, cyc))
+
+
+func _want_prop(bone: int, a: int, hk: StringName, carry: StringName, sit: bool, cyc: bool) -> bool:
+	match bone:
+		B.P_MENU: return a == Anim.READ
+		B.P_FORK: return a == Anim.EAT and not cyc
+		B.P_CUP: return a == Anim.DRINK or (a == Anim.EAT and cyc)
+		B.P_CARD: return a == Anim.PAY
+		B.P_PHONE: return a == Anim.PHONE
+		B.P_PAPER: return carry == &"paper" and sit and a in [Anim.SIT, Anim.TALK, Anim.IMPATIENT]
+		B.P_KNIFE: return a == Anim.CHOP
+		B.P_SPATULA: return a == Anim.COOK
+		B.P_BRUSH: return a == Anim.SCRUB
+		B.P_WRENCH: return a == Anim.REPAIR
+		B.P_PAD: return a == Anim.THINK or (carry == &"pad" and a in [Anim.SIT, Anim.IDLE, Anim.TALK, Anim.WALK, Anim.IMPATIENT])
+		B.P_CLOTH: return a == Anim.WIPE and hk != &"mop"
+		B.P_CASE: return carry == &"case" and not sit
+		B.P_FINGER: return carry == &"finger" and not (a in [Anim.EAT, Anim.DRINK, Anim.READ, Anim.PAY, Anim.PHONE])
+		B.P_BALLOON: return carry == &"balloon"
+	return false
 
 
 ## Faces: mood picks the mouth and brows; actions can override. Joy eyes,
@@ -613,7 +654,7 @@ func _face(dt: float, a: int, hk: StringName, moving: bool, over: StringName) ->
 	var m := clampf(mood, 0.0, 1.0)
 	var mouth := B.M_SMILE if m > 0.66 else (B.M_FLAT if m > 0.36 else B.M_FROWN)
 	var joy := false
-	var blush: bool = look.get("blush", false)
+	var blush := _l_blush
 	var sweat := m < 0.45 and m > 0.15
 	var fume := m < 0.2
 	var anger := clampf(1.0 - m * 2.2, 0.0, 1.0)
@@ -626,7 +667,7 @@ func _face(dt: float, a: int, hk: StringName, moving: bool, over: StringName) ->
 		sweat = true
 	if dashing or speed > 1.15:
 		mouth = B.M_OPEN
-	if look.get("posture", &"normal") == &"tired":
+	if _l_tired:
 		sweat = true
 		worry = 0.6
 		if mouth == B.M_SMILE:
@@ -660,7 +701,7 @@ func _face(dt: float, a: int, hk: StringName, moving: bool, over: StringName) ->
 		&"effort":
 			mouth = B.M_FLAT
 			sweat = true
-	for mb in [B.M_SMILE, B.M_FLAT, B.M_FROWN, B.M_OPEN]:
+	for mb in MOUTHS:
 		_show(mb, mb == mouth)
 	_show(B.BLUSH, blush)
 	_show(B.SWEAT, sweat)
@@ -672,20 +713,25 @@ func _face(dt: float, a: int, hk: StringName, moving: bool, over: StringName) ->
 		eye_y = 0.12
 		if _blink < -0.12:
 			_blink = _rng.randf_range(1.8, 4.5)
-	if look.get("posture", &"normal") == &"tired":
+	if _l_tired:
 		eye_y *= 0.55
 	_show(B.EYES_JOY, joy)
-	if joy:
-		_skel.set_bone_pose_scale(B.EYES, Vector3.ONE * 0.001)
-	else:
-		_skel.set_bone_pose_scale(B.EYES, Vector3(1.0, eye_y, 1.0))
 	# Brows: anger pulls the inner ends down, worry lifts them.
 	var tilt := anger * 0.5 - worry * 0.35
-	_skel.set_bone_pose_rotation(B.BROW_L, Quaternion.from_euler(Vector3(0, 0, -tilt)))
-	_skel.set_bone_pose_rotation(B.BROW_R, Quaternion.from_euler(Vector3(0, 0, tilt)))
 	var by := -anger * 0.018 + worry * 0.012 + (0.02 if joy or mouth == B.M_OPEN else 0.0)
-	_skel.set_bone_pose_position(B.BROW_L, B.rest(B.BROW_L, _bd) + Vector3(0, by, 0))
-	_skel.set_bone_pose_position(B.BROW_R, B.rest(B.BROW_R, _bd) + Vector3(0, by, 0))
+	# Eyes and brows are written only when they change (most updates they
+	# don't: Q1).
+	var face := Vector4(eye_y, tilt, by, 1.0 if joy else 0.0)
+	if face != _face_last:
+		_face_last = face
+		if joy:
+			_skel.set_bone_pose_scale(B.EYES, Vector3.ONE * 0.001)
+		else:
+			_skel.set_bone_pose_scale(B.EYES, Vector3(1.0, eye_y, 1.0))
+		_skel.set_bone_pose_rotation(B.BROW_L, Quaternion.from_euler(Vector3(0, 0, -tilt)))
+		_skel.set_bone_pose_rotation(B.BROW_R, Quaternion.from_euler(Vector3(0, 0, tilt)))
+		_skel.set_bone_pose_position(B.BROW_L, B.rest(B.BROW_L, _bd) + Vector3(0, by, 0))
+		_skel.set_bone_pose_position(B.BROW_R, B.rest(B.BROW_R, _bd) + Vector3(0, by, 0))
 	if is_shown(B.FUME):
 		_skel.set_bone_pose_scale(B.FUME, Vector3.ONE * (1.0 + absf(sin(_t * 6.0)) * 0.25))
 
