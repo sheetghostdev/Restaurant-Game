@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_huyvt"]
+
+[resource]
+script = ExtResource("1_huyvt")
+id = &"supply_spaghetti"
+display_name = "Spaghetti"
+item_id = &"spaghetti"
+price = 6.0
+container = "carton"
+default_order = 0
+description = "10 nests of dry spaghetti."

@@ -10,9 +10,11 @@ group_max = 1
 patience = 0.65
 drink_chance = 0.95
 recipe_weights = {
+"bagel": 1.6,
 "coffee": 2.0,
 "croissant": 1.5,
-"latte": 1.2
+"latte": 1.2,
+"smoothie": 0.9
 }
 eat_speed = 1.5
 mess = 0.05

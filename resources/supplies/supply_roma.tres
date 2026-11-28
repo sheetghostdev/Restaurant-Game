@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_snhxn"]
+
+[resource]
+script = ExtResource("1_snhxn")
+id = &"supply_roma"
+display_name = "Roma Tomatoes"
+item_id = &"roma"
+quantity = 8
+price = 5.0
+default_order = 0
+description = "8 plum tomatoes for bruschetta."

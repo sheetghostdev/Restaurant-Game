@@ -9,6 +9,18 @@ display_name = "Food Critic"
 group_max = 1
 patience = 0.9
 drink_chance = 0.7
+recipe_weights = {
+"affogato": 1.3,
+"apple_pie": 1.3,
+"bruschetta": 1.4,
+"cheesecake": 1.4,
+"club_sandwich": 1.2,
+"fried_ice_cream": 1.3,
+"mint_fizz": 1.3,
+"sunset": 1.3,
+"tiramisu": 1.5,
+"tomato_soup": 1.2
+}
 tip = 2.0
 reputation_weight = 4.0
 strictness = 0.35

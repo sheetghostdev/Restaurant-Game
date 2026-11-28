@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_omcnf"]
+
+[resource]
+script = ExtResource("1_omcnf")
+id = &"supply_lemons"
+display_name = "Lemons"
+item_id = &"lemon"
+quantity = 8
+price = 4.0
+default_order = 0
+description = "8 lemons."

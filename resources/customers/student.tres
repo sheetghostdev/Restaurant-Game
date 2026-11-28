@@ -10,10 +10,20 @@ group_max = 3
 patience = 1.15
 drink_chance = 0.6
 recipe_weights = {
+"bagel": 1.2,
+"calzone": 1.3,
+"cheesecake": 1.2,
 "fries": 1.3,
+"garlic_bread": 1.5,
+"gelato": 1.2,
+"hot_chocolate": 1.5,
 "latte": 1.6,
+"lemonade": 1.4,
 "muffin": 1.6,
+"parfait": 1.1,
 "pizza": 1.6,
+"pizza_slice": 2.0,
+"smoothie": 1.5,
 "soda": 1.4
 }
 spend = 0.85

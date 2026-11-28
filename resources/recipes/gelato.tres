@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/recipe_def.gd" id="1_6eel4"]
+
+[resource]
+script = ExtResource("1_6eel4")
+id = &"gelato"
+display_name = "Gelato"
+required = Array[StringName]([&"gelato"])
+price = 8.0
+eat_time = 7.0
+unlock_day = 4
+icon_color = Color(0.72156864, 0.84705883, 0.627451, 1)
+prep_steps = PackedStringArray("Hold USE at the ice cream freezer to scoop onto a plate", "Serve it before it melts")
+description = "A scoop of pistachio gelato. It melts in under a minute."
+course = "dessert"
+learn_price = 90.0
+needs = Array[StringName]([&"ice_cream_freezer"])

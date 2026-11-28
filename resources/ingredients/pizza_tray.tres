@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_bm0s5"]
+
+[resource]
+script = ExtResource("1_bm0s5")
+id = &"pizza_tray"
+display_name = "Pizza Tray"
+model = &"pizza_tray"
+color = Color(0.9647059, 0.9372549, 0.84705883, 1)
+tags = PackedStringArray("pastry")
+unit_cost = 1.2
+fill_with = Array[StringName]([&"sauce", &"cheese", &"pepperoni"])
+fill_into = &"pizza_pie"
+description = "A ready-rolled base. Put sauce, cheese and pepperoni on it, bake it whole, then cut it into six."

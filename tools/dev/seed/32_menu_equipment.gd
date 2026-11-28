@@ -28,3 +28,25 @@ static func run(s) -> void:
 	s._fixture("waffle_iron", "Waffle Iron", A + "waffle_iron.tscn", "appliance", 130.0,
 		"Pour in batter; when it beeps, press USE to flip it or the bottom burns.",
 		{"can_break": true, "powered": true, "collision_height": 1.05})
+	# --- Pizza Parlor and Bar & Grill (package C2) ---------------------------------
+	s._fixture("pasta_pot", "Pasta Pot", A + "pasta_pot.tscn", "appliance", 110.0,
+		"Boils two nests of spaghetti. Hold USE to lift the basket when it's Al Dente: too early is firm, too late is mush.",
+		{"can_break": true, "powered": true, "collision_height": 1.1})
+	s._fixture("dough_board", "Dough Board", A + "dough_board.tscn", "appliance", 70.0,
+		"Put a filled round of calzone dough on it and hold USE to fold and seal it.",
+		{"collision_height": 0.95})
+	s._fixture("cocktail_shaker", "Cocktail Shaker", A + "cocktail_shaker.tscn", "appliance", 80.0,
+		"Load it, then hold USE to shake. Strain two glasses while the ice is still cold: it goes watery, then flat.",
+		{"collision_height": 1.1})
+	s._fixture("chiller", "Chill Cabinet", A + "chiller.tscn", "appliance", 140.0,
+		"Set an assembled tiramisu in to chill until it's Set. Leave it and it goes icy.",
+		{"can_break": true, "powered": true, "collision_height": 1.1})
+	s._fixture("broiler", "Broiler", A + "broiler.tscn", "appliance", 130.0,
+		"A hot grill overhead: slide a plate of nachos under it until the cheese melts. It will scorch if you forget.",
+		{"flammable": true, "can_break": true, "powered": true, "collision_height": 1.3})
+	s._fixture("batter_station", "Batter Station", A + "batter_station.tscn", "appliance", 90.0,
+		"Put sliced onion, a sausage or a scoop of ice cream on it and hold USE to coat it in batter, ready for the fryer.",
+		{"collision_height": 1.0})
+	s._fixture("ale_tap", "Ale Tap", A + "ale_tap.tscn", "appliance", 130.0,
+		"A second tap for dark ale, poured into a stein. Swap in a fresh keg when it runs dry.",
+		{"can_break": true})

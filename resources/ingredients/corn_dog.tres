@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/cook_profile.gd" id="1_4gkuh"]
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="2_8cbjf"]
+
+[sub_resource type="Resource" id="Resource_0dco2"]
+script = ExtResource("1_4gkuh")
+heat = &"fryer"
+rate = 0.125
+stage_names = PackedStringArray("Raw batter", "Pale", "Golden", "Dark", "Burnt")
+stage_ends = PackedFloat32Array(0.35, 0.7, 1.1, 1.4, 99)
+stage_quality = PackedFloat32Array(0, 0.5, 1, 0.5, 0)
+stage_colors = PackedColorArray(1, 1, 1, 1, 0.9647059, 0.9098039, 0.76862746, 1, 0.9098039, 0.72156864, 0.34509805, 1, 0.65882355, 0.4, 0.17254902, 1, 0.22745098, 0.14117648, 0.09411765, 1)
+fire_at = 1.9
+
+[resource]
+script = ExtResource("2_8cbjf")
+id = &"corn_dog"
+display_name = "Corn Dog"
+model = &"corn_dog"
+color = Color(0.9098039, 0.72156864, 0.34509805, 1)
+tags = PackedStringArray("fryable", "plateable", "prepared")
+made_from = &"sausage"
+cook_profile = SubResource("Resource_0dco2")
+plate_style = &"corndog"
+plate_rank = 35
+plating = {
+"corndog": {
+"height": 0.03,
+"yaw": 0.5
+}
+}
+description = "Fry until golden."

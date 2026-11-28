@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_kv37v"]
+
+[resource]
+script = ExtResource("1_kv37v")
+id = &"lime"
+display_name = "Lime"
+model = &"lime"
+color = Color(0.3529412, 0.65882355, 0.22745098, 1)
+tags = PackedStringArray("fruit")
+unit_cost = 0.4
+grow_seconds = 30.0
+description = "For a mint fizz."

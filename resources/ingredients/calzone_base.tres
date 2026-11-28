@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_snmal"]
+
+[resource]
+script = ExtResource("1_snmal")
+id = &"calzone_base"
+display_name = "Calzone Dough"
+model = &"calzone_base"
+color = Color(0.9647059, 0.9372549, 0.84705883, 1)
+tags = PackedStringArray("pastry")
+unit_cost = 0.8
+fill_with = Array[StringName]([&"cheese", &"pepperoni"])
+fill_into = &"calzone_open"
+description = "A round of dough. Put cheese and pepperoni on it, then fold it on the dough board."

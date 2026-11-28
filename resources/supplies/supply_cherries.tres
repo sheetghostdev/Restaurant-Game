@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_munck"]
+
+[resource]
+script = ExtResource("1_munck")
+id = &"supply_cherries"
+display_name = "Cherries"
+item_id = &"cherries"
+quantity = 12
+price = 4.0
+container = "carton"
+default_order = 0
+description = "12 cocktail cherries."

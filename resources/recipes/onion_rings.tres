@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/recipe_def.gd" id="1_bga7e"]
+
+[resource]
+script = ExtResource("1_bga7e")
+id = &"onion_rings"
+display_name = "Onion Rings"
+short_name = "Rings"
+required = Array[StringName]([&"onion_rings"])
+price = 8.0
+eat_time = 8.0
+unlock_day = 2
+icon_color = Color(0.9098039, 0.72156864, 0.34509805, 1)
+prep_steps = PackedStringArray("Slice an onion on the cutting board", "Hold USE on the batter station to coat the rings", "Fry until golden", "Plate them")
+description = "Sliced, coated, fried."
+course = "starter"
+learn_price = 60.0
+needs = Array[StringName]([&"batter_station"])

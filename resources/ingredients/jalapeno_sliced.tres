@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_w2iyc"]
+
+[resource]
+script = ExtResource("1_w2iyc")
+id = &"jalapeno_sliced"
+display_name = "Sliced Jalapeno"
+model = &"jalapeno_sliced"
+color = Color(0.24705882, 0.6039216, 0.22745098, 1)
+tags = PackedStringArray("plateable", "prepared", "veg")
+unit_cost = 0.3
+plating = {
+"nachos": {
+"model": "jalapeno_rings",
+"order": 2
+}
+}

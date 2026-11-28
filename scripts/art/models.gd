@@ -111,6 +111,8 @@ static func mesh(key: StringName) -> Mesh:
 		pass
 	elif ModelsMenuKit.build(key, b):   # hook: C1 (the cookbook's appliances)
 		pass
+	elif ModelsMenu2.build(key, b):   # hook: C2 (pizza parlor and bar)
+		pass
 	elif ModelsFurniture.build(key, b):
 		pass
 	elif ModelsProps.build(key, b):

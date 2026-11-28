@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_mah4h"]
+
+[resource]
+script = ExtResource("1_mah4h")
+id = &"basil"
+display_name = "Basil"
+model = &"basil_bunch"
+color = Color(0.24705882, 0.56078434, 0.22745098, 1)
+tags = PackedStringArray("plateable", "herb")
+unit_cost = 0.3
+grow_seconds = 24.0
+plating = {
+"ciabatta": {
+"height": 0.01,
+"model": "basil_leaves",
+"order": 2
+}
+}
+perishable = true
+spoil_seconds = 420.0
+description = "A fresh leaf on top. Wilts out of the fridge."

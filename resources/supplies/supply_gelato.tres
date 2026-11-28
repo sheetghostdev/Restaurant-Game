@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_8p8al"]
+
+[resource]
+script = ExtResource("1_8p8al")
+id = &"supply_gelato"
+display_name = "Gelato"
+item_id = &"gelato_tub"
+quantity = 2
+price = 9.0
+container = "crate_cold"
+needs_cold = true
+default_order = 0
+description = "2 tubs of gelato (8 scoops each). Keep frozen."

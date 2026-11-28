@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_y6jvt"]
+
+[resource]
+script = ExtResource("1_y6jvt")
+id = &"mint"
+display_name = "Mint"
+model = &"mint_sprig"
+color = Color(0.24705882, 0.6039216, 0.2901961, 1)
+tags = PackedStringArray("herb")
+unit_cost = 0.4
+grow_seconds = 22.0
+perishable = true
+spoil_seconds = 420.0
+description = "For a mint fizz. Keep it cold."

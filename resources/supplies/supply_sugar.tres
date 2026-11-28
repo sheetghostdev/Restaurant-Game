@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_4xwon"]
+
+[resource]
+script = ExtResource("1_4xwon")
+id = &"supply_sugar"
+display_name = "Sugar"
+item_id = &"sugar"
+quantity = 8
+price = 3.0
+container = "carton"
+default_order = 0
+description = "8 bags of sugar."

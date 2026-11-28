@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_ciyru"]
+
+[resource]
+script = ExtResource("1_ciyru")
+id = &"roma"
+display_name = "Roma Tomato"
+model = &"roma_tomato"
+color = Color(0.8509804, 0.21960784, 0.17254902, 1)
+tags = PackedStringArray("choppable", "veg")
+unit_cost = 0.5
+chop_into = &"tomato_diced"
+chop_work = 1.2
+grow_seconds = 26.0
+description = "Dice it on a cutting board for bruschetta."

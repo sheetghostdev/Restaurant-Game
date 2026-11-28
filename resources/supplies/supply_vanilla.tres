@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_gm07p"]
+
+[resource]
+script = ExtResource("1_gm07p")
+id = &"supply_vanilla"
+display_name = "Vanilla Ice Cream"
+item_id = &"vanilla_tub"
+quantity = 2
+price = 9.0
+container = "crate_cold"
+needs_cold = true
+default_order = 0
+description = "2 tubs of vanilla (8 scoops each). Keep frozen."

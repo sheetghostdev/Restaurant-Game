@@ -28,7 +28,7 @@ pantry = Array[Dictionary]([{
 "supply": "supply_dip",
 "units": 6
 }])
-supplies = Array[StringName]([&"supply_kegs", &"supply_syrup", &"supply_wings", &"supply_dip", &"supply_potatoes"])
+supplies = Array[StringName]([&"supply_kegs", &"supply_syrup", &"supply_wings", &"supply_dip", &"supply_potatoes", &"supply_ale", &"supply_rum", &"supply_limes", &"supply_mint", &"supply_oranges", &"supply_cherries", &"supply_chips", &"supply_nacho_cheese", &"supply_jalapenos", &"supply_onions", &"supply_sausages", &"supply_vanilla", &"supply_fudge", &"supply_flour", &"supply_eggs", &"supply_cocoa"])
 opening = {
 "supply_dip": 1,
 "supply_kegs": 1,
@@ -43,4 +43,15 @@ accent = Color(0.24705882, 0.42745098, 0.30588236, 1)
 tagline = "Pints, wings and the big game."
 default_name = "The Tipsy Tap"
 sign_text = "BAR"
+cookbook = Array[StringName]([&"ale", &"onion_rings", &"nachos", &"mint_fizz", &"corn_dog", &"fried_ice_cream", &"sunset", &"brownie"])
+dessert_chance = {
+"*": 0.25,
+"business": 0.25,
+"critic": 0.5,
+"date": 0.5,
+"night_owls": 0.3,
+"regular_folks": 0.3,
+"sports_fans": 0.25,
+"work_crew": 0.2
+}
 description = "Open late. Pour pints before they foam over, fry wings and fries, and keep the kegs coming."

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_v0u7v"]
+
+[resource]
+script = ExtResource("1_v0u7v")
+id = &"supply_garlic_butter"
+display_name = "Garlic Butter"
+item_id = &"garlic_butter"
+price = 4.0
+container = "crate_cold"
+needs_cold = true
+default_order = 0
+description = "10 tubs of garlic butter. Keep cold."

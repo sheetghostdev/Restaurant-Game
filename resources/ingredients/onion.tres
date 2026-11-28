@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_ob7yl"]
+
+[resource]
+script = ExtResource("1_ob7yl")
+id = &"onion"
+display_name = "Onion"
+model = &"onion"
+color = Color(0.9098039, 0.78431374, 0.627451, 1)
+tags = PackedStringArray("choppable", "veg")
+unit_cost = 0.3
+chop_into = &"onion_sliced"
+chop_work = 1.2
+grow_seconds = 28.0
+description = "Slice it, then coat the rings on the batter station."

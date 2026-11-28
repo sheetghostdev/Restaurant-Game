@@ -16,9 +16,11 @@ const PAGE_SIZE := 4
 
 ## Which machine handles each kind of heat, and which takes each refill.
 const HEAT_STATION := {&"grill": &"grill", &"fryer": &"fryer", &"oven": &"oven", &"brew": &"coffee_machine", &"pour": &"soda_fountain",
-	&"toast": &"toaster", &"waffle": &"waffle_iron", &"simmer": &"soup_pot"}
-const REFILL_STATION := {&"coffee_beans": &"coffee_machine", &"soda_syrup": &"soda_fountain", &"keg": &"beer_tap"}
-const VERB := {&"grill": "Grill", &"fryer": "Fry", &"oven": "Bake", &"brew": "Brew", &"pour": "Pour", &"toast": "Toast", &"waffle": "Cook", &"simmer": "Simmer"}
+	&"toast": &"toaster", &"waffle": &"waffle_iron", &"simmer": &"soup_pot",
+	&"boil": &"pasta_pot", &"chill": &"chiller", &"broil": &"broiler"}   # hook: C2
+const REFILL_STATION := {&"coffee_beans": &"coffee_machine", &"soda_syrup": &"soda_fountain", &"keg": &"beer_tap", &"ale_keg": &"ale_tap"}   # hook: C2
+const VERB := {&"grill": "Grill", &"fryer": "Fry", &"oven": "Bake", &"brew": "Brew", &"pour": "Pour", &"toast": "Toast", &"waffle": "Cook", &"simmer": "Simmer",
+	&"boil": "Boil", &"chill": "Chill", &"broil": "Broil"}   # hook: C2
 ## Which appliance makes batches of each ItemDef.made_at kind.
 const KIND_STATION := {&"pot": &"soup_pot", &"pan": &"milk_pan", &"blender": &"blender"}
 
@@ -43,7 +45,7 @@ func _ready() -> void:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sp)
-	_hint = UITheme.label("R / right stick: close", 16, "regular", Pal.UI_INK_SOFT)
+	_hint = UITheme.label("%s: close" % _book_key(), 16, "regular", Pal.UI_INK_SOFT)   # hook: C2
 	head.add_child(_hint)
 	_grid = GridContainer.new()
 	_grid.add_theme_constant_override("h_separation", 12)
@@ -62,6 +64,12 @@ func toggle() -> void:
 			close()
 	else:
 		open()
+
+
+## The recipe book's real binding for the first player's device, so the page
+## hint never names a key that has been rebound. # hook: C2
+static func _book_key() -> String:
+	return Inputs.glyph(Inputs.p1_device, "recipe_book")
 
 
 func pages() -> int:
@@ -124,9 +132,9 @@ func _rebuild() -> void:
 	page = clampi(page, 0, n - 1)
 	if n > 1:
 		menu = menu.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
-		_hint.text = "Page %d of %d · R / right stick: %s" % [page + 1, n, "next page" if page + 1 < n else "close"]
+		_hint.text = "Page %d of %d · %s: %s" % [page + 1, n, _book_key(), "next page" if page + 1 < n else "close"]   # hook: C2
 	else:
-		_hint.text = "R / right stick: close"
+		_hint.text = "%s: close" % _book_key()   # hook: C2
 	_grid.columns = 3 if menu.size() == 3 else 2
 	for r in menu:
 		_grid.add_child(make_card(r))
@@ -222,6 +230,9 @@ static func _in_glass(r: RecipeDef) -> bool:
 
 
 static func recipe_rows(r: RecipeDef) -> Array:
+	var mine := MenuPages.rows_for(r)   # hook: C2 (dishes whose steps the generic page can't tell)
+	if not mine.is_empty():
+		return mine
 	var rows := []
 	if r.container == "mug":
 		return _drink_rows(r)
@@ -362,6 +373,8 @@ static func batch_rows(id: StringName) -> Array:
 	var batch := batch_of(id)
 	if batch == null:
 		return []
+	if batch.made_at == &"shaker":   # hook: C2
+		return MenuPages.shaker_rows(batch, id)   # hook: C2
 	if batch.made_at != &"" and not batch.made_of.is_empty():
 		return _station_rows(batch, id)
 	if batch.mixed_from.is_empty() and not batch.made_of.is_empty():

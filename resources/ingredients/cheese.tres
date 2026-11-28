@@ -16,6 +16,11 @@ plating = {
 "height": 0.016,
 "order": 2
 },
+"pasta": {
+"height": 0.01,
+"model": "cheese_sprinkle",
+"order": 2
+},
 "pizza": {
 "height": 0.006,
 "model": "pizza_cheese",

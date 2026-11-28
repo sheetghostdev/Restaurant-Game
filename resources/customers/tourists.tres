@@ -11,6 +11,22 @@ group_max = 4
 patience = 1.2
 dishes_max = 2
 drink_chance = 0.5
+recipe_weights = {
+"affogato": 1.3,
+"apple_pie": 1.4,
+"bruschetta": 1.3,
+"cheesecake": 1.3,
+"gelato": 1.4,
+"hot_chocolate": 1.3,
+"lemonade": 1.3,
+"milkshake": 1.3,
+"parfait": 1.2,
+"smoothie": 1.4,
+"spaghetti": 1.3,
+"sundae": 1.3,
+"tiramisu": 1.3,
+"waffles": 1.5
+}
 spawn_weight = 0.45
 min_day = 2
 hour_weights = {

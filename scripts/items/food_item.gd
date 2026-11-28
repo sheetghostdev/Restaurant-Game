@@ -142,6 +142,8 @@ static func portion_verb(d: ItemDef) -> String:
 			return "Ladle"
 		&"pan", &"blender":
 			return "Pour"
+		&"shaker":   # hook: C2 (cocktails are strained)
+			return "Strain"
 	if d.portion_work > 0.0:
 		return "Scoop"
 	return "Add"

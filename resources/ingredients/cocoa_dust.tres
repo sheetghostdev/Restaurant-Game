@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_4ddme"]
+
+[resource]
+script = ExtResource("1_4ddme")
+id = &"cocoa_dust"
+display_name = "Cocoa Dust"
+model = &"cocoa_shaker"
+color = Color(0.41568628, 0.22745098, 0.14117648, 1)
+tags = PackedStringArray("plateable", "baking")
+unit_cost = 0.2
+plating = {
+"tiramisu": {
+"model": "tira_cocoa",
+"order": 2
+}
+}
+description = "Dusted over the top, last."

@@ -233,3 +233,97 @@ The appliances so far:
 | Yogurt Parfait | starter | $8 | $70, day 2 | layer in order | — |
 | Cheesecake | dessert | $8 a slice (+$1.5 berries) | $140, 1.5★ | whisk, bake whole, cut | mixing bowl, oven, Dessert Stand |
 | Affogato | dessert | $8 | $90, day 3 | scoop, pour coffee over, be quick | freezer, coffee machine |
+
+## Pizza Parlor and Bar
+
+Package C2 took the other two restaurant types to 11 and 12 dishes with the
+same framework (seed data in `10_ingredients.gd`, `20_recipes.gd`,
+`32_menu_equipment.gd`, `55_formats.gd`; models in `scripts/art/models_menu2.gd`;
+tests in `tests/menu2_test`). Prices follow the tables above: a dish with a
+new station and a timing window costs $9–16, a quick side $6–8.
+
+| Pizza Parlor | Course | Price | Learn | Special step | Appliance |
+|---|---|---|---|---|---|
+| Pizza | main | $13 | starter | build on the plate, bake the plate | oven |
+| Garden Salad | starter | $8 | starter | chop two | cutting board |
+| Soda | drink | $3 | starter | pour | soda fountain |
+| Garlic Bread | starter | $7 | $40 | toast, spread butter | Toaster |
+| Lemonade | drink | $6 | $50, day 2 | shake, strain before the ice melts | Cocktail Shaker |
+| Bruschetta | starter | $9 | $70, day 3 | toast, dice tomato, add basil | Toaster |
+| Gelato | dessert | $8 | $90, day 4 | scoop, serve before it melts | Ice Cream Freezer |
+| Pizza by the Slice | main | $6 a slice | $110, day 5 | fill a tray, bake whole, cut in six | oven, Dessert Stand |
+| Spaghetti | main | $14 (+$1 cheese) | $120, day 6, 1.5★ | boil, lift the basket at Al Dente | Pasta Pot |
+| Tiramisu | dessert | $10 | $140, day 8, 2★ | layer in order, chill until Set | Chill Cabinet |
+| Calzone | main | $16 | $160, day 10, 2.5★ | fill, fold on the board, bake | Dough Board, oven |
+
+| Bar & Grill | Course | Price | Learn | Special step | Appliance |
+|---|---|---|---|---|---|
+| Beer | drink | $6 | starter | pour | beer tap |
+| Soda | drink | $3 | starter | pour | soda fountain |
+| Chicken Wings | main | $10 | starter | fry | fryer |
+| Crispy Fries | starter | $5 | starter | chop, fry | fryer |
+| Dark Ale | drink | $8 | $60 | pour from the second tap | Ale Tap |
+| Onion Rings | starter | $8 | $60, day 2 | slice, coat, fry | Batter Station |
+| Nachos | starter | $10 (+$1 jalapeno) | $80, day 3 | layer, melt under the broiler | Broiler |
+| Mint Fizz | drink | $9 | $90, day 3 | shake, strain before the ice melts | Cocktail Shaker |
+| Corn Dog | main | $11 (+$1 dip) | $90, day 4 | coat a sausage, fry | Batter Station |
+| Fried Ice Cream | dessert | $9 (+$1.5 fudge) | $120, day 6, 1.5★ | scoop, coat, flash-fry in seconds | freezer, Batter Station |
+| Sunset | drink | $10 | $110, day 6, 1.5★ | shake, strain before the ice melts | Cocktail Shaker |
+| Brownie | dessert | $8 (+$2 vanilla) | $140, day 9, 2★ | whisk, bake a tray, cut | mixing bowl, oven, Dessert Stand |
+
+### The new appliances
+
+| Appliance | Component | What makes it fun |
+|---|---|---|
+| Pasta Pot | `PastaPot` | two baskets of boiling water: Firm, Al Dente (ding), Soft, Mushy. Hold USE to lift the basket (0.8 s): that drains it and stops the cooking. A machine-fed pot lifts its own basket at Al Dente |
+| Dough Board, Batter Station | `WorkBoard` | put the thing on the board and hold USE until it becomes `ItemDef.becomes` (a filled calzone folds into a calzone; sliced onion, a sausage or a scoop of ice cream is coated). Let go early and the work is kept (it is stored in the item's `chop`). One component, two tags: `board_fold`, `board_coat` |
+| Cocktail Shaker | `Shaker` | load three ingredients, hold USE to shake (the tin rattles). The tin then comes off and the drink is ice-cold, but the ice melts: strain two glasses (GRAB or USE with a clean glass) while "Ice-cold"; it goes Watery (worse), then Flat (ruined, tip it out). Its batches have a `shake` cook profile and `made_at = shaker`; the portions carry the profile, so a watery cocktail is a worse dish |
+| Chill Cabinet, Broiler | `PlateCooker` (a `Cooker`) | a whole plate cooks the content that works on this heat. Tiramisu's mascarpone chills (`chill`), nacho cheese melts (`broil`). Both slots take any plate, but a machine only delivers plates that have something to do there |
+| Ale Tap | `CoffeeBrewer` | the same drink dispenser, with `ale_keg` as its refill and `ale` as its product |
+
+Dishes made by a station's own `becomes` chain (calzone, onion rings, corn
+dog, fried ice cream) are pictured by `MenuPages` (`scripts/ui/menu_pages.gd`):
+the generic recipe-book page cannot tell "fill, fold, bake", so those dishes
+(and the shaken drinks) give their rows there. Everything else is built by the
+book from the item data as before.
+
+### Machines
+
+- `auto_insert` / `auto_extract` / `auto_peek` are on every new appliance.
+  Nothing half made ever leaves: a pasta basket only delivers drained pasta at
+  Al Dente or later, a board only the finished product, the shaker only fills
+  a glass while the drink is still worth drinking, the cabinet and broiler
+  only a plate whose content has reached its perfect stage.
+- Hands-only steps and what they would need: lifting a pasta basket (done: a
+  machine-fed pot lifts itself), folding and coating (done: the board does it
+  slowly when machine-fed), shaking (done: slow auto shake), straining (needs a
+  glass to arrive before the ice melts: a glass dispenser feeding the shaker),
+  layering a tiramisu, nachos, garlic bread and bruschetta on a plate (needs an
+  assembler that plates a chosen dish), filling a calzone round or a pizza tray
+  (an arm that puts sauce, cheese and pepperoni on the tray: a shell takes
+  items from a belt like any other).
+
+### Which appliances a restaurant type is offered
+
+The Equipment tab (`CatalogUI.appliance_offered`) shows a menu appliance (one
+that some dish names in `RecipeDef.needs`) only to a restaurant type whose
+starter menu or cookbook needs it, or that starts with it in `stations`. A
+bar is never offered a soup pot; a diner never a pasta pot. Kit no dish names
+(counters, fryers, sinks, the safety and turbo versions) is offered to all.
+Supplier deals already skip any appliance that is not a starting station.
+When you add a dish, list the appliances it needs in `needs`.
+
+### Guest weights
+
+`tools/dev/seed/40_customers.gd` gives every cookbook dish a weight (a
+multiplier on `menu_weight`) in at least two kinds of guest of its restaurant
+type: families like the sweets and the drinks with straws, students the cheap
+slices, date night the shaken drinks and the tiramisu, sports fans the
+nachos, ale and corn dogs. `tests/menu2_test` checks it.
+
+### Looking at the book
+
+`tools/dev/gd.sh shot out.png --recipes --learn-all --format=pizza_parlor
+--page=1` puts every cookbook dish on the menu and shows that page of the
+recipe book. The page hint names the first player's real binding for the
+book (`Inputs.glyph`), so it follows rebinding.

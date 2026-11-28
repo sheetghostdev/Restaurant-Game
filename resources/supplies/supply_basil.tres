@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_a16xi"]
+
+[resource]
+script = ExtResource("1_a16xi")
+id = &"supply_basil"
+display_name = "Basil"
+item_id = &"basil"
+quantity = 8
+price = 5.0
+container = "crate_cold"
+needs_cold = true
+default_order = 0
+description = "8 bunches of basil. Keep cold."

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_sbpst"]
+
+[resource]
+script = ExtResource("1_sbpst")
+id = &"supply_pizza_trays"
+display_name = "Pizza Trays"
+item_id = &"pizza_tray"
+quantity = 4
+price = 8.0
+container = "carton"
+default_order = 0
+description = "4 rolled-out pizza bases in their trays (six slices each)."

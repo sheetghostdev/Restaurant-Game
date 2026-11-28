@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_abd7t"]
+
+[resource]
+script = ExtResource("1_abd7t")
+id = &"supply_ale"
+display_name = "Ale Kegs"
+item_id = &"ale_keg"
+quantity = 2
+price = 30.0
+default_order = 0
+description = "2 kegs of dark ale (16 steins each)."

@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/cook_profile.gd" id="1_60kjp"]
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="2_a1flw"]
+
+[sub_resource type="Resource" id="Resource_60kjp"]
+script = ExtResource("1_60kjp")
+heat = &"pour"
+rate = 0.3333333333333333
+stage_names = PackedStringArray("Pouring", "Full", "Foamy", "Overflowing")
+stage_ends = PackedFloat32Array(0.45, 1.2, 1.55, 99)
+stage_quality = PackedFloat32Array(0.5, 1, 0.8, 0)
+stage_colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+perfect_stage = 1
+smoke_from = 99.0
+fire_at = 1.6
+
+[resource]
+script = ExtResource("2_a1flw")
+id = &"ale"
+display_name = "Dark Ale"
+model = &"ale_fill"
+color = Color(0.3529412, 0.18039216, 0.101960786, 1)
+tags = PackedStringArray("drink")
+unit_cost = 1.4
+made_from = &"ale_keg"
+cook_profile = SubResource("Resource_60kjp")
+mug_fill = &"ale_fill"
+mug_rank = 40
+vessel = &"ale_stein"
+vessel_levels = true

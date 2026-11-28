@@ -12,6 +12,11 @@ tags = PackedStringArray("plateable")
 unit_cost = 0.4
 plate_layer = 1
 plating = {
+"pasta": {
+"height": 0.012,
+"model": "pasta_sauce",
+"order": 1
+},
 "pizza": {
 "height": 0.006,
 "model": "pizza_sauce",

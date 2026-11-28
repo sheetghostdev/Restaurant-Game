@@ -9,6 +9,23 @@ display_name = "Date Night"
 group_min = 2
 patience = 1.1
 drink_chance = 0.6
+recipe_weights = {
+"affogato": 1.6,
+"brownie": 1.5,
+"bruschetta": 1.6,
+"cheesecake": 1.5,
+"fried_ice_cream": 1.6,
+"gelato": 1.5,
+"hot_chocolate": 1.2,
+"milkshake": 1.4,
+"mint_fizz": 1.8,
+"parfait": 1.3,
+"spaghetti": 1.5,
+"sundae": 1.4,
+"sunset": 1.8,
+"tiramisu": 1.8,
+"waffles": 1.2
+}
 tip = 1.3
 eat_speed = 0.75
 mess = 0.05

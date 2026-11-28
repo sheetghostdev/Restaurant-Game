@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_q6b3d"]
+
+[resource]
+script = ExtResource("1_q6b3d")
+id = &"tomato_diced"
+display_name = "Diced Tomato"
+model = &"tomato_diced"
+color = Color(0.8509804, 0.21960784, 0.17254902, 1)
+tags = PackedStringArray("plateable", "prepared", "veg")
+unit_cost = 0.5
+plating = {
+"ciabatta": {
+"height": 0.022,
+"model": "tomato_pile",
+"order": 1
+}
+}
+perishable = true
+spoil_seconds = 600.0

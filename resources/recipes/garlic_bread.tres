@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/recipe_def.gd" id="1_3sdy2"]
+
+[resource]
+script = ExtResource("1_3sdy2")
+id = &"garlic_bread"
+display_name = "Garlic Bread"
+short_name = "Garlic Bread"
+required = Array[StringName]([&"ciabatta", &"garlic_butter"])
+price = 7.0
+eat_time = 7.0
+icon_color = Color(0.9098039, 0.8117647, 0.627451, 1)
+prep_steps = PackedStringArray("Toast a slice of ciabatta: drop it in and press the lever", "It pops up golden", "Plate it and add garlic butter")
+description = "Hot, golden and buttery. A quick starter."
+course = "starter"
+learn_price = 40.0
+needs = Array[StringName]([&"toaster"])

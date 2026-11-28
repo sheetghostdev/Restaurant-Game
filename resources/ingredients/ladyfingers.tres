@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_ym8jy"]
+
+[resource]
+script = ExtResource("1_ym8jy")
+id = &"ladyfingers"
+display_name = "Sponge Fingers"
+model = &"ladyfingers"
+color = Color(0.9098039, 0.78431374, 0.5019608, 1)
+tags = PackedStringArray("plateable", "baking")
+unit_cost = 0.5
+plate_style = &"tiramisu"
+plate_rank = 20
+plating = {
+"tiramisu": {
+"height": 0.04,
+"model": "tira_sponge",
+"order": 0
+}
+}
+description = "The base of a tiramisu."

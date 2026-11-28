@@ -96,8 +96,21 @@ func _ready() -> void:
 			if panel:
 				panel._show_tab(int(a.substr(11)))
 				panel.focus_first()
+	if "--learn-all" in OS.get_cmdline_user_args() and _world():   # hook: C2 (every cookbook dish on the menu)
+		var lw := _world()
+		lw.format.menu_cap = 16
+		lw.day.day = 30
+		lw.economy.reputation = 5.0
+		lw.economy.earn(9000.0, "shot")
+		for id in lw.format.cookbook:
+			lw.orders.learn(id)
+			lw.orders.set_on_menu(id, true)
 	if "--recipes" in OS.get_cmdline_user_args() and _world():
 		_world().hud.recipe_book.open()
+		for a in OS.get_cmdline_user_args():   # hook: C2 (--page=N shows that page)
+			if a.begins_with("--page="):
+				_world().hud.recipe_book.page = int(a.substr(7))
+				_world().hud.recipe_book._rebuild()
 	if "--closeup" in OS.get_cmdline_user_args() and _world():
 		_world().camera.zoom_bias = -0.55
 		_world().camera.player_focus = 0.9

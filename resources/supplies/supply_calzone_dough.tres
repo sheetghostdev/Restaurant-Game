@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_ujf70"]
+
+[resource]
+script = ExtResource("1_ujf70")
+id = &"supply_calzone_dough"
+display_name = "Calzone Dough"
+item_id = &"calzone_base"
+quantity = 8
+price = 8.0
+container = "carton"
+default_order = 0
+description = "8 rounds of calzone dough."

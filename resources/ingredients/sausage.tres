@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/item_def.gd" id="1_vacnv"]
+
+[resource]
+script = ExtResource("1_vacnv")
+id = &"sausage"
+display_name = "Sausage"
+model = &"sausage"
+color = Color(0.84705883, 0.4392157, 0.3529412, 1)
+tags = PackedStringArray("board_coat", "meat")
+unit_cost = 0.9
+made_work = 1.4
+becomes = &"corn_dog"
+perishable = true
+spoil_seconds = 400.0
+description = "Put it on the batter station and hold USE to coat it. Keep it cold."

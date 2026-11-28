@@ -11,8 +11,10 @@ patience = 0.6
 drink_chance = 0.85
 recipe_weights = {
 "burger": 1.2,
+"club_sandwich": 1.3,
 "fries": 1.5,
-"salad": 0.4
+"salad": 0.4,
+"tomato_soup": 1.3
 }
 eat_speed = 1.4
 spawn_weight = 0.45

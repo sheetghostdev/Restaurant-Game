@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SupplyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/supply_def.gd" id="1_85uiw"]
+
+[resource]
+script = ExtResource("1_85uiw")
+id = &"supply_mascarpone"
+display_name = "Mascarpone"
+item_id = &"mascarpone"
+quantity = 6
+price = 6.0
+container = "crate_cold"
+needs_cold = true
+default_order = 0
+description = "6 tubs of mascarpone. Keep cold."

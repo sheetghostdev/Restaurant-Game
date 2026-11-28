@@ -85,6 +85,80 @@ static func run(s) -> void:
 		["Scoop ice cream into a clean mug", "Put it under the coffee machine", "Serve it before it melts"],
 		{"course": "dessert", "learn_price": 90.0, "unlock_day": 3, "needs": [&"ice_cream_freezer"], "fill_model": &"affogato_fill",
 		"description": "Hot coffee over cold ice cream: be quick."})
+	_menu2_dishes(s)
+
+
+## The Pizza Parlor and Bar & Grill cookbooks (package C2; docs/dev/MENUS.md,
+## "Pizza Parlor and Bar").
+static func _menu2_dishes(s) -> void:
+	# --- Pizza Parlor cookbook ---------------------------------------------------
+	_dish(s, "garlic_bread", "Garlic Bread", "plate", ["ciabatta", "garlic_butter"], [], 7.0, 1.0, 7.0, Color("e8cfa0"),
+		["Toast a slice of ciabatta: drop it in and press the lever", "It pops up golden", "Plate it and add garlic butter"],
+		{"short_name": "Garlic Bread", "course": "starter", "learn_price": 40.0, "needs": [&"toaster"],
+		"description": "Hot, golden and buttery. A quick starter."})
+	_dish(s, "lemonade", "Lemonade", "mug", ["lemonade"], [], 6.0, 1.0, 6.0, Color("f4e070"),
+		["Put two lemons and sugar in the cocktail shaker", "Hold USE to shake it", "Strain it into a clean glass while the ice is cold"],
+		{"course": "drink", "learn_price": 50.0, "unlock_day": 2, "needs": [&"cocktail_shaker"],
+		"description": "A shaker pours two. Strain it before the ice melts."})
+	_dish(s, "bruschetta", "Bruschetta", "plate", ["ciabatta", "tomato_diced", "basil"], [], 9.0, 0.9, 8.0, Color("d9382c"),
+		["Toast ciabatta in the toaster", "Dice a roma tomato on a cutting board", "Plate the toast, then tomato, then basil"],
+		{"short_name": "Bruschetta", "course": "starter", "learn_price": 70.0, "unlock_day": 3, "needs": [&"toaster"],
+		"description": "Toast, fresh tomato and basil."})
+	_dish(s, "gelato", "Gelato", "plate", ["gelato"], [], 8.0, 1.0, 7.0, Color("b8d8a0"),
+		["Hold USE at the ice cream freezer to scoop onto a plate", "Serve it before it melts"],
+		{"course": "dessert", "learn_price": 90.0, "unlock_day": 4, "needs": [&"ice_cream_freezer"],
+		"description": "A scoop of pistachio gelato. It melts in under a minute."})
+	_dish(s, "pizza_slice", "Pizza by the Slice", "plate", ["pizza_slice"], [], 6.0, 1.2, 7.0, Color("e8b060"),
+		["Put sauce, cheese and pepperoni on a pizza tray", "Bake the whole pizza until golden", "Cut it into six on a dessert stand", "Serve a slice"],
+		{"short_name": "Slice", "learn_price": 110.0, "unlock_day": 5, "needs": [&"oven", &"dessert_stand"],
+		"description": "One pizza makes six slices: quick to serve, once it is baked and cut."})
+	_dish(s, "spaghetti", "Spaghetti", "plate", ["spaghetti", "sauce"], ["cheese"], 14.0, 1.1, 11.0, Color("e0603a"),
+		["Drop a spaghetti nest in the pasta pot", "Hold USE to lift the basket when it's Al Dente", "Plate it, add sauce (and cheese if they ask)"],
+		{"learn_price": 120.0, "learn_stars": 1.5, "unlock_day": 6, "needs": [&"pasta_pot"], "extra_price": 1.0,
+		"description": "Drain it at Al Dente. A minute too long and it's mush."})
+	_dish(s, "tiramisu", "Tiramisu", "plate", ["ladyfingers", "mascarpone", "cocoa_dust"], [], 10.0, 0.9, 9.0, Color("c8a070"),
+		["Layer on a plate, in order: sponge fingers, mascarpone, cocoa", "Set the plate in the chill cabinet until it is Set", "Serve it before it freezes over"],
+		{"short_name": "Tiramisu", "course": "dessert", "layered": true, "learn_price": 140.0, "learn_stars": 2.0, "unlock_day": 8, "needs": [&"chiller"],
+		"description": "Built in layers, then chilled until set."})
+	_dish(s, "calzone", "Calzone", "plate", ["calzone"], [], 16.0, 1.0, 12.0, Color("e8c070"),
+		["Put cheese and pepperoni on a round of calzone dough", "Hold USE on the dough board to fold and seal it", "Bake it until golden", "Plate it"],
+		{"learn_price": 160.0, "learn_stars": 2.5, "unlock_day": 10, "needs": [&"dough_board", &"oven"],
+		"description": "A folded pizza. Fold it, bake it, and don't let it burn."})
+
+	# --- Bar & Grill cookbook ----------------------------------------------------
+	_dish(s, "ale", "Dark Ale", "mug", ["ale"], [], 8.0, 1.1, 8.0, Color("5a2e1a"),
+		["Put a clean glass under the ale tap", "Take it when it's full (not foaming over)"],
+		{"course": "drink", "learn_price": 60.0, "needs": [&"ale_tap"],
+		"description": "Poured from its own tap in a proper stein."})
+	_dish(s, "onion_rings", "Onion Rings", "plate", ["onion_rings"], [], 8.0, 1.0, 8.0, Color("e8b858"),
+		["Slice an onion on the cutting board", "Hold USE on the batter station to coat the rings", "Fry until golden", "Plate them"],
+		{"short_name": "Rings", "course": "starter", "learn_price": 60.0, "unlock_day": 2, "needs": [&"batter_station"],
+		"description": "Sliced, coated, fried."})
+	_dish(s, "nachos", "Nachos", "plate", ["tortilla_chips", "nacho_cheese"], ["jalapeno_sliced"], 10.0, 1.1, 10.0, Color("f2c94c"),
+		["Pile chips on a plate and add the cheese", "(Optional) sliced jalapeno", "Put the plate under the broiler until the cheese melts"],
+		{"course": "starter", "learn_price": 80.0, "unlock_day": 3, "needs": [&"broiler"], "extra_price": 1.0,
+		"description": "Layered, then melted under the broiler. Don't let it scorch."})
+	_dish(s, "mint_fizz", "Mint Fizz", "mug", ["mint_fizz"], [], 9.0, 1.0, 7.0, Color("9ad89a"),
+		["Put rum, a lime and mint in the cocktail shaker", "Hold USE to shake it", "Strain it into a clean glass while the ice is cold"],
+		{"short_name": "Fizz", "course": "drink", "learn_price": 90.0, "unlock_day": 3, "needs": [&"cocktail_shaker"],
+		"description": "A shaker pours two. Strain it before the ice melts."})
+	_dish(s, "corn_dog", "Corn Dog", "plate", ["corn_dog"], ["dip"], 11.0, 1.1, 9.0, Color("e8b858"),
+		["Hold USE on the batter station to coat a sausage", "Fry until golden", "Plate it (optional dip)"],
+		{"learn_price": 90.0, "unlock_day": 4, "needs": [&"batter_station"], "extra_price": 1.0,
+		"description": "A sausage in batter, fried on a stick."})
+	_dish(s, "fried_ice_cream", "Fried Ice Cream", "plate", ["fried_scoop"], ["fudge"], 9.0, 1.0, 8.0, Color("e0b060"),
+		["Scoop vanilla at the ice cream freezer", "Coat the scoop on the batter station", "Flash-fry it: a few seconds only", "Plate it before it melts"],
+		{"short_name": "Fried Ice Cream", "course": "dessert", "learn_price": 120.0, "learn_stars": 1.5, "unlock_day": 6,
+		"needs": [&"batter_station", &"ice_cream_freezer"], "extra_price": 1.5,
+		"description": "Crisp outside, cold inside. The fryer window is only a few seconds."})
+	_dish(s, "sunset", "Sunset", "mug", ["sunset"], [], 10.0, 1.0, 7.0, Color("f08a3a"),
+		["Put rum, an orange and cherries in the cocktail shaker", "Hold USE to shake it", "Strain it into a clean glass while the ice is cold"],
+		{"course": "drink", "learn_price": 110.0, "learn_stars": 1.5, "unlock_day": 6, "needs": [&"cocktail_shaker"],
+		"description": "Orange and red in a tall glass."})
+	_dish(s, "brownie", "Brownie", "plate", ["brownie"], ["vanilla_scoop"], 8.0, 1.0, 8.0, Color("8a5a40"),
+		["Whisk flour, an egg and cocoa in the mixing bowl", "Bake the tray until fudgy", "Cut it into six on a dessert stand", "Serve a brownie (optional scoop of vanilla)"],
+		{"course": "dessert", "learn_price": 140.0, "learn_stars": 2.0, "unlock_day": 9, "needs": [&"oven", &"mixing_bowl", &"dessert_stand"], "extra_price": 2.0,
+		"description": "One tray makes six. A scoop of ice cream on the side is extra."})
 
 
 ## A RecipeDef. opts: short_name, course, learn_price, learn_stars,
