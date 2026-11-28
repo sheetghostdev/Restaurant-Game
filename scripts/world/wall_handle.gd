@@ -29,6 +29,8 @@ func target_point() -> Vector3:
 
 
 func display_name() -> String:
+	if manager.world.grid.opening_type(a, b) == "" and manager.world.grid.has_hatch(a, b):   # hook: A1
+		return "Wall with an item hatch"
 	return "Doorway" if manager.world.grid.opening_type(a, b) != "" else "Wall"
 
 
@@ -37,6 +39,12 @@ func status_text() -> String:
 
 
 func interact_query(actor: Node, verb: int) -> Dictionary:
+	if verb == GameConst.Verb.GRAB and actor.held() == null:   # hook: A1: item hatches
+		if manager.world.grid.has_hatch(a, b):
+			return {"label": "Take out the item hatch"}
+		if manager.can_fit_hatch(a, b):
+			return {"label": "Fit an item hatch (%s)" % GameConst.money(BuildManager.HATCH_COST)}
+		return {}
 	if verb != GameConst.Verb.USE or actor.held() != null:
 		return {}
 	if manager.world.grid.opening_type(a, b) == "":
@@ -44,7 +52,9 @@ func interact_query(actor: Node, verb: int) -> Dictionary:
 	return {"label": "Wall it up (%s)" % GameConst.money(BuildManager.BRICK_COST), "hold": true, "progress": _hold / HOLD, "anim": CharacterRig.Anim.REPAIR}
 
 
-func interact_perform(_actor: Node, verb: int, delta: float) -> bool:
+func interact_perform(actor: Node, verb: int, delta: float) -> bool:
+	if verb == GameConst.Verb.GRAB:   # hook: A1
+		return not interact_query(actor, verb).is_empty() and manager.toggle_hatch(a, b)
 	if verb != GameConst.Verb.USE:
 		return false
 	_hold += delta

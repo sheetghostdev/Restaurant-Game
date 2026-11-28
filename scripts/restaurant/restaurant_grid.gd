@@ -20,6 +20,9 @@ var delivery_zone: Array[Vector2i] = []
 var street := {}                           ## spawn/exit/queue points
 var built_expansions: Array[StringName] = []
 var locked := {}                           ## opening type -> true while those doors are shut (train doors between stops)
+## Item hatches: edge -> true. A wall with a hatch still stops people, but
+## machines can pass items through it (see Automation.items_pass). # hook: A1
+var hatches := {}
 
 var _cell_room := {}                       ## Vector2i -> room index
 var _fixtures := {}                        ## Vector2i -> Fixture
@@ -48,6 +51,9 @@ func load_layout(d: Dictionary) -> void:
 	openings.clear()
 	delivery_zone.clear()
 	built_expansions.clear()
+	hatches.clear()   # hook: A1
+	for h in d.get("hatches", []):   # hook: A1
+		hatches[edge_key(Vector2i(h[0], h[1]), Vector2i(h[2], h[3]))] = true
 	if d.has("lot"):
 		var l: Array = d["lot"]
 		lot = Rect2i(l[0], l[1], l[2], l[3])
@@ -86,7 +92,11 @@ func save_layout() -> Dictionary:
 	var ex := []
 	for e in built_expansions:
 		ex.push_back(String(e))
+	var hs := []   # hook: A1
+	for k in hatches:
+		hs.push_back([k.x, k.y, k.z, k.w])
 	return {
+		"hatches": hs,   # hook: A1
 		"lot": [lot.position.x, lot.position.y, lot.size.x, lot.size.y],
 		"rooms": rs,
 		"openings": os,
@@ -162,6 +172,19 @@ func set_opening(a: Vector2i, b: Vector2i, type: String) -> void:
 		openings[edge_key(a, b)] = type
 	_nav_dirty()
 	layout_changed.emit()
+
+
+## Fits (or removes) an item hatch in the wall between a and b. # hook: A1
+func set_hatch(a: Vector2i, b: Vector2i, on: bool) -> void:
+	if on:
+		hatches[edge_key(a, b)] = true
+	else:
+		hatches.erase(edge_key(a, b))
+	layout_changed.emit()
+
+
+func has_hatch(a: Vector2i, b: Vector2i) -> bool:   # hook: A1
+	return hatches.has(edge_key(a, b))
 
 
 func _rebuild_index() -> void:

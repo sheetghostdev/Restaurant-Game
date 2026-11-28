@@ -115,6 +115,8 @@ static func mesh(key: StringName) -> Mesh:
 		pass
 	elif ModelsWorld.build(key, b):
 		pass
+	elif ModelsMachines.build(key, b):   # hook: A1
+		pass
 	else:
 		push_warning("Models: unknown model key '%s'" % key)
 		b.block(Vector3.ZERO, Vector3(0.3, 0.3, 0.3), Color.MAGENTA, 0.03)

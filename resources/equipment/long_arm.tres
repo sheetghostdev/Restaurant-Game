@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/automation/long_arm.tscn" id="1_resds"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_cjpe8"]
+
+[resource]
+script = ExtResource("2_cjpe8")
+id = &"long_arm"
+display_name = "Long Arm"
+scene = ExtResource("1_resds")
+category = "automation"
+price = 170.0
+model = &"part_long_arm"
+can_break = true
+powered = true
+collision_height = 1.0
+description = "Reaches two cells each way, over a counter or a belt in between."

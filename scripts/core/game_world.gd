@@ -32,6 +32,7 @@ static var current: GameWorld
 @onready var fx: FeedbackFX = $Systems/FX
 var stats: Stats                 ## Upgrade effects (see Stats). # hook: F4
 var career: Career               ## Crew scaling, milestones, rent, failing, the ending, the run seed. # hook: P1
+var machines: MachineRegistry    ## Every machine part, ticked in one place. # hook: A1
 @onready var hud: HUD = $UI/HUD
 
 var entities := {}               ## net_id -> Node
@@ -72,6 +73,9 @@ func _ready() -> void:
 	career = Career.new()   # hook: P1
 	career.name = "Career"   # hook: P1
 	$Systems.add_child(career)   # hook: P1
+	machines = MachineRegistry.new()   # hook: A1
+	machines.name = "Machines"   # hook: A1
+	$Systems.add_child(machines)   # hook: A1
 	lighting.builder = builder
 	lighting.camera = camera
 	grid.layout_changed.connect(_on_layout_changed)

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/automation/hopper.tscn" id="1_deq65"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_fjpd6"]
+
+[resource]
+script = ExtResource("2_fjpd6")
+id = &"hopper"
+display_name = "Hopper"
+scene = ExtResource("1_deq65")
+category = "automation"
+price = 90.0
+model = &"part_hopper"
+powered = true
+collision_height = 0.95
+description = "Holds a crate and lets one at a time down its chute onto whatever is in front."

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/automation/splitter.tscn" id="1_nh8hc"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_350vp"]
+
+[resource]
+script = ExtResource("2_350vp")
+id = &"splitter"
+display_name = "Splitter"
+scene = ExtResource("1_nh8hc")
+category = "automation"
+price = 110.0
+model = &"part_splitter"
+powered = true
+collision_height = 0.72
+description = "Takes things from behind and shares them out left, ahead and right in turn, skipping any way that's full."

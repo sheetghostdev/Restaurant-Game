@@ -92,6 +92,11 @@ func server_tick(delta: float) -> void:
 		work(delta * auto_speed * stat_mul(&"auto_chop_speed"))   # hook: F4
 
 
+## Automation: never pull food that is still being chopped. # hook: A1
+func auto_keeps(it: Item) -> bool:
+	return work_item() == it
+
+
 func _process(delta: float) -> void:
 	if _blade == null or fixture == null:
 		return
