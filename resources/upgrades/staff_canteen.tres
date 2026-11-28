@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_5vsd1"]
+
+[resource]
+script = ExtResource("1_5vsd1")
+id = &"staff_canteen"
+display_name = "Staff Canteen"
+category = "staff"
+icon = "staff:dish_hand"
+max_level = 2
+prices = PackedFloat32Array(150, 350)
+price = 150.0
+effects = {
+&"staff_wage": {
+"mul": -0.1
+}
+}
+requires = &"staff_training"
+unlock_stars = 2.0
+description = "Free lunch for the team. Happy staff ask for less at the end of the day."

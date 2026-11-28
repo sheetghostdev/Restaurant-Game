@@ -23,6 +23,7 @@ func register_all(n: Node) -> void:
 	n.register_request("buy_fixture", _buy_fixture, {"args": [S]})
 	n.register_request("call_rep", _call_rep)
 	n.register_request("buy_upgrade", _buy_upgrade, {"args": [S]})
+	n.register_request("buy_blueprint", _buy_blueprint, {"args": [S]})
 	n.register_request("buy_expansion", _buy_expansion, {"args": [S]})
 	n.register_request("hire", _hire, {"args": [S]})
 	n.register_request("dismiss", _dismiss, {"args": [I]})
@@ -46,15 +47,12 @@ func refresh_shared(w: GameWorld) -> void:
 	publish_upgrades(w)
 
 
-## Purchased upgrades, so clients' catalogs don't offer them again. Kept tiny
-## on purpose: the upgrade model is being reworked (levels, stats).
+## Upgrade levels and plans owned, so clients' catalogs match the host's.
+## (BuildManager also publishes after every purchase.)
 static func publish_upgrades(w: GameWorld) -> void:
 	if w == null or w.build == null:
 		return
-	var u := {}
-	for k in w.build.upgrades:
-		u[String(k)] = int(w.build.upgrades[k])
-	w.replicator.publish(&"upgrades", {"u": u})
+	w.build._publish_purchases()
 
 
 func _w() -> GameWorld:
@@ -72,8 +70,14 @@ func _call_rep(_a: Array, _from: int) -> void:
 
 func _buy_upgrade(a: Array, _from: int) -> void:
 	var id := StringName(a[0])
-	if Content.upgrades.has(id) and _w().build.buy_upgrade(id):
-		publish_upgrades(_w())
+	if Content.upgrades.has(id):
+		_w().build.buy_upgrade(id)
+
+
+func _buy_blueprint(a: Array, _from: int) -> void:
+	var id := StringName(a[0])
+	if Content.blueprints.has(id):
+		_w().build.buy_blueprint(id)
 
 
 func _buy_expansion(a: Array, _from: int) -> void:

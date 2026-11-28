@@ -56,3 +56,12 @@ func status_text() -> String:
 
 func world() -> GameWorld:
 	return fixture.world if fixture else null
+
+
+## Upgrade effects on a named stat (see Stats); neutral with no world. # hook: F4
+func stat_mul(stat: StringName) -> float:
+	return Stats.mul_of(world(), stat)
+
+
+func stat_add(stat: StringName) -> float:
+	return Stats.add_of(world(), stat)

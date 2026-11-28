@@ -40,6 +40,7 @@ func pay_wages() -> void:
 		var sd: StaffDef = (w as Worker).staff_def
 		if sd:
 			total += sd.daily_wage
+	total *= Stats.mul_of(world, &"staff_wage")   # hook: F4
 	if total > 0.0:
 		world.economy.charge(total, "Staff wages")
 

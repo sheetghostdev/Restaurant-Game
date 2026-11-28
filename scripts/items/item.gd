@@ -247,7 +247,7 @@ func server_tick(delta: float) -> void:
 		return
 	if is_cold():
 		return
-	spoil_time += delta / Difficulty.factor("spoil")
+	spoil_time += delta / Difficulty.factor("spoil") * Stats.mul_of(world, &"spoil_rate")   # hook: F4
 	if spoil_time >= def.spoil_seconds:
 		spoil()
 

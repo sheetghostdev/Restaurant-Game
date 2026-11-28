@@ -15,6 +15,7 @@ var expansions := {}
 var room_types := {}
 var staff := {}
 var upgrades := {}
+var blueprints := {}
 var events := {}
 var formats := {}
 var locations := {}
@@ -31,6 +32,7 @@ func load_all() -> void:
 		return
 	_loaded = true
 	_scan(ROOT)
+	_link_blueprints()
 
 
 func _scan(dir_path: String) -> void:
@@ -75,12 +77,44 @@ func _register(r: Resource) -> void:
 		staff[r.id] = r
 	elif r is UpgradeDef:
 		upgrades[r.id] = r
+	elif r is BlueprintDef:
+		blueprints[r.id] = r
 	elif r is EventDef:
 		events[r.id] = r
 	elif r is RestaurantFormatDef:
 		formats[r.id] = r
 	elif r is LocationDef:
 		locations[r.id] = r
+
+
+## Plans and the parts they unlock point at each other: a fixture is gated
+## by its own `blueprint`, or by any plans that list it in `unlocks`.
+func _link_blueprints() -> void:
+	for b in sorted_values(blueprints):
+		var bp := b as BlueprintDef
+		for fid in bp.unlocks:
+			var fd := fixture(fid)
+			if fd == null:
+				push_warning("Content: blueprint %s unlocks unknown fixture %s" % [bp.id, fid])
+			elif fd.blueprint == &"":
+				fd.blueprint = bp.id
+	for f in sorted_values(fixtures):
+		var fd2 := f as FixtureDef
+		if fd2.blueprint == &"":
+			continue
+		var owner: BlueprintDef = blueprints.get(fd2.blueprint)
+		if owner == null:
+			push_warning("Content: %s needs unknown blueprint %s" % [fd2.id, fd2.blueprint])
+		elif not owner.unlocks.has(fd2.id):
+			owner.unlocks.push_back(fd2.id)
+
+
+func blueprint(id: StringName) -> BlueprintDef:
+	return blueprints.get(id)
+
+
+func upgrade(id: StringName) -> UpgradeDef:
+	return upgrades.get(id)
 
 
 func item(id: StringName) -> ItemDef:

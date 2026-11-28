@@ -26,7 +26,8 @@ func register_all() -> void:
 	Replicator.register_channel(&"paper", func(d: Dictionary): _w().day.apply_shared_paper(d))
 	Replicator.register_channel(&"deals", func(d: Dictionary): _w().build.apply_shared_deals(d))
 	Replicator.register_channel(&"layout", func(d: Dictionary): _w().grid.load_layout(d))
-	Replicator.register_channel(&"upgrades", _apply_upgrades)
+	Replicator.register_channel(&"upgrades", func(d: Dictionary): _w().build.apply_shared_upgrades(d))
+	Replicator.register_channel(&"stats", func(d: Dictionary): _w().stats.apply_shared(d))
 	Replicator.register_channel(&"alerts", _apply_alerts)
 
 
@@ -34,15 +35,6 @@ func _apply_theme(d: Dictionary) -> void:
 	var w := _w()
 	if w.theme_node and w.theme_node.has_method("apply_shared"):
 		w.theme_node.apply_shared(d)
-
-
-## {"u": {upgrade id: times bought}} (see NetRequests.publish_upgrades).
-func _apply_upgrades(d: Dictionary) -> void:
-	var b := _w().build
-	b.upgrades.clear()
-	var u: Dictionary = d.get("u", {})
-	for k in u:
-		b.upgrades[StringName(k)] = int(u[k])
 
 
 ## {alert id: text} of the alerts showing on the host: raise the new ones,

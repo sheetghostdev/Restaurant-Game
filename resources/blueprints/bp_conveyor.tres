@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="BlueprintDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/blueprint_def.gd" id="1_n3fci"]
+
+[resource]
+script = ExtResource("1_n3fci")
+id = &"bp_conveyor"
+display_name = "Conveyor Belt"
+price = 40.0
+unlock_day = 2
+unlocks = Array[StringName]([&"conveyor"])
+description = "Belts carry whatever sits on them to the thing they face. Chain them into lines: the first step to a kitchen that runs itself."

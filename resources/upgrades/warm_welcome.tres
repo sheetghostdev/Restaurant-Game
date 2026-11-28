@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_lenlw"]
+
+[resource]
+script = ExtResource("1_lenlw")
+id = &"warm_welcome"
+display_name = "Warm Welcome"
+category = "service"
+icon = "fixture:waiting_bench"
+max_level = 3
+prices = PackedFloat32Array(90, 200, 400)
+price = 90.0
+effects = {
+&"patience": {
+"mul": 0.1
+}
+}
+description = "A smile and a glass of water at the door. Guests wait longer before they give up."

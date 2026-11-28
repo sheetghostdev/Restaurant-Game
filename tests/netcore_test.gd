@@ -168,9 +168,10 @@ func t_channels() -> void:
 	check(true, "an unknown channel is ignored, no crash")
 	check(not Replicator._channels[&"results"]["snapshot"], "results are not replayed to late joiners")
 	w.build.upgrades.clear()
-	w.replicator.apply_shared(&"upgrades", {"u": {"extra_plates": 2}})
-	check(w.build.upgrades.get(&"extra_plates", 0) == 2, "the upgrades channel fills the catalog's view")
+	w.replicator.apply_shared(&"upgrades", {"upgrades": {"more_plates": 2}, "blueprints": ["belts"]})
+	check(w.build.upgrades.get(&"more_plates", 0) == 2 and w.build.blueprints.size() == 1, "the upgrades channel fills the catalog's view (levels and plans)")
 	w.build.upgrades.clear()
+	w.build.blueprints.clear()
 	var alerts := []
 	var cb := func(id, text, active): alerts.push_back([id, active])
 	Events.alert.connect(cb)

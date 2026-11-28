@@ -56,7 +56,7 @@ func status_text() -> String:
 
 
 func _set_wait(seconds: float) -> void:
-	_wait_total = maxf(seconds * archetype.patience * Difficulty.factor("patience") * (1.0 + manager.ambience_bonus()), 1.0)
+	_wait_total = maxf(seconds * archetype.patience * Difficulty.factor("patience") * (1.0 + manager.ambience_bonus()) * Stats.mul_of(world(), &"patience"), 1.0)   # hook: F4
 	_wait_left = _wait_total
 	patience = 1.0
 
@@ -303,7 +303,7 @@ func serve(actor: Node, dish: DishItem, near_table: Fixture) -> bool:
 	satisfaction_sum += sat
 	satisfaction_n += 1
 	var price := RecipeManager.order_price(order) * archetype.spend * world().day.price_mult(r)
-	var tip := price * 0.25 * archetype.tip * sat * sat * (1.0 + world().day.tip_bonus() + manager.decor_bonus("tips")) * world().day.tips_mult()
+	var tip := price * 0.25 * archetype.tip * sat * sat * (1.0 + world().day.tip_bonus() + manager.decor_bonus("tips")) * world().day.tips_mult() * Stats.mul_of(world(), &"tips")   # hook: F4
 	revenue += price + tip
 	order["price"] = price
 	order["tip"] = tip
@@ -318,7 +318,7 @@ func serve(actor: Node, dish: DishItem, near_table: Fixture) -> bool:
 	else:
 		world().fx.popup_text(m.global_position + Vector3(0, 2.0, 0), RecipeManager.quality_word(q), Pal.UI_GOOD if q >= 0.7 else Pal.UI_WARN)
 	m.anim = CharacterRig.Anim.EAT
-	m.eat_left = maxf(m.eat_left, r.eat_time / archetype.eat_speed / (1.0 + manager.decor_bonus("eat_speed")))
+	m.eat_left = maxf(m.eat_left, r.eat_time / archetype.eat_speed / (1.0 + manager.decor_bonus("eat_speed")) / Stats.mul_of(world(), &"eat_speed"))   # hook: F4
 	m.eat_total = m.eat_left
 	m.done_eating = false
 	_refresh_bubble(m)
@@ -402,7 +402,7 @@ func _pay() -> void:
 		m.anim = CharacterRig.Anim.CHEER if sat > 0.85 else CharacterRig.Anim.SIT
 		m.mark_dirty()
 	# Mess: families and kids leave crumbs, some spills.
-	var mess_chance := archetype.mess * (1.0 - manager.decor_bonus("tidy"))
+	var mess_chance := archetype.mess * (1.0 - manager.decor_bonus("tidy")) * Stats.mul_of(world(), &"mess")   # hook: F4
 	for m in members:
 		if m.is_child:
 			mess_chance += 0.2

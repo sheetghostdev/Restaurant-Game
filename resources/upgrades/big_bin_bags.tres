@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_b5buq"]
+
+[resource]
+script = ExtResource("1_b5buq")
+id = &"big_bin_bags"
+display_name = "Bigger Bin Bags"
+category = "building"
+icon = "fixture:trash_bin"
+max_level = 3
+prices = PackedFloat32Array(40, 90, 180)
+price = 40.0
+effects = {
+&"bin_capacity": {
+"add": 4
+}
+}
+description = "Tougher, bigger bags. Somebody has to take the trash out less often."

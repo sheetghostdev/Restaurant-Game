@@ -94,7 +94,7 @@ func auto_insert(it: Item) -> bool:
 
 func server_tick(delta: float) -> void:
 	if state == State.RUNNING and fixture.is_working():
-		t += delta
+		t += delta * stat_mul(&"wash_speed")   # hook: F4
 		if t >= cycle_time:
 			state = State.DONE
 			Audio.play_at(&"dishwasher_done", fixture.global_position)

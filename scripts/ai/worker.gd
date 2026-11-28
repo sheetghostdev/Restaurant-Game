@@ -6,8 +6,10 @@ extends Entity
 
 var staff_def: StaffDef
 var role: StringName = &"dishwasher"
-var work_speed := 0.6
-var speed := 2.2
+var work_speed := 0.6:
+	get: return work_speed * Stats.mul_of(world, &"staff_speed")   # hook: F4
+var speed := 2.2:
+	get: return speed * Stats.mul_of(world, &"staff_speed")   # hook: F4
 var hand: ItemSlot
 var rig: CharacterRig
 var facing := Vector3(0, 0, 1)

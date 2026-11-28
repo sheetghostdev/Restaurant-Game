@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_irsid"]
+
+[resource]
+script = ExtResource("1_irsid")
+id = &"pro_toolkit"
+display_name = "Pro Toolkit"
+category = "building"
+icon = "fixture:extinguisher_station"
+max_level = 2
+prices = PackedFloat32Array(70, 180)
+price = 70.0
+effects = {
+&"repair_speed": {
+"mul": 0.3
+}
+}
+unlock_day = 2
+description = "The right spanner for every machine. Repairs go quicker."

@@ -63,7 +63,7 @@ func server_tick(delta: float) -> void:
 		return
 	var it: Item = k["item"]
 	var p: CookProfile = k["profile"]
-	var r := p.rate * speed
+	var r := p.rate * speed * stat_mul(&"cook_speed")   # hook: F4
 	var ck := cook_of(k)
 	var before := ck
 	if p.stage_index(ck) >= p.perfect_stage:

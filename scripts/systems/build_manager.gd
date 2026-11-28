@@ -11,7 +11,8 @@ const DEAL_MULT := 0.65     ## supplier deals: 35% off
 const REP_CALL_PRICE := 20.0
 
 var world: GameWorld
-var upgrades := {}          ## id -> times bought
+var upgrades := {}          ## upgrade id -> level owned
+var blueprints: Array[StringName] = []   ## plans owned (the Workshop)
 ## Supplier deals: each day the supplier puts a few pieces of equipment on
 ## sale (seeded by the day, so everyone sees the same). Calling the rep
 ## swaps them for others, for a fee that goes up with every call that day.
@@ -21,28 +22,100 @@ var rep_calls := 0
 var _ghosts := {}           ## player -> Node3D
 var _wall_handles: Array[WallHandle] = []
 
+## Upgrades or plans were bought (or arrived from the host).
+signal purchases_changed
+
 
 func _ready() -> void:
 	world = get_parent().get_parent() as GameWorld
 	Events.phase_changed.connect(_on_phase)
 
 
+## Upgrade levels and owned plans. Stats are not saved: they are rebuilt
+## from these on load.
 func save_data() -> Dictionary:
 	var u := {}
 	for k in upgrades:
 		u[String(k)] = upgrades[k]
-	return {"upgrades": u}
+	var b := []
+	for k in blueprints:
+		b.push_back(String(k))
+	return {"upgrades": u, "blueprints": b}
 
 
+## Accepts {} and saves from before levels and plans existed
+## ({"upgrades": {"more_plates": 2}} is two purchases of More Plates). A
+## save without plans keeps the plans for any machine already in the
+## restaurant. Unknown ids are skipped with a warning.
 func load_data(d: Dictionary) -> void:
 	upgrades.clear()
-	var u: Dictionary = d.get("upgrades", {})
-	for k in u:
-		upgrades[StringName(k)] = int(u[k])
+	var u = d.get("upgrades", {})
+	if u is Dictionary:
+		for k in u:
+			var ud := Content.upgrade(StringName(k))
+			if ud == null:
+				ud = _upgrade_granting(String(k))   # saved by effect name ("extra_plates")
+			if ud == null:
+				push_warning("Save: unknown upgrade %s skipped" % k)
+				continue
+			var lvl := maxi(int(u[k]), 0)
+			if not ud.unlimited():
+				lvl = mini(lvl, ud.max_level)
+			if lvl > 0:
+				upgrades[ud.id] = lvl
+	blueprints.clear()
+	if d.has("blueprints"):
+		for x in d["blueprints"]:
+			if Content.blueprint(StringName(x)) == null:
+				push_warning("Save: unknown blueprint %s skipped" % x)
+			elif not blueprints.has(StringName(x)):
+				blueprints.push_back(StringName(x))
+	else:
+		_grant_plans_for_owned_parts()
+	_refresh_stats()
+	_publish_purchases()
+	purchases_changed.emit()
+
+
+func _upgrade_granting(grant: String) -> UpgradeDef:
+	for u in Content.sorted_values(Content.upgrades):
+		var g := (u as UpgradeDef).all_grants()
+		if g.has(grant) or g.has(StringName(grant)):
+			return u
+	return null
+
+
+## Old saves: keep the plans for any machine the restaurant already has.
+func _grant_plans_for_owned_parts() -> void:
+	if world == null or world.grid == null:
+		return
+	for b in Content.sorted_values(Content.blueprints):
+		var bp := b as BlueprintDef
+		for fid in bp.unlocks:
+			if not world.grid.fixtures_of(fid).is_empty():
+				_own_plans(bp.id)
+				break
+
+
+func _own_plans(id: StringName) -> void:
+	var bp := Content.blueprint(id)
+	if bp == null or blueprints.has(id):
+		return
+	blueprints.push_back(id)
+	for r in bp.requires:
+		_own_plans(r)
+
+
+func upgrade_level(id: StringName) -> int:
+	return int(upgrades.get(id, 0))
 
 
 func has_upgrade(id: StringName) -> bool:
-	return upgrades.get(id, 0) > 0
+	return upgrade_level(id) > 0
+
+
+func has_blueprint(id: StringName) -> bool:
+	return blueprints.has(id)
 
 
 # -----------------------------------------------------------------------------
@@ -234,7 +307,7 @@ func roll_deals(new_day := true) -> void:
 	for fd in Content.sorted_values(Content.fixtures):
 		if fd.purchasable and fd.price > 0.0 and (fd.only_theme == "" or fd.only_theme == theme) \
 				and fd.unlock_day <= world.day.day and fd.unlock_reputation <= world.economy.reputation \
-				and _useful_here(fd):
+				and fixture_unlocked(fd) and _useful_here(fd):
 			pool.push_back(fd)
 	for i in range(pool.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
@@ -299,11 +372,19 @@ func apply_shared_deals(d: Dictionary) -> void:
 	rep_calls = int(d.get("calls", 0))
 
 
+## False for a machine whose plans haven't been bought in the Workshop.
+func fixture_unlocked(fd: FixtureDef) -> bool:
+	return fd.blueprint == &"" or Content.blueprint(fd.blueprint) == null or has_blueprint(fd.blueprint)
+
+
 func buy_fixture(def_id: StringName) -> bool:
 	var fd := Content.fixture(def_id)
 	if fd == null or not fd.purchasable:
 		return false
 	if fd.only_theme != "" and world.location and fd.only_theme != world.location.theme:
+		return false
+	if not fixture_unlocked(fd):
+		Events.notify("%s needs the %s plans first (see the Workshop)" % [fd.display_name, Content.blueprint(fd.blueprint).display_name], &"error")
 		return false
 	if not world.economy.spend(price_of(fd), fd.display_name):
 		return false
@@ -317,39 +398,168 @@ func buy_fixture(def_id: StringName) -> bool:
 	return true
 
 
+# -----------------------------------------------------------------------------
+# Upgrades
+# -----------------------------------------------------------------------------
+
+func _theme() -> String:
+	return world.location.theme if world and world.location else "street"
+
+
+## Whether this place sells it at all (some are for one place only).
+func upgrade_offered(u: UpgradeDef) -> bool:
+	return u.only_theme == "" or u.only_theme == _theme()
+
+
+## What the next level costs.
+func upgrade_price(u: UpgradeDef) -> float:
+	return u.price_for(upgrade_level(u.id) + 1)
+
+
+## Why the next level can't be bought yet, in a few words ("" if it can,
+## money aside).
+func upgrade_lock_reason(u: UpgradeDef) -> String:
+	if u.is_maxed(upgrade_level(u.id)):
+		return "Fully upgraded"
+	if u.unlock_day > world.day.day:
+		return "From day %d" % u.unlock_day
+	if u.unlock_stars > world.economy.reputation + 0.001:
+		return "Needs %s" % stars_text(u.unlock_stars)
+	if u.requires != &"" and upgrade_level(u.requires) < u.requires_level:
+		var r := Content.upgrade(u.requires)
+		var rn := r.display_name if r else String(u.requires)
+		return "Needs %s%s" % [rn, " level %d" % u.requires_level if r and r.max_level != 1 else ""]
+	if u.requires_blueprint != &"" and not has_blueprint(u.requires_blueprint):
+		var b := Content.blueprint(u.requires_blueprint)
+		return "Needs the %s plans" % (b.display_name if b else String(u.requires_blueprint))
+	return ""
+
+
+static func stars_text(stars: float) -> String:
+	return ("%d★" % roundi(stars)) if is_equal_approx(stars, roundf(stars)) else ("%.1f★" % stars)
+
+
+## Authority: buys the next level of an upgrade.
 func buy_upgrade(id: StringName) -> bool:
-	var u: UpgradeDef = Content.upgrades.get(id)
-	if u == null:
+	var u := Content.upgrade(id)
+	if u == null or not upgrade_offered(u):
 		return false
-	if not u.repeatable and has_upgrade(id):
+	var why := upgrade_lock_reason(u)
+	if why != "":
+		Events.notify("%s: %s" % [u.display_name, why], &"error")
 		return false
-	if not world.economy.spend(u.price, u.display_name):
+	var lvl := upgrade_level(id) + 1
+	if not world.economy.spend(u.price_for(lvl), u.display_name):
 		return false
-	upgrades[id] = upgrades.get(id, 0) + 1
+	upgrades[id] = lvl
 	_apply_upgrade(u)
+	_refresh_stats()
+	_publish_purchases()
+	purchases_changed.emit()
 	Audio.play_ui(&"level_up")
-	Events.notify("Upgrade: %s" % u.display_name, &"info")
+	Events.notify("Upgrade: %s%s" % [u.display_name, " (level %d)" % lvl if u.max_level > 1 else ""], &"info")
 	return true
 
 
+## One-off grants, each time a level is bought. (Stat effects are not
+## applied here: _refresh_stats rebuilds them from the levels owned.)
 func _apply_upgrade(u: UpgradeDef) -> void:
-	match u.effect:
-		&"extra_plates":
-			for f in world.grid.all_fixtures():
-				var r := f.get_component("DishRack") as DishRack
-				if r and r.kind == "plate":
-					r.count += int(u.amount)
-					f.mark_dirty()
-					return
-		&"extra_mugs":
-			for f in world.grid.all_fixtures():
-				var r2 := f.get_component("DishRack") as DishRack
-				if r2 and r2.kind == "mug":
-					r2.count += int(u.amount)
-					f.mark_dirty()
-					return
-		&"extinguisher":
-			world.deliveries.pending.push_back({"at": 0.0, "vehicle": "van", "items": [{"package": "extinguisher_station"}], "label": "Safety kit"})
+	var g := u.all_grants()
+	for k in g:
+		match StringName(k):
+			&"extra_plates":
+				_add_to_rack("plate", int(g[k]))
+			&"extra_mugs":
+				_add_to_rack("mug", int(g[k]))
+			&"extinguisher":
+				world.deliveries.pending.push_back({"at": 0.0, "vehicle": "van", "items": [{"package": "extinguisher_station"}], "label": "Safety kit"})
+
+
+func _add_to_rack(kind: String, n: int) -> void:
+	for f in world.grid.all_fixtures():
+		var r := f.get_component("DishRack") as DishRack
+		if r and r.kind == kind:
+			r.count += n
+			f.mark_dirty()
+			return
+
+
+## Rebuilds the "upgrade:<id>" stat sources from the levels owned.
+func _refresh_stats() -> void:
+	if world == null or world.stats == null:
+		return
+	for sid in world.stats.sources.keys():
+		var k := String(sid)
+		if k.begins_with("upgrade:") and not upgrades.has(StringName(k.trim_prefix("upgrade:"))):
+			world.stats.clear_source(sid)
+	for id in upgrades:
+		var u := Content.upgrade(id)
+		if u:
+			world.stats.set_source(StringName("upgrade:%s" % id), u.effects_at(upgrade_level(id)))
+
+
+# -----------------------------------------------------------------------------
+# Blueprints (the Workshop)
+# -----------------------------------------------------------------------------
+
+func blueprint_offered(b: BlueprintDef) -> bool:
+	return b.only_theme == "" or b.only_theme == _theme()
+
+
+## Why these plans can't be bought yet ("" if they can, money aside).
+func blueprint_lock_reason(b: BlueprintDef) -> String:
+	if has_blueprint(b.id):
+		return "Owned"
+	if b.unlock_day > world.day.day:
+		return "From day %d" % b.unlock_day
+	if b.unlock_stars > world.economy.reputation + 0.001:
+		return "Needs %s" % stars_text(b.unlock_stars)
+	for r in b.requires:
+		if not has_blueprint(r):
+			var rb := Content.blueprint(r)
+			return "Needs the %s plans" % (rb.display_name if rb else String(r))
+	return ""
+
+
+## Authority: buys plans; the parts they unlock appear in the catalog.
+func buy_blueprint(id: StringName) -> bool:
+	var b := Content.blueprint(id)
+	if b == null or not blueprint_offered(b):
+		return false
+	var why := blueprint_lock_reason(b)
+	if why != "":
+		Events.notify("%s: %s" % [b.display_name, why], &"error")
+		return false
+	if not world.economy.spend(b.price, "%s plans" % b.display_name):
+		return false
+	blueprints.push_back(id)
+	_publish_purchases()
+	purchases_changed.emit()
+	Audio.play_ui(&"level_up")
+	var names: Array[String] = []
+	for fid in b.unlocks:
+		var fd := Content.fixture(fid)
+		if fd:
+			names.push_back(fd.display_name)
+	Events.notify("New plans! %s: now in the catalog" % (", ".join(names) if not names.is_empty() else b.display_name), &"info")
+	return true
+
+
+func _publish_purchases() -> void:
+	if world and world.replicator:
+		world.replicator.publish(&"upgrades", save_data())
+
+
+## Client: the host's upgrade levels and plans (for the catalog).
+func apply_shared_upgrades(d: Dictionary) -> void:
+	upgrades.clear()
+	var u: Dictionary = d.get("upgrades", {})
+	for k in u:
+		upgrades[StringName(k)] = int(u[k])
+	blueprints.clear()
+	for x in d.get("blueprints", []):
+		blueprints.push_back(StringName(x))
+	purchases_changed.emit()
 
 
 func buy_expansion(exp_id: StringName) -> bool:

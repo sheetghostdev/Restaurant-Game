@@ -13,6 +13,8 @@ extends Resource
 @export var only_theme := ""                      ## Sold only at locations with this theme ("space").
 @export var unlock_day := 1
 @export var unlock_reputation := 0.0
+## Plans (a BlueprintDef id) needed before it shows in the catalog. # hook: F4
+@export var blueprint: StringName
 @export var model: StringName                     ## Catalog / preview model.
 @export var flammable := false
 @export var can_break := false

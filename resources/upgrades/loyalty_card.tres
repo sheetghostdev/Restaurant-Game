@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="UpgradeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_def.gd" id="1_y6cpe"]
+
+[resource]
+script = ExtResource("1_y6cpe")
+id = &"loyalty_card"
+display_name = "Supplier Loyalty Card"
+category = "supply"
+icon = "model:crate"
+max_level = 3
+prices = PackedFloat32Array(150, 350, 700)
+price = 150.0
+effects = {
+&"supply_price": {
+"mul": -0.05
+}
+}
+unlock_day = 2
+description = "Your supplier knows you now. Every crate costs a little less."
