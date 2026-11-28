@@ -67,6 +67,15 @@ Steam networking (needs the owner's Steam app); human playtests.
 - `tools/dev/gd.sh shot out.png [--scenario=...]` takes a screenshot with a
   software renderer (slow: allow a minute). Look at the picture with the
   Read tool. Never judge a visual change without looking at it.
+  `--quality=low|medium|high|ultra` picks the graphics preset (default high)
+  and `--set=key=value` (repeatable) overrides one setting after it.
+- `tools/dev/render_check.sh [outdir]` is the rendered regression check for
+  graphics: it takes a gameplay screenshot at each of the four presets, measures
+  the sharpness of the middle of the picture with ImageMagick and fails if a
+  preset is out of focus, much softer than the others, or nearly one colour
+  (about 6 minutes). Run it after touching `settings.gd`, the camera's
+  depth of field, the lighting rig or any rendering project setting; the
+  headless suites cannot see rendering.
 - Engine: Godot 4.7.2, GDScript with static typing. Code must also parse on
   Godot 4.3 (avoid APIs newer than 4.3).
 
