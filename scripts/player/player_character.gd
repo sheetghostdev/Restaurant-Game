@@ -426,7 +426,7 @@ func _start_dash(mv: Vector2, mag: float) -> void:
 	facing = _dash_dir
 	_dash_t = DASH_TIME
 	rig.squash(0.5)
-	Audio.play_at(&"whoosh", global_position, -6.0, randf_range(1.05, 1.2), true)
+	Audio.play_at(&"dash", global_position, -6.0, randf_range(1.05, 1.2), true)  # hook: W1
 	Inputs.rumble(device, 0.35, 0.0, 0.08)
 	if world and world.fx:
 		world.fx.dust(global_position, true)
@@ -501,7 +501,7 @@ func _remote_dash_fx(before: Vector3, delta: float) -> void:
 	var v := Vector2(global_position.x - before.x, global_position.z - before.z).length() / delta
 	if v > WALK_SPEED * 1.45 and _remote_fast <= 0.0:
 		_remote_fast = DASH_COOLDOWN
-		Audio.play_at(&"whoosh", global_position, -8.0, 1.1, true)
+		Audio.play_at(&"dash", global_position, -8.0, 1.1, true)  # hook: W1
 		if world and world.fx:
 			world.fx.dust(global_position, true)
 

@@ -129,7 +129,7 @@ func _begin(h: StringName) -> void:
 	if text.contains("%d"):
 		text = text % int(ceil(left))
 	Events.notify(text, &"big", Pal.UI_WARN)
-	Audio.play_ui(&"timer_ring")
+	Audio.play_ui(&"alarm_loop" if String(h) in ["solar_flare", "power_dip"] else &"truck_horn" if String(h) == "traffic_jam" else &"timer_ring")  # hook: W1
 	_hold_deliveries()
 	_publish()
 
@@ -167,7 +167,7 @@ func _activate() -> void:
 	if text.contains("%d"):
 		text = text % int(round(jam_delay))
 	Events.notify(text, &"big", Pal.UI_GOOD if soft else Pal.UI_BAD)
-	Audio.play_ui(&"breakdown" if not soft else &"repair_done")
+	Audio.play_ui(&"repair_done" if soft else &"train_rumble_loop" if String(id) in ["tunnel", "rough_track"] else &"station_hum_loop" if String(id) in ["gravity_hiccup", "solar_flare", "power_dip"] else &"truck_horn" if String(id) == "traffic_jam" else &"breakdown")  # hook: W1
 	if not soft:
 		world.camera.add_shake(0.25)
 	_publish()

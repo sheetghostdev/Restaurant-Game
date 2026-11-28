@@ -32,6 +32,7 @@ func _process(delta: float) -> void:
 	if world == null or world.grid == null or world.day == null:
 		return
 	_update_crowd(delta)
+	Audio.loop(_crowd, &"rain_loop", String(world.day.headline().get("id", "")) == "rain" and world.day.phase <= GameConst.Phase.CLOSING, -16.0)  # hook: W1
 	_update_traffic(delta)
 
 

@@ -55,7 +55,7 @@ func _process(_delta: float) -> void:
 			var tw := create_tween().set_parallel()
 			tw.tween_property(_card, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			tw.tween_property(_card, "rotation", 0.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			Audio.play_ui(&"ui_confirm")
+			Audio.play_ui(&"paper_open")  # hook: W1
 		else:
 			hud._refresh_forecast()
 	if not visible:
@@ -158,6 +158,9 @@ func _story(i: int, h: Dictionary) -> Control:
 	v.add_child(btn)
 	btn.focus_entered.connect(func(): col.add_theme_stylebox_override("panel", hi))
 	btn.focus_exited.connect(func(): col.add_theme_stylebox_override("panel", sb))
+	btn.focus_entered.connect(func():  # hook: W1
+		if btn != _first:
+			Audio.play_ui(&"paper_page", -4.0))
 	# The whole column is the button for the mouse.
 	col.mouse_entered.connect(func(): btn.grab_focus())
 	col.gui_input.connect(func(e: InputEvent):

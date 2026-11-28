@@ -148,7 +148,7 @@ func _rebuild_rows(focus_action := "") -> void:
 		b.custom_minimum_size = Vector2(240, 36)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_start_capture.bind(action))
-		b.focus_entered.connect(func(): Audio.play_ui(&"ui_hover", -6.0))
+		b.focus_entered.connect(func(): Audio.play_ui(&"ui_move", -6.0))  # hook: W1
 		var inner := HBoxContainer.new()
 		inner.add_theme_constant_override("separation", 6)
 		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -177,7 +177,7 @@ func _start_capture(action: String) -> void:
 	var b: Button = _row_buttons.get(action)
 	if b == null:
 		return
-	Audio.play_ui(&"ui_click")
+	Audio.play_ui(&"rebind_listen")  # hook: W1
 	_capture = {"action": action, "button": b, "t": Time.get_ticks_msec()}
 	Inputs.capturing = true
 	for c in b.get_children():
@@ -251,7 +251,7 @@ func assign(action: String, code: int) -> void:
 		msg += " " + String(res["warning"])
 	_status.text = msg
 	_status.add_theme_color_override("font_color", Pal.UI_WARN if String(res["warning"]) != "" or String(res["swapped"]) != "" else Pal.UI_GOOD)
-	Audio.play_ui(&"ui_confirm")
+	Audio.play_ui(&"rebind_done")  # hook: W1
 	_rebuild_rows(action)
 
 
