@@ -252,8 +252,15 @@ func t_blueprints() -> void:
 	hud_cat._select("workshop")
 	await frames(2)
 	var txt := catalog_text()
-	check(txt.contains("Step 1") and txt.contains("Step 3") and txt.contains("Next up: the Grabber Arm plans"), "the Workshop draws the steps and says what's next")
+	check(txt.contains("Step 1") and txt.contains("Step 3") and txt.contains("Next up: the "), "the Workshop draws the steps and says what's next")
 	check(w.build.buy_blueprint(&"bp_grabber") and w.build.buy_blueprint(&"bp_auto_chopper"), "bought the arm and chopper plans")
+	# The rest of the machine tree (package A1's parts).
+	rich()
+	for pass_n in 4:   # plans that need other plans come in a later pass
+		for b in Content.blueprints.values():
+			if not w.build.has_blueprint((b as BlueprintDef).id):
+				w.build.buy_blueprint((b as BlueprintDef).id)
+	hud_cat._select("workshop")
 	await frames(3)
 	check(catalog_text().contains("own every plan"), "the Workshop says when everything is owned")
 	check(w.build.buy_fixture(&"grabber") and w.build.buy_fixture(&"auto_chopper"), "arms and choppers can be ordered")
@@ -281,7 +288,7 @@ func t_effects() -> void:
 		cv.t = 0.0
 		var t := 0.0
 		while belt.primary_slot().item != null and t < 10.0:
-			cv.server_tick(0.01)
+			cv.machine_tick(0.01)   # machines tick from the registry (A1)
 			t += 0.01
 		w.despawn(it)
 		return t

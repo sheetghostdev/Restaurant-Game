@@ -6,6 +6,7 @@ extends Node
 
 const KNOCK_COST := 60.0
 const BRICK_COST := 30.0
+const HATCH_COST := 25.0      ## An item hatch in a wall. # hook: A1
 const DEAL_COUNT := 3
 const DEAL_MULT := 0.65     ## supplier deals: 35% off
 const REP_CALL_PRICE := 20.0
@@ -798,6 +799,31 @@ func toggle_opening(a: Vector2i, b: Vector2i) -> bool:
 	return true
 
 
+## Item hatches (# hook: A1): a hole in a wall that machines pass items
+## through. People still can't walk or reach through it. Needs the belt plans.
+func can_fit_hatch(a: Vector2i, b: Vector2i) -> bool:
+	var g := world.grid
+	return world.is_calm() and has_blueprint(&"bp_conveyor") and g.opening_type(a, b) == "" and g.wall_between(a, b)
+
+
+func toggle_hatch(a: Vector2i, b: Vector2i) -> bool:
+	var g := world.grid
+	if not world.is_calm():
+		return false
+	if g.has_hatch(a, b):
+		g.set_hatch(a, b, false)
+	else:
+		if not can_fit_hatch(a, b) or not world.economy.spend(HATCH_COST, "Item hatch"):
+			return false
+		g.set_hatch(a, b, true)
+	world.replicator.publish(&"layout", g.save_layout())
+	var mid := (GameConst.cell_center(a) + GameConst.cell_center(b)) * 0.5
+	Audio.play_at(&"construct", mid)
+	world.fx.dust(mid + Vector3(0, 0.6, 0))
+	_refresh_wall_handles()
+	return true
+
+
 # -----------------------------------------------------------------------------
 # Ghost previews (local players)
 # -----------------------------------------------------------------------------
@@ -836,7 +862,8 @@ func _process(_delta: float) -> void:
 		var ok := can_place_at(c, fd, ignore)
 		var mat := Models.mat_ghost(ok)
 		for mi in Item._mesh_instances(g):
-			mi.material_override = mat
+			if not mi.has_meta(&"keep_mat"):   # hook: A1 (bright direction arrows)
+				mi.material_override = mat
 	for p in _ghosts.keys():
 		if not live.has(p):
 			if is_instance_valid(_ghosts[p]):
@@ -855,4 +882,7 @@ func _make_ghost(fd: FixtureDef) -> Node3D:
 	b.block(Vector3.ZERO, Vector3(0.96, 0.02, 0.96), Color(1, 1, 1))
 	floor_mark.mesh = b.commit()
 	root.add_child(floor_mark)
+	var arrows := MachineRegistry.ghost_arrows(fd)   # hook: A1
+	if arrows:
+		root.add_child(arrows)
 	return root

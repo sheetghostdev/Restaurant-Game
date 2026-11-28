@@ -1,5 +1,6 @@
 extends RefCounted
-## Seed module: appliances, furniture, storage, decor and automation.
+## Seed module: appliances, furniture, storage and decor. (Machine parts
+## live in 72_machines.gd.)
 ## Run in name order by tools/dev/content_seed.gd; `s` is the seed tool,
 ## which offers the helpers (_item, _fixture, _recipe, ...).
 
@@ -7,7 +8,6 @@ extends RefCounted
 static func run(s) -> void:
 	var A := "res://scenes/appliances/"
 	var F := "res://scenes/furniture/"
-	var M := "res://scenes/automation/"
 	s._fixture("counter", "Counter", F + "counter.tscn", "furniture", 30.0, "A sturdy prep surface. Put anything on it.")
 	s._fixture("pass_counter", "Pass Counter", F + "pass_counter.tscn", "furniture", 55.0, "A steel counter with a heat lamp gantry — the classic 'order up' spot.")
 	s._fixture("cutting_board", "Cutting Board", A + "cutting_board.tscn", "appliance", 40.0, "Hold USE to chop lettuce, tomatoes and potatoes.")
@@ -52,6 +52,3 @@ static func run(s) -> void:
 	s._fixture("sprinkler", "Fire Sprinkler", F + "sprinkler.tscn", "service", 150.0, "Puts out any fire within 3 m by itself (it leaves a puddle).", {"blocks_movement": false, "collision_height": 0.1, "unlock_day": 2})
 	s._fixture("extinguisher_station", "Extinguisher Stand", F + "extinguisher_station.tscn", "service", 60.0, "Holds a fire extinguisher, which slowly refills here.", {"collision_height": 1.8})
 	s._fixture("mop_station", "Mop Bucket", F + "mop_station.tscn", "service", 30.0, "Home of the mop.", {"collision_height": 0.6})
-	s._fixture("conveyor", "Conveyor Belt", M + "conveyor.tscn", "automation", 70.0, "Moves items toward the fixture it faces. Chain them!", {"collision_height": 0.72, "unlock_day": 2, "powered": true})
-	s._fixture("grabber", "Grabber Arm", M + "grabber.tscn", "automation", 120.0, "Takes one item from behind and puts it in front. Pulls single ingredients out of crates.", {"collision_height": 0.66, "unlock_day": 2, "can_break": true, "powered": true})
-	s._fixture("auto_chopper", "Auto-Chopper", A + "auto_chopper.tscn", "automation", 260.0, "Slowly chops whatever is placed on it, no hands needed.", {"unlock_day": 3, "can_break": true, "powered": true})

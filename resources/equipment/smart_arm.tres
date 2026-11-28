@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/automation/smart_arm.tscn" id="1_8kl8w"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_dp6gm"]
+
+[resource]
+script = ExtResource("2_dp6gm")
+id = &"smart_arm"
+display_name = "Smart Arm"
+scene = ExtResource("1_8kl8w")
+category = "automation"
+price = 190.0
+model = &"part_smart_arm"
+can_break = true
+powered = true
+collision_height = 0.66
+description = "An arm with a filter: it only picks up what you show it. USE while holding something to set it; USE with empty hands to clear it."

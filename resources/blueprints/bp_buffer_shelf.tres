@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="BlueprintDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/blueprint_def.gd" id="1_w5vrq"]
+
+[resource]
+script = ExtResource("1_w5vrq")
+id = &"bp_buffer_shelf"
+display_name = "Buffer Shelf"
+requires = Array[StringName]([&"bp_conveyor"])
+unlock_stars = 1.5
+unlock_day = 3
+unlocks = Array[StringName]([&"buffer_shelf"])
+description = "A little shelf that holds four things in a line, first in, first out: room for a rush to pile up."

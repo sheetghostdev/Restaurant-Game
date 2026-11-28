@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BlueprintDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/blueprint_def.gd" id="1_fbr6o"]
+
+[resource]
+script = ExtResource("1_fbr6o")
+id = &"bp_smart_arm"
+display_name = "Smart Arm"
+price = 260.0
+requires = Array[StringName]([&"bp_grabber"])
+unlock_stars = 3.0
+unlock_day = 5
+unlocks = Array[StringName]([&"smart_arm"])
+description = "An arm that only picks up what its filter allows: cooked fries, not raw ones; slices, not whole tomatoes."

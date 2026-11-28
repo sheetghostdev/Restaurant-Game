@@ -11,4 +11,4 @@ requires = Array[StringName]([&"bp_grabber"])
 unlock_stars = 2.0
 unlock_day = 3
 unlocks = Array[StringName]([&"auto_chopper"])
-description = "Chops whatever lands on it, no hands needed. Feed it with an arm and empty it onto a belt."
+description = "Chops whatever lands on it, no hands needed. Feed it from a belt and it drops the cut food onto the belt in front."

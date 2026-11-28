@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/automation/belt_bridge.tscn" id="1_cq733"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_a0sj0"]
+
+[resource]
+script = ExtResource("2_a0sj0")
+id = &"belt_bridge"
+display_name = "Belt Bridge"
+scene = ExtResource("1_cq733")
+category = "automation"
+price = 120.0
+model = &"part_belt_bridge"
+powered = true
+collision_height = 1.1
+description = "Two lines cross here without mixing: one runs underneath, the other goes over the top."

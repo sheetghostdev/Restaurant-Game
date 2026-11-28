@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BlueprintDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/blueprint_def.gd" id="1_38mu6"]
+
+[resource]
+script = ExtResource("1_38mu6")
+id = &"bp_cold_hopper"
+display_name = "Cold Hopper"
+price = 200.0
+requires = Array[StringName]([&"bp_hopper"])
+unlock_stars = 2.5
+unlock_day = 4
+unlocks = Array[StringName]([&"cold_hopper"])
+description = "A chilled hopper: beef and lettuce can sit at the start of a line without spoiling."

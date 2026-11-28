@@ -1,0 +1,33 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/fixtures/fixture.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/art/procedural_model.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/interaction/item_slot.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/fixtures/components/breakable.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/fixtures/components/grabber.gd" id="5"]
+
+[node name="LongArm" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Model" type="MeshInstance3D" parent="."]
+script = ExtResource("2")
+model_key = &"long_arm_base"
+
+[node name="Arm" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.98, 0)
+script = ExtResource("2")
+model_key = &"long_arm"
+
+[node name="Slot" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, -1.2)
+script = ExtResource("3")
+
+[node name="Breakable" type="Node" parent="."]
+script = ExtResource("4")
+
+[node name="Grabber" type="Node" parent="."]
+script = ExtResource("5")
+arm_path = NodePath("../Arm")
+reach = 2
+hold_height = 0.95
+lamp_pos = Vector3(0.3, 0.2, -0.3)

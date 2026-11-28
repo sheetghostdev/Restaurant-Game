@@ -108,6 +108,11 @@ func auto_extract() -> Item:
 	return world().spawn_item(&"dishware", {"p": 1 if kind == "plate" else 0, "m": 1 if kind == "mug" else 0}, {"none": true})
 
 
+## What auto_extract hands out (Automation.kind_key). # hook: A1
+func auto_peek() -> String:
+	return kind if count > 0 else ""
+
+
 func _process(_delta: float) -> void:
 	if _vis:
 		if kind == "plate":

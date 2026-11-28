@@ -1,0 +1,398 @@
+class_name ModelsMachines
+## Machine parts: belts, arms, splitters, hoppers, the bridge, the buffer
+## shelf, wall hatches and the bits every machine shares (status lamp, filter
+## sign). One family look: charcoal steel frames, mustard safety yellow,
+## hazard stripes, a teal accent on the "clever" parts, and painted arrows
+## that always show which way things move. Local +Z is the output side.
+
+const FRAME := Color("4a5057")
+const FRAME_DARK := Color("33373d")
+const YELLOW := Color("e8b434")
+const BELT := Color("2b2d32")
+const ARROW := Color("f4d35e")
+const CLEVER := Color("2f8f88")
+const COLD := Color("bfe3ef")
+const TOP := 0.72        ## belt surface height (items sit here)
+
+
+static func build(key: StringName, b: MeshBuilder) -> bool:
+	match key:
+		&"belt": _belt(b)
+		&"belt_curve_l": _belt_curve(b, 1.0)
+		&"belt_curve_r": _belt_curve(b, -1.0)
+		&"belt_cleat": b.box(Vector3(0, 0.012, 0), Vector3(0.78, 0.024, 0.05), Color("3b3e44"))
+		&"belt_bridge": _bridge(b)
+		&"splitter": _splitter(b, false)
+		&"sorter": _splitter(b, true)
+		&"splitter_pointer": _pointer(b, ARROW)
+		&"sorter_pointer": _pointer(b, Color("8ff0b0"))
+		&"arm_base": _arm_base(b, YELLOW, false)
+		&"smart_arm_base": _arm_base(b, CLEVER, true)
+		&"long_arm_base": _long_arm_base(b)
+		&"arm": _arm(b, 0.6, YELLOW)
+		&"smart_arm": _arm(b, 0.6, CLEVER)
+		&"long_arm": _arm(b, 1.2, YELLOW)
+		&"hopper": _hopper(b, false)
+		&"cold_hopper": _hopper(b, true)
+		&"hopper_gauge": b.block(Vector3.ZERO, Vector3(0.07, 0.3, 0.02), Color.WHITE)
+		&"buffer_shelf": _buffer(b)
+		&"machine_lamp": _lamp(b)
+		&"machine_lamp_bulb": b.sphere(Vector3(0, 0.1, 0), Vector3(0.045, 0.045, 0.045), Color.WHITE, 1)
+		&"filter_sign": _filter_sign(b)
+		&"filter_any": _filter_any(b)
+		&"wall_hatch": _hatch(b)
+		&"chopper_out": _chopper_out(b)
+		# Whole parts, for catalog icons and build-mode ghosts.
+		&"part_conveyor": _belt(b); _lamp_at(b, Vector3(0.43, 0.58, -0.43))
+		&"part_grabber": _arm_base(b, YELLOW, false); b.push_at(Vector3(0, 0.62, 0), PI * 0.75); _arm(b, 0.6, YELLOW); b.pop()
+		&"part_smart_arm": _arm_base(b, CLEVER, true); b.push_at(Vector3(0, 0.62, 0), PI * 0.75); _arm(b, 0.6, CLEVER); b.pop(); _filter_sign_at(b, Vector3(0, 1.0, 0))
+		&"part_long_arm": _long_arm_base(b); b.push_at(Vector3(0, 0.98, 0), PI * 0.75); _arm(b, 1.2, YELLOW); b.pop()
+		&"part_splitter": _splitter(b, false); b.push_at(Vector3(0, TOP + 0.02, 0)); _pointer(b, ARROW); b.pop()
+		&"part_sorter": _splitter(b, true); b.push_at(Vector3(0, TOP + 0.02, 0)); _pointer(b, Color("8ff0b0")); b.pop(); _filter_sign_at(b, Vector3(0, 1.22, -0.28))
+		&"part_belt_bridge": _bridge(b)
+		&"part_hopper": _hopper(b, false)
+		&"part_cold_hopper": _hopper(b, true)
+		&"part_buffer_shelf": _buffer(b)
+		_: return false
+	return true
+
+
+# -----------------------------------------------------------------------------
+# Shared pieces
+# -----------------------------------------------------------------------------
+
+## A flat arrow lying on the XZ plane from `from` to `to` (tip at `to`).
+static func flat_arrow(b: MeshBuilder, from: Vector3, to: Vector3, width: float, col: Color) -> void:
+	var d := to - from
+	d.y = 0.0
+	var len := d.length()
+	if len < 0.01:
+		return
+	var f := d / len
+	var side := Vector3(f.z, 0, -f.x)
+	var head := minf(width * 1.6, len * 0.5)
+	var neck := to - f * head
+	var hw := width * 0.5
+	var y := Vector3(0, from.y, 0)
+	var p0 := Vector3(from.x, 0, from.z)
+	var pn := Vector3(neck.x, 0, neck.z)
+	var pt := Vector3(to.x, 0, to.z)
+	b.face(PackedVector3Array([p0 + side * hw + y, pn + side * hw + y, pn - side * hw + y, p0 - side * hw + y]), col, Vector3.UP)
+	b.face(PackedVector3Array([pn + side * width * 1.2 + y, pt + y, pn - side * width * 1.2 + y]), col, Vector3.UP)
+
+
+## A chevron (>) painted flat at height y, pointing along +Z.
+static func chevron(b: MeshBuilder, c: Vector3, w: float, col: Color) -> void:
+	var t := w * 0.32
+	var h := w * 0.55
+	for s in [-1.0, 1.0]:
+		var outer := Vector3(s * w * 0.5, 0, -h * 0.5)
+		var tip := Vector3(0, 0, h * 0.5)
+		b.face(PackedVector3Array([c + outer, c + tip, c + tip - Vector3(0, 0, t), c + outer - Vector3(0, 0, t)]), col, Vector3.UP)
+
+
+## Diagonal hazard stripes on a vertical face (facing +Z) of size w × h.
+static func hazard(b: MeshBuilder, c: Vector3, w: float, h: float, n := 4) -> void:
+	b.box(c, Vector3(w, h, 0.012), FRAME_DARK)
+	var step := w / n
+	for k in n:
+		var x := -w * 0.5 + step * (k + 0.5)
+		b.push_at(c + Vector3(x, 0, 0.008), 0.0, Vector3.ONE, 0.0, 0.6)
+		b.box(Vector3.ZERO, Vector3(step * 0.45, h * 1.35, 0.008), YELLOW)
+		b.pop()
+
+
+static func _lamp(b: MeshBuilder) -> void:
+	b.cyl(Vector3.ZERO, 0.035, 0.07, FRAME_DARK, 6, 0.008)
+	b.cyl(Vector3(0, 0.065, 0), 0.055, 0.025, FRAME_DARK, 8, 0.006)
+
+
+static func _lamp_at(b: MeshBuilder, p: Vector3) -> void:
+	b.push_at(p)
+	_lamp(b)
+	b.sphere(Vector3(0, 0.1, 0), Vector3(0.045, 0.045, 0.045), Color("5fe08a"), 1)
+	b.pop()
+
+
+static func _filter_sign(b: MeshBuilder) -> void:
+	# A little tray on a stalk the filter's item sits on, ringed in teal.
+	b.cyl(Vector3(0, -0.12, 0), 0.018, 0.12, FRAME_DARK, 6)
+	b.cyl(Vector3(0, 0, 0), 0.17, 0.035, CLEVER, 10, 0.01)
+	b.cyl(Vector3(0, 0.03, 0), 0.14, 0.012, Color("f6eedf"), 10)
+
+
+static func _filter_sign_at(b: MeshBuilder, p: Vector3) -> void:
+	b.push_at(p)
+	_filter_sign(b)
+	b.pop()
+
+
+## "Anything": four grey dots on the empty tray.
+static func _filter_any(b: MeshBuilder) -> void:
+	for k in 4:
+		var a := TAU * k / 4.0 + PI / 4.0
+		b.cyl(Vector3(cos(a) * 0.06, 0.04, sin(a) * 0.06), 0.022, 0.02, Color("9aa1a8"), 6)
+
+
+static func _legs(b: MeshBuilder, x: float, z: float, h: float, col := FRAME) -> void:
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			b.block(Vector3(sx * x, 0, sz * z), Vector3(0.07, h, 0.07), col, 0.012)
+			b.block(Vector3(sx * x, 0, sz * z), Vector3(0.1, 0.03, 0.1), FRAME_DARK, 0.008)
+
+
+# -----------------------------------------------------------------------------
+# Belts
+# -----------------------------------------------------------------------------
+
+static func _belt_frame(b: MeshBuilder) -> void:
+	_legs(b, 0.36, 0.38, TOP - 0.1)
+	b.block(Vector3(0, 0.14, 0), Vector3(0.74, 0.03, 0.82), FRAME)
+
+
+static func _belt(b: MeshBuilder) -> void:
+	_belt_frame(b)
+	# Side rails with painted arrows on top.
+	for x in [-0.45, 0.45]:
+		b.block(Vector3(x, TOP - 0.16, 0), Vector3(0.09, 0.2, 1.0), YELLOW, 0.02)
+		for k in 3:
+			chevron(b, Vector3(x, TOP + 0.042, -0.32 + k * 0.32), 0.07, FRAME_DARK)
+	b.block(Vector3(0, TOP - 0.07, 0), Vector3(0.81, 0.07, 1.0), BELT)
+	# Rollers at both ends.
+	for z in [-0.48, 0.48]:
+		b.push_at(Vector3(0, TOP - 0.035, z), 0.0, Vector3.ONE, 0.0, PI / 2.0)
+		b.cyl(Vector3(0, -0.41, 0), 0.04, 0.82, Color("5d636a"), 8)
+		b.pop()
+	# Big arrows painted on the belt between the cleats.
+	for z in [-0.2, 0.2]:
+		chevron(b, Vector3(0, TOP + 0.002, z), 0.4, ARROW)
+	# Output end cap: a yellow lip with a dark arrow.
+	b.box(Vector3(0, TOP - 0.16, 0.505), Vector3(0.72, 0.1, 0.02), FRAME_DARK)
+
+
+## A corner: fed from the machine's left (sgn 1, local +X) or right (sgn −1),
+## turning out of the front. The belt runs on a quarter circle around the
+## corner between the entry side and the front.
+static func _belt_curve(b: MeshBuilder, sgn: float) -> void:
+	_belt_frame(b)
+	var c := Vector3(0.5 * sgn, 0, 0.5)   # centre of the bend
+	var segs := 8
+	var r_in := 0.09
+	var r_out := 0.91
+	for i in segs:
+		var t0 := float(i) / segs
+		var t1 := float(i + 1) / segs
+		var p := func(t: float, r: float, y: float) -> Vector3:
+			# t = 0 at the entry side, 1 at the front.
+			var ang := t * PI * 0.5
+			var dir := Vector3(-sgn * sin(ang), 0, -cos(ang))
+			return c + dir * r + Vector3(0, y, 0)
+		var y := TOP
+		# Belt surface
+		b.face(PackedVector3Array([p.call(t0, r_in + 0.02, y), p.call(t0, r_out - 0.02, y), p.call(t1, r_out - 0.02, y), p.call(t1, r_in + 0.02, y)]), BELT, Vector3.UP)
+		b.face(PackedVector3Array([p.call(t0, r_out - 0.02, y), p.call(t1, r_out - 0.02, y), p.call(t1, r_out - 0.02, y - 0.07), p.call(t0, r_out - 0.02, y - 0.07)]), BELT, (p.call((t0 + t1) * 0.5, 1.0, 0) - c))
+		# Rails, inner and outer
+		for rr in [[r_in - 0.03, r_in + 0.05], [r_out - 0.04, r_out + 0.05]]:
+			var lo: float = rr[0]
+			var hi: float = rr[1]
+			var yt := y + 0.04
+			var yb := y - 0.2
+			b.face(PackedVector3Array([p.call(t0, lo, yt), p.call(t0, hi, yt), p.call(t1, hi, yt), p.call(t1, lo, yt)]), YELLOW, Vector3.UP)
+			b.face(PackedVector3Array([p.call(t0, hi, yt), p.call(t1, hi, yt), p.call(t1, hi, yb), p.call(t0, hi, yb)]), YELLOW, (p.call((t0 + t1) * 0.5, 1.0, 0) - c))
+			b.face(PackedVector3Array([p.call(t0, lo, yt), p.call(t1, lo, yt), p.call(t1, lo, yb), p.call(t0, lo, yb)]), YELLOW.darkened(0.1), -(p.call((t0 + t1) * 0.5, 1.0, 0) - c))
+	# Arrows along the bend.
+	for t in [0.25, 0.75]:
+		var ang: float = t * PI * 0.5
+		var pos := c + Vector3(-sgn * sin(ang), 0, -cos(ang)) * 0.5 + Vector3(0, TOP + 0.003, 0)
+		var tangent := Vector3(-sgn * cos(ang), 0, sin(ang))
+		b.push_at(pos, atan2(tangent.x, tangent.z))
+		chevron(b, Vector3.ZERO, 0.34, ARROW)
+		b.pop()
+
+
+static func _bridge(b: MeshBuilder) -> void:
+	_belt(b)
+	# Posts and a raised cross belt along X at 1.12.
+	var hy := 1.12
+	for x in [-0.36, 0.36]:
+		for z in [-0.43, 0.43]:
+			b.block(Vector3(x, TOP - 0.06, z), Vector3(0.07, hy - TOP + 0.02, 0.07), FRAME, 0.01)
+	b.block(Vector3(0, hy - 0.06, 0), Vector3(1.0, 0.06, 0.5), BELT)
+	for z in [-0.29, 0.29]:
+		b.block(Vector3(0, hy - 0.12, z), Vector3(1.0, 0.16, 0.08), CLEVER, 0.02)
+	# Double arrows on the high lane (it runs either way across).
+	for x in [-0.25, 0.25]:
+		b.push_at(Vector3(x, hy + 0.002, 0), PI * 0.5 if x > 0 else -PI * 0.5)
+		chevron(b, Vector3.ZERO, 0.3, Color("bff3ef"))
+		b.pop()
+	hazard(b, Vector3(0, hy - 0.04, 0.335), 0.9, 0.06, 6)
+
+
+# -----------------------------------------------------------------------------
+# Splitter and sorter
+# -----------------------------------------------------------------------------
+
+static func _splitter(b: MeshBuilder, sorting: bool) -> void:
+	_legs(b, 0.36, 0.36, TOP - 0.1)
+	var body := CLEVER if sorting else YELLOW
+	# Octagonal turntable deck on a box.
+	b.block(Vector3(0, TOP - 0.2, 0), Vector3(0.9, 0.16, 0.9), body, 0.03)
+	b.cyl(Vector3(0, TOP - 0.05, 0), 0.44, 0.05, BELT, 8, 0.01, Color(0, 0, 0, 0), -1.0, PI / 8.0)
+	# Input mouth at the back.
+	b.block(Vector3(0, TOP - 0.2, -0.47), Vector3(0.6, 0.24, 0.06), FRAME_DARK, 0.01)
+	# Output mouths: front, left, right with painted arrows.
+	for d in [Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]:
+		var at: Vector3 = d * 0.47
+		var w := Vector3(0.5, 0.08, 0.06) if d.x == 0.0 else Vector3(0.06, 0.08, 0.5)
+		b.block(at + Vector3(0, TOP - 0.06, 0), w, FRAME_DARK, 0.01)
+		var tip: Vector3 = d * 0.47
+		var from: Vector3 = d * 0.3
+		var col := ARROW if not sorting or d.z > 0.0 else Color("dfe4e8")
+		if sorting and d.x > 0.0:
+			continue   # sorters only turn off to the right (left as a fallback)
+		flat_arrow(b, from + Vector3(0, TOP - 0.11, 0) + d * 0.0, tip + Vector3(0, TOP - 0.11, 0) + d * 0.04, 0.08, col)
+	if sorting:
+		# A sensor arch over the deck.
+		for x in [-0.4, 0.4]:
+			b.block(Vector3(x, TOP - 0.05, -0.28), Vector3(0.06, 0.42, 0.06), FRAME, 0.01)
+		b.block(Vector3(0, TOP + 0.35, -0.28), Vector3(0.86, 0.07, 0.08), FRAME_DARK, 0.015)
+		b.box(Vector3(0, TOP + 0.33, -0.235), Vector3(0.3, 0.03, 0.01), Color("8ff0b0"))
+
+
+## The turntable arrow: points along +Z (turned toward the next output).
+static func _pointer(b: MeshBuilder, col: Color) -> void:
+	b.cyl(Vector3.ZERO, 0.07, 0.03, FRAME_DARK, 8)
+	flat_arrow(b, Vector3(0, 0.032, -0.05), Vector3(0, 0.032, 0.36), 0.12, col)
+
+
+# -----------------------------------------------------------------------------
+# Arms
+# -----------------------------------------------------------------------------
+
+static func _arm_base(b: MeshBuilder, col: Color, smart: bool) -> void:
+	b.block(Vector3(0, 0, 0), Vector3(0.7, 0.08, 0.7), FRAME_DARK, 0.02)
+	# Painted arrow on the plate: back to front.
+	flat_arrow(b, Vector3(0, 0.082, -0.32), Vector3(0, 0.082, 0.33), 0.09, ARROW)
+	b.cyl(Vector3(0, 0.08, 0), 0.25, 0.46, col, 8, 0.03)
+	b.cyl(Vector3(0, 0.54, 0), 0.19, 0.08, FRAME_DARK, 8, 0.02)
+	for k in 4:
+		var a := TAU * k / 4.0 + PI / 4.0
+		b.box(Vector3(cos(a) * 0.26, 0.24, sin(a) * 0.26), Vector3(0.06, 0.2, 0.06), FRAME_DARK)
+	if smart:
+		# A sensor eye looking at what it picks up.
+		b.box(Vector3(0, 0.36, -0.25), Vector3(0.16, 0.1, 0.05), FRAME_DARK, 0.01)
+		b.box(Vector3(0, 0.36, -0.277), Vector3(0.08, 0.05, 0.01), Color("8ff0b0"))
+
+
+static func _long_arm_base(b: MeshBuilder) -> void:
+	b.block(Vector3(0, 0, 0), Vector3(0.8, 0.08, 0.8), FRAME_DARK, 0.02)
+	flat_arrow(b, Vector3(0, 0.082, -0.36), Vector3(0, 0.082, 0.38), 0.09, ARROW)
+	b.cyl(Vector3(0, 0.08, 0), 0.2, 0.84, YELLOW, 8, 0.03)
+	hazard(b, Vector3(0, 0.3, 0.205), 0.26, 0.16, 3)
+	b.cyl(Vector3(0, 0.9, 0), 0.17, 0.08, FRAME_DARK, 8, 0.02)
+	# Counterweight feet.
+	for x in [-0.3, 0.3]:
+		b.block(Vector3(x, 0.08, 0), Vector3(0.14, 0.12, 0.6), FRAME, 0.02)
+
+
+## Pivot at the origin; the arm reaches `length` toward -Z (the pick-up side
+## at yaw 0) and ends in a gripper.
+static func _arm(b: MeshBuilder, length: float, col: Color) -> void:
+	b.cyl(Vector3.ZERO, 0.1, 0.12, FRAME, 8, 0.02)
+	b.box(Vector3(0, 0.08, -length * 0.5), Vector3(0.1, 0.08, length), col, 0.025)
+	if length > 0.8:
+		# Truss bracing under a long boom.
+		for k in 3:
+			var z := -0.2 - k * (length - 0.3) / 3.0
+			b.box(Vector3(0, 0.02, z), Vector3(0.06, 0.05, 0.05), FRAME_DARK)
+		b.box(Vector3(0, -0.01, -length * 0.5), Vector3(0.04, 0.03, length * 0.9), FRAME, 0.008)
+	b.box(Vector3(0, 0.04, -length), Vector3(0.16, 0.08, 0.1), FRAME_DARK, 0.02)
+	for x in [-0.06, 0.06]:
+		b.box(Vector3(x, -0.02, -length - 0.02), Vector3(0.03, 0.1, 0.06), Color("c3cacd"), 0.008)
+
+
+# -----------------------------------------------------------------------------
+# Feeding and holding
+# -----------------------------------------------------------------------------
+
+static func _hopper(b: MeshBuilder, cold: bool) -> void:
+	var body := COLD if cold else YELLOW
+	var trim := Color("e9f6fb") if cold else FRAME_DARK
+	_legs(b, 0.38, 0.36, 0.5)
+	# Shelf for empty crates between the legs.
+	b.block(Vector3(0, 0.08, 0), Vector3(0.82, 0.03, 0.78), FRAME)
+	# The bin: an open box the crate sits in, walls slanting toward the chute.
+	var y0 := 0.5
+	b.block(Vector3(0, y0, 0), Vector3(0.9, 0.08, 0.84), FRAME_DARK, 0.015)
+	for x in [-0.43, 0.43]:
+		b.block(Vector3(x, y0 + 0.08, -0.02), Vector3(0.05, 0.28, 0.8), body, 0.015)
+	b.block(Vector3(0, y0 + 0.08, -0.4), Vector3(0.9, 0.28, 0.05), body, 0.015)
+	b.block(Vector3(0, y0 + 0.08, 0.27), Vector3(0.9, 0.18, 0.05), body, 0.015)
+	b.block(Vector3(0, y0 + 0.36, -0.02), Vector3(0.94, 0.04, 0.86), trim, 0.01)
+	# Chute out of the front where one unit waits.
+	b.block(Vector3(0, 0.62, 0.38), Vector3(0.46, 0.04, 0.22), FRAME, 0.01)
+	for x in [-0.23, 0.23]:
+		b.block(Vector3(x, 0.62, 0.38), Vector3(0.03, 0.1, 0.22), body.darkened(0.1), 0.005)
+	flat_arrow(b, Vector3(0, 0.665, 0.29), Vector3(0, 0.665, 0.5), 0.07, ARROW if not cold else Color("2f8f88"))
+	# Gauge window on the front face (the level bar is a separate node).
+	b.box(Vector3(-0.3, y0 + 0.2, 0.30), Vector3(0.12, 0.24, 0.012), Color("1f2226"))
+	if cold:
+		# Frosted lid edge and a snowflake badge.
+		for k in 3:
+			var a := PI * k / 3.0
+			b.push_at(Vector3(0.28, y0 + 0.18, 0.3), 0.0, Vector3.ONE, 0.0, a)
+			b.box(Vector3.ZERO, Vector3(0.12, 0.02, 0.01), Color("2f8f88"))
+			b.pop()
+	else:
+		hazard(b, Vector3(0.24, y0 + 0.18, 0.302), 0.26, 0.1, 3)
+
+
+static func _buffer(b: MeshBuilder) -> void:
+	_legs(b, 0.38, 0.38, TOP - 0.1)
+	b.block(Vector3(0, TOP - 0.12, 0), Vector3(0.92, 0.1, 0.92), YELLOW, 0.025)
+	b.block(Vector3(0, TOP - 0.03, 0), Vector3(0.86, 0.03, 0.86), Color("5d636a"))
+	# Four numbered spots: 1 (next out) at the front left.
+	var spots := [Vector2(-0.2, 0.2), Vector2(0.2, 0.2), Vector2(-0.2, -0.2), Vector2(0.2, -0.2)]
+	for i in spots.size():
+		var s: Vector2 = spots[i]
+		b.block(Vector3(s.x, TOP, s.y), Vector3(0.34, 0.006, 0.34), BELT)
+		for k in i + 1:
+			b.box(Vector3(s.x - 0.12 + k * 0.05, TOP + 0.008, s.y + 0.13), Vector3(0.025, 0.004, 0.025), ARROW)
+	# Low fence on the back and sides; open at the front with an arrow.
+	b.block(Vector3(0, TOP, -0.44), Vector3(0.9, 0.08, 0.04), FRAME_DARK, 0.01)
+	for x in [-0.44, 0.44]:
+		b.block(Vector3(x, TOP, 0), Vector3(0.04, 0.08, 0.9), FRAME_DARK, 0.01)
+	b.block(Vector3(0, TOP, 0), Vector3(0.03, 0.04, 0.8), FRAME_DARK)
+	b.block(Vector3(0, TOP, 0), Vector3(0.8, 0.04, 0.03), FRAME_DARK)
+	flat_arrow(b, Vector3(0, TOP - 0.07, 0.4), Vector3(0, TOP - 0.07, 0.52), 0.1, FRAME_DARK)
+	hazard(b, Vector3(0, TOP - 0.07, 0.462), 0.8, 0.07, 6)
+
+
+static func _chopper_out(b: MeshBuilder) -> void:
+	flat_arrow(b, Vector3(0, 0, -0.05), Vector3(0, 0, 0.16), 0.08, ARROW)
+
+
+# -----------------------------------------------------------------------------
+# Wall hatch
+# -----------------------------------------------------------------------------
+
+## A small framed hole through a wall at belt height, with rubber flaps. The
+## wall runs along X; the hole goes through along Z.
+static func _hatch(b: MeshBuilder) -> void:
+	var w := 0.62
+	var h := 0.42
+	var y := TOP - 0.06
+	var depth := 0.3
+	# Dark tunnel through the wall (slightly thicker than the wall).
+	b.block(Vector3(0, y, 0), Vector3(w, h, 0.212), Color("15171a"))
+	# Steel frame proud of both faces.
+	for s in [-1.0, 1.0]:
+		b.block(Vector3(s * (w * 0.5 + 0.04), y - 0.04, 0), Vector3(0.08, h + 0.08, depth), FRAME, 0.015)
+	b.block(Vector3(0, y + h, 0), Vector3(w + 0.16, 0.07, depth), FRAME, 0.015)
+	b.block(Vector3(0, y - 0.05, 0), Vector3(w + 0.16, 0.05, depth + 0.04), YELLOW, 0.01)
+	# Flaps on both sides, and hazard stripes along the top.
+	for s in [-1.0, 1.0]:
+		for k in 5:
+			var x := -w * 0.5 + w * (k + 0.5) / 5.0
+			b.box(Vector3(x, y + h * 0.55, s * 0.11), Vector3(w / 5.0 - 0.012, h * 0.85, 0.012), Color("3a3d43"))
+		hazard(b, Vector3(0, y + h + 0.035, s * (depth * 0.5 + 0.007)), w + 0.1, 0.05, 6)

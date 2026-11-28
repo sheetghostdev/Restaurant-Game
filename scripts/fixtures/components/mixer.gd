@@ -151,6 +151,32 @@ func status_text() -> String:
 	return "Has %s · add %s" % [" + ".join(have), " + ".join(want)]
 
 
+# --- Automation (# hook: A1): machines add ingredients like a player's GRAB
+# and take the finished tray from the bowl.
+
+func auto_refuse(it: Item) -> String:
+	if _out().item != null:
+		return "is full: take the tray out first"
+	if it is FoodItem:
+		if (it as FoodItem).spoiled:
+			return "won't take spoiled food"
+		if fits(it.def_id, added):
+			return ""
+		return "doesn't need %s" % Automation.with_article(Automation.kind_key(it))
+	return "only takes ingredients" if it else ""
+
+
+func auto_insert(it: Item) -> bool:
+	if not (it is FoodItem) or auto_refuse(it) != "":
+		return false
+	added.push_back(it.def_id)
+	world().despawn(it)
+	work = 0.0
+	Audio.play_at(&"crate_take", fixture.global_position, -2.0, 0.8)
+	fixture.mark_dirty()
+	return true
+
+
 func _process(_delta: float) -> void:
 	if _fill == null or fixture == null:
 		return

@@ -31,6 +31,7 @@ static var current: GameWorld
 @onready var replicator: Replicator = $Systems/Replicator
 @onready var fx: FeedbackFX = $Systems/FX
 var stats: Stats                 ## Upgrade effects (see Stats). # hook: F4
+var machines: MachineRegistry    ## Every machine part, ticked in one place. # hook: A1
 @onready var hud: HUD = $UI/HUD
 
 var entities := {}               ## net_id -> Node
@@ -68,6 +69,9 @@ func _ready() -> void:
 	stats = Stats.new()   # hook: F4
 	stats.name = "Stats"   # hook: F4
 	$Systems.add_child(stats)   # hook: F4
+	machines = MachineRegistry.new()   # hook: A1
+	machines.name = "Machines"   # hook: A1
+	$Systems.add_child(machines)   # hook: A1
 	lighting.builder = builder
 	lighting.camera = camera
 	grid.layout_changed.connect(_on_layout_changed)

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/automation/sorter.tscn" id="1_lyhju"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_bj58w"]
+
+[resource]
+script = ExtResource("2_bj58w")
+id = &"sorter"
+display_name = "Sorter"
+scene = ExtResource("1_lyhju")
+category = "automation"
+price = 150.0
+model = &"part_sorter"
+powered = true
+collision_height = 1.1
+description = "Things that match its filter go straight on; the rest turn off to the right. Set the filter with USE while holding something."

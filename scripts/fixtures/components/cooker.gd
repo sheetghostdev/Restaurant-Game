@@ -132,6 +132,16 @@ func status_text() -> String:
 	return ""
 
 
+## Automation: machines only lift food off once it has reached its perfect
+## stage (they never pull half-cooked food). # hook: A1
+func auto_keeps(it: Item) -> bool:
+	var k := cooking()
+	if k.is_empty() or k["item"] != it:
+		return false
+	var p: CookProfile = k["profile"]
+	return p.stage_index(cook_of(k)) < p.perfect_stage
+
+
 ## For the HUD progress ring above the slot.
 func cook_progress() -> float:
 	var k := cooking()

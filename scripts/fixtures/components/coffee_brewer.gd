@@ -138,6 +138,41 @@ func status_text() -> String:
 	return "%d servings left" % beans
 
 
+# --- Automation (# hook: A1): a refill handed over by a machine loads the
+# hopper; a cup is only released once it holds a full pour.
+
+func auto_refuse(it: Item) -> String:
+	if it is FoodItem and it.def_id == refill:
+		return "is full" if beans + servings_per_bag > capacity + servings_per_bag / 2 else ""
+	if it is FoodItem:
+		return "only takes %s and clean cups" % Content.display_name(refill).to_lower()
+	return ""
+
+
+func auto_insert(it: Item) -> bool:
+	if not (it is FoodItem) or it.def_id != refill or auto_refuse(it) != "":
+		return false
+	beans = mini(beans + servings_per_bag, capacity)
+	world().despawn(it)
+	Audio.play_at(&"crate_take", fixture.global_position, 0.0, 0.8)
+	fixture.mark_dirty()
+	return true
+
+
+func auto_keeps(it: Item) -> bool:
+	var s := fixture.slot(slot_index)
+	if s == null or s.item != it:
+		return false
+	var m := _mug()
+	if m == null:
+		return false
+	var c := _coffee(m)
+	if c.is_empty():
+		return true   # an empty cup waits for its pour
+	var prof := Content.item(product).cook_profile
+	return prof.stage_index(float(c.get("ck", 0.0))) < prof.perfect_stage
+
+
 func get_state() -> Dictionary:
 	return {"b": beans}
 

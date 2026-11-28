@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="BlueprintDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/blueprint_def.gd" id="1_1buv5"]
+
+[resource]
+script = ExtResource("1_1buv5")
+id = &"bp_hopper"
+display_name = "Hopper"
+price = 70.0
+requires = Array[StringName]([&"bp_conveyor"])
+unlock_day = 2
+unlocks = Array[StringName]([&"hopper"])
+description = "A hopper holds a whole crate and feeds a line one at a time. Put it at the start of a belt."

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BlueprintDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/blueprint_def.gd" id="1_73ftu"]
+
+[resource]
+script = ExtResource("1_73ftu")
+id = &"bp_sorter"
+display_name = "Sorter"
+price = 320.0
+requires = Array[StringName]([&"bp_splitter", &"bp_smart_arm"])
+unlock_stars = 3.5
+unlock_day = 6
+unlocks = Array[StringName]([&"sorter"])
+description = "Sends things that match its filter straight on and everything else to the side. Untangle a mixed line."
