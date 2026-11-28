@@ -315,6 +315,31 @@ func _run_scenario() -> void:
 				w.build.buy_blueprint(&"bp_conveyor")
 				w.build.buy_upgrade(&"belt_gearbox")
 				w.economy.money = 420.0
+			# hook: U1: --late shows a restaurant on day 18 with a good crew:
+			# most plans and several upgrade levels owned, some money to spend.
+			# --day=, --stars= and --money= override the state.
+			if "--late" in OS.get_cmdline_user_args():
+				w.day.day = 18
+				w.career.best_stars = 3.6
+				w.economy.reputation = 3.6
+				w.economy.money = 100000.0
+				for pass_n in 5:
+					for b in Content.sorted_values(Content.blueprints):
+						if (b as BlueprintDef).price < 400.0 and w.build.blueprint_offered(b):
+							w.build.buy_blueprint(b.id)
+				for id in ["sharp_knives", "sharp_knives", "sharp_knives", "hot_burners", "hot_burners", "warm_welcome", "warm_welcome", "smart_uniforms",
+						"staff_training", "staff_training", "belt_gearbox", "belt_gearbox", "servo_motors", "loyalty_card", "loyalty_card", "ice_packs",
+						"ice_packs", "ice_packs", "fire_safe_hoods", "fire_safe_hoods", "pro_toolkit", "big_bin_bags", "big_bin_bags", "big_bin_bags"]:
+					w.build.buy_upgrade(StringName(id))
+				w.economy.money = 640.0
+			for a in OS.get_cmdline_user_args():
+				if a.begins_with("--day="):
+					w.day.day = int(a.substr(6))
+				elif a.begins_with("--stars="):
+					w.career.best_stars = float(a.substr(8))
+					w.economy.reputation = float(a.substr(8))
+				elif a.begins_with("--money="):
+					w.economy.money = float(a.substr(8))
 			w.hud.catalog.open_for(p2, tab)
 			for a in OS.get_cmdline_user_args():
 				if a.begins_with("--scroll="):

@@ -113,7 +113,11 @@ s._upgrade("belt_gearbox", "Belt Gearbox", "machines", [80, 180, 360],
   `extra_plates`, `extra_mugs`, `extinguisher` (see
   `BuildManager._apply_upgrade`; add a case there for a new kind).
 - Gates: `requires` + `requires_level` (another upgrade), `requires_blueprint`,
-  `unlock_stars`, `unlock_day`, `only_theme`.
+  `unlock_stars`, `unlock_day`, `only_theme`. `unlock_stars` compares the best
+  rating the restaurant has ever reached (`BuildManager.stars_best()`), never
+  today's, so a bad day re-locks nothing; plans and expansions do the same.
+- Pick the price, day and stars from the pacing in `docs/dev/UNLOCKS.md`
+  (section 5); `tests/unlocks_test` plays a 30-day career against them.
 
 Buying is `Net.request("buy_upgrade", [id])`; `world.build.upgrade_level(id)`
 reads the level; `upgrade_lock_reason(u)` says why it can't be bought.
@@ -128,9 +132,12 @@ s._blueprint("bp_splitter", "Splitter", 120.0, ["splitter"],
 Fixtures listed in `unlocks` are hidden from the Equipment tab, left out of
 supplier deals and refused by `buy_fixture` until the plans are owned
 (`world.build.has_blueprint(id)`). A fixture can also name its plans itself
-with `FixtureDef.blueprint`; `ContentDB` links the two either way. The
-Workshop tab draws plans in steps by their `requires` depth. Buying is
-`Net.request("buy_blueprint", [id])`.
+with `FixtureDef.blueprint`; `ContentDB` links the two either way. Add
+`"branch": "moving" | "feeding" | "deciding" | "making" | "serving" | "place"`
+to the options (a part only one place has is `"place"` and also needs
+`"only_theme"`): the Workshop tab draws one row of tiles per branch, in order
+of their `requires` depth, with an arrow where a tile needs the one before it.
+Buying is `Net.request("buy_blueprint", [id])`.
 
 ## Adding a seed module
 
@@ -149,6 +156,18 @@ Modules run in name order with the seed tool as `s` (helpers: `_cook`,
 typed local from a helper needs an explicit type (`var c: CookProfile =
 s._cook(…)`), since `s` is untyped. Then `tools/dev/gd.sh seed` and commit the
 generated `resources/`.
+
+## The Upgrades and Workshop tabs
+
+Both tabs work with a keyboard or gamepad: every button, including locked
+plans and upgrades you can't afford yet, can take focus (pressing a locked one
+says why; unaffordable ones are dimmed, not disabled), and the list scrolls to
+follow focus. The Upgrades tab has Ready / All / one-family chips (`CatalogUI.
+set_upgrade_filter`), a "buy now / save for / opens next" card and tight rows
+with level pips. The Workshop shows a "next up / aim for" card, a tile tree and a
+strip under it that shows the highlighted plan: picture, what it does, what
+it gives you, what it needs (green when you have it, red when not) and what
+pressing it will do. Both fit a 1280x800 window at 120% interface size.
 
 ## Saves
 

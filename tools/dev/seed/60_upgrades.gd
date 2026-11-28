@@ -162,7 +162,7 @@ static func _machines(s) -> void:
 		"A faster gear for every conveyor belt.",
 		{"requires_blueprint": "bp_conveyor", "icon": "fixture:conveyor"})
 	s._upgrade("servo_motors", "Servo Motors", "machines", [110, 260, 560], {"arm_speed": {"mul": 0.2}},
-		"Quicker motors for arms, hoppers and dispensers.",
+		"Quicker motors for every arm, hopper, dispenser and assembler.",
 		{"requires_blueprint": "bp_grabber", "icon": "fixture:grabber"})
 	s._upgrade("wide_chutes", "Wide Chutes", "machines", [70, 160], {"hopper_empties": {"add": 2}},
 		"Hoppers stack two more empty crates on the side before anyone has to clear them.",

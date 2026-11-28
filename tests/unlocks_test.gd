@@ -61,6 +61,7 @@ func _ready() -> void:
 	t_place_content()
 	await t_wiring_street()
 	await t_catalog()
+	await t_wiring_guests()
 	await start(&"express")
 	t_this_place(&"train")
 	t_pacing_here()
@@ -595,8 +596,10 @@ func play_career(days: int, income_scale := 1.0, stars_cap := 9.0) -> Array:
 		goals.append_array(market())
 		w.day.day = d
 		var saving := goals.filter(func(i): return i["price"] > cash and i["price"] <= 10.0 * maxf(pool, 60.0))
+		saving.sort_custom(func(a, b): return a["price"] < b["price"])
 		var entry := {"day": d, "pool": pool, "cash": cash, "open": items.size(), "affordable": affordable.size(), "saving": saving.size(),
-			"bought": [], "stars": RATING[d - 1]}
+			"bought": [], "stars": RATING[d - 1],
+			"goal": ("%s $%d" % [saving[0]["name"], int(saving[0]["price"])]) if not saving.is_empty() else "-"}
 		var guard := 0
 		while guard < 12:
 			guard += 1
@@ -650,7 +653,7 @@ func t_pacing() -> void:
 			nothing.push_back(e["day"])
 		if e["saving"] == 0:
 			no_goal.push_back(e["day"])
-		print("    day %2d  %.2f★  budget $%4d  cash $%4d  open %2d  bought: %s" % [e["day"], e["stars"], int(e["pool"]), int(e["cash"]), e["open"], ", ".join(e["bought"])])
+		print("    | %d | %.2f | $%d | $%d | %d | %s | %s |" % [e["day"], e["stars"], int(e["pool"]), int(e["cash"]), e["open"], ", ".join(e["bought"]), e["goal"]])
 	check(nothing.is_empty(), "every evening of days 1 to 20 has something worthwhile to buy (days without: %s)" % [nothing])
 	check(no_goal.is_empty(), "and something better to save for (days without: %s)" % [no_goal])
 	var b3: Array = []
@@ -1031,6 +1034,53 @@ func t_wiring_street() -> void:
 			w.despawn(f)
 	reset_purchases()
 	rich()
+
+
+## A real guest: how long the queue is waited in, and what a dish sells for.
+func t_wiring_guests() -> void:
+	print("[wiring: a real guest]")
+	reset_purchases()
+	rich()
+	w.debug_command("start_service", [])
+	await wait(0.3)
+	var arch := Content.archetype(&"traveler")
+	var g0 := w.customers.spawn_group(arch, true)
+	var base := g0._wait_total
+	for i in 3:
+		buy_level(&"door_snacks")
+	var g1 := w.customers.spawn_group(arch, true)
+	check(near(g1._wait_total / base, 1.6, 0.02), "a guest in the queue waits %.0f s, then %.0f s (Door Snacks, +60%%)" % [base, g1._wait_total])
+	for i in 3:
+		buy_level(&"fine_china")
+	var t := 0.0
+	while g1.state != CustomerGroup.State.READY and t < 60.0:
+		await wait(0.5)
+		t += 0.5
+	check(g1.state == CustomerGroup.State.READY, "a traveller sat down and is ready to order (%.0f s)" % t)
+	if g1.state != CustomerGroup.State.READY:
+		return
+	g1.take_order(p)
+	var m := g1.members[0]
+	var o: Dictionary = m.orders[0]
+	var r := Content.recipe(o["recipe"])
+	var dish := _make_perfect(r, o.get("extras", []))
+	p.hold(dish)
+	m.eat_left = 0.0
+	check(g1.serve(p, dish, g1.tables[0]), "served %s" % r.display_name)
+	var expect: float = RecipeManager.order_price(o) * g1.archetype.spend * w.day.price_mult(r)
+	check(near(float(o["price"]), expect * 1.15, 0.002), "it sold for $%.2f instead of $%.2f (Fine China, +15%%)" % [o["price"], expect])
+
+
+func _make_perfect(r: RecipeDef, extras: Array = []) -> DishItem:
+	var contents := []
+	for id in r.required + extras:
+		var d := Content.item(id)
+		var ckv := 0.0
+		if d.cook_profile:
+			var pr := d.cook_profile
+			ckv = (pr.stage_ends[pr.perfect_stage - 1] + pr.stage_ends[pr.perfect_stage]) * 0.5
+		contents.push_back({"id": String(id), "ck": ckv})
+	return w.spawn_item(&"dishware", {"p": 0 if r.container == "mug" else 1, "m": 1 if r.container == "mug" else 0, "c": contents}) as DishItem
 
 
 func t_wiring_train() -> void:

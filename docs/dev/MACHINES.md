@@ -76,19 +76,20 @@ filters tell these apart:
 |---|---|---|---|---|---|---|
 | Conveyor Belt | `conveyor` | $70 | `bp_conveyor` | $40 | day 2 | `belt_speed`, 1.1 s a cell |
 | Hopper | `hopper` | $90 | `bp_hopper` (belt) | $70 | day 2 | `arm_speed`, a unit every 1.4 s |
-| Grabber Arm | `grabber` | $120 | `bp_grabber` (belt) | $90 | day 2, 1.5★ | `arm_speed`, 1.4 s |
+| Grabber Arm | `grabber` | $120 | `bp_grabber` (belt) | $90 | day 2 | `arm_speed`, 1.4 s |
 | Buffer Shelf | `buffer_shelf` | $60 | `bp_buffer_shelf` (belt) | $100 | day 3, 1.5★ | `belt_speed`, 0.8 s |
-| Auto-Chopper | `auto_chopper` | $260 | `bp_auto_chopper` (arm) | $160 | day 3, 2★ | `auto_chop_speed` |
-| Splitter | `splitter` | $110 | `bp_splitter` (belt) | $150 | day 3, 2★ | `belt_speed`, 0.8 s |
-| Long Arm | `long_arm` | $170 | `bp_long_arm` (arm) | $180 | day 4, 2.5★ | `arm_speed`, 1.4 s |
-| Cold Hopper | `cold_hopper` | $180 | `bp_cold_hopper` (hopper) | $200 | day 4, 2.5★ | `arm_speed` |
-| Belt Bridge | `belt_bridge` | $120 | `bp_belt_bridge` (splitter) | $220 | day 5, 3★ | `belt_speed`, 1.1 s |
-| Smart Arm | `smart_arm` | $190 | `bp_smart_arm` (arm) | $260 | day 5, 3★ | `arm_speed`, 1.4 s |
-| Sorter | `sorter` | $150 | `bp_sorter` (splitter + smart arm) | $320 | day 6, 3.5★ | `belt_speed`, 0.8 s |
+| Auto-Chopper | `auto_chopper` | $260 | `bp_auto_chopper` (arm) | $160 | day 3, 1.5★ | `auto_chop_speed` |
+| Splitter | `splitter` | $110 | `bp_splitter` (belt) | $150 | day 4, 2★ | `belt_speed`, 0.8 s |
+| Long Arm | `long_arm` | $170 | `bp_long_arm` (arm) | $180 | day 5, 2.5★ | `arm_speed`, 1.4 s |
+| Cold Hopper | `cold_hopper` | $180 | `bp_cold_hopper` (hopper) | $200 | day 4, 2★ | `arm_speed` |
+| Belt Bridge | `belt_bridge` | $120 | `bp_belt_bridge` (splitter) | $260 | day 7, 3★ | `belt_speed`, 1.1 s |
+| Smart Arm | `smart_arm` | $190 | `bp_smart_arm` (arm) | $240 | day 5, 2.5★ | `arm_speed`, 1.4 s |
+| Sorter | `sorter` | $150 | `bp_sorter` (splitter + smart arm) | $320 | day 8, 3★ | `belt_speed`, 0.8 s |
 | Item hatch | (in a wall) | $25 | needs `bp_conveyor` | | calm phases | |
 
-The Workshop draws these in four steps: belt; arm, hopper, buffer, splitter;
-chopper, long arm, cold hopper, bridge, smart arm; sorter.
+The Workshop draws every plan on a branch (moving, feeding, deciding, making,
+serving, place); prices, days and stars are in `docs/dev/UNLOCKS.md` and were
+re-paced by U1 (a gate is the best rating ever reached).
 
 What each does:
 
@@ -221,18 +222,18 @@ counter"; serving it and bringing plates back belong to the serving package.
 
 | Part | Fixture id | Price | Plans | Plans price | Gate | Speed |
 |---|---|---|---|---|---|---|
-| Plate Dispenser, Cup Dispenser | `plate_dispenser`, `cup_dispenser` | $140 each | `bp_dish_dispenser` (hopper) | $120 | day 3, 2★ | `arm_speed`, a dish every 1.2 s |
-| Auto-Stirrer | `auto_stirrer` | $150 | `bp_auto_stirrer` (arm) | $110 | day 3, 2★ | holds a pot at a simmer |
-| Scoop Arm | `scoop_arm` | $200 | `bp_scoop_arm` (arm) | $160 | day 4, 2.5★ | `arm_speed`, a scoop every 2.6 s |
-| Assembler | `assembler` | $380 | `bp_assembler` (arm + dispensers) | $300 | day 5, 3★ | `arm_speed`, 0.6 s a layer |
-| Order Valve | `order_valve` | $220 | `bp_order_valve` (assembler + sorter) | $340 | day 6, 3.5★ | `belt_speed`, 0.8 s |
-| Ticket Assembler | `ticket_assembler` | $650 | `bp_ticket_assembler` (assembler + valve) | $600 | day 8, 4.5★ | as the assembler |
-| Clockwork Arm (Main Street) | `clockwork_arm` | $150 | `bp_clockwork_arm` (arm) | $120 | day 3, 2★ | 2.1 s, no power |
-| Cellar Chute (Main Street) | `cellar_chute` | $160 | `bp_cellar_chute` (hopper) | $180 | day 4, 2.5★ | 3 s + 0.12 s a cell |
-| Overhead Rail (train) | `overhead_rail` | $110 | `bp_overhead_rail` (belt) | $140 | day 3, 2★ | `belt_speed`, 1.1 s |
-| Ice-Box Larder (train) | `larder_hopper` | $240 | `bp_larder_hopper` (hopper) | $200 | day 4, 2.5★ | `arm_speed`, 1.4 s |
-| Pneumatic Tube (station) | `pneumatic_tube` | $180 | `bp_pneumatic_tube` (belt) | $200 | day 3, 2★ | 0.5 s + 0.03 s a cell |
-| Tractor Pad (station) | `tractor_pad` | $170 | `bp_tractor_pad` (arm) | $160 | day 4, 2.5★ | pulls within 2.6 m |
+| Plate Dispenser, Cup Dispenser | `plate_dispenser`, `cup_dispenser` | $140 each | `bp_dish_dispenser` (hopper) | $140 | day 5, 2★ | `arm_speed`, a dish every 1.2 s |
+| Auto-Stirrer | `auto_stirrer` | $150 | `bp_auto_stirrer` (arm) | $120 | day 4, 2★ | holds a pot at a simmer |
+| Scoop Arm | `scoop_arm` | $200 | `bp_scoop_arm` (arm) | $160 | day 4, 2★ | `arm_speed`, a scoop every 2.6 s |
+| Assembler | `assembler` | $380 | `bp_assembler` (arm + dispensers) | $420 | day 8, 2.5★ | `arm_speed`, 0.6 s a layer |
+| Order Valve | `order_valve` | $220 | `bp_order_valve` (assembler + sorter) | $480 | day 12, 3.5★ | `belt_speed`, 0.8 s |
+| Ticket Assembler | `ticket_assembler` | $650 | `bp_ticket_assembler` (assembler + valve) | $1,200 | day 14, 4★ | as the assembler |
+| Clockwork Arm (Main Street) | `clockwork_arm` | $150 | `bp_clockwork_arm` (arm) | $200 | day 6, 2.5★ | 2.1 s, no power |
+| Cellar Chute (Main Street) | `cellar_chute` | $160 | `bp_cellar_chute` (hopper) | $320 | day 9, 3★ | 3 s + 0.12 s a cell |
+| Overhead Rail (train) | `overhead_rail` | $110 | `bp_overhead_rail` (belt) | $220 | day 6, 2.5★ | `belt_speed`, 1.1 s |
+| Ice-Box Larder (train) | `larder_hopper` | $240 | `bp_larder_hopper` (hopper) | $320 | day 9, 3★ | `arm_speed`, 1.4 s |
+| Pneumatic Tube (station) | `pneumatic_tube` | $180 | `bp_pneumatic_tube` (belt) | $260 | day 6, 2.5★ | 0.5 s + 0.03 s a cell |
+| Tractor Pad (station) | `tractor_pad` | $170 | `bp_tractor_pad` (arm) | $280 | day 9, 3★ | pulls within 2.6 m |
 
 Star gates compare with the best rating the restaurant has ever reached
 (`Career.stars_reached()`), so a bad day never takes plans away
@@ -412,10 +413,10 @@ rules), the staff side in `scripts/ai/staff_brain.gd`, and it is checked by
 | Part | Fixture id | Price | Plans | Plans price | Gate |
 |---|---|---|---|---|---|
 | Table Board | `status_board` | $45 | `bp_status_board` | $30 | day 2 |
-| Dish Drop | `dish_drop` | $110 | `bp_dish_drop` (belt) | $120 | day 3, 2★ |
-| Heated Pass | `heated_pass` | $140 | `bp_heated_pass` (belt) | $160 | day 3, 2.5★ |
-| Order Pad | fitted to a table | $40 a table | `bp_order_pad` (board) | $180 | day 4, 3★ |
-| Dining Belt | `dining_belt` | $95 | `bp_dining_belt` (pass + splitter) | $300 | day 5, 3.5★ |
+| Dish Drop | `dish_drop` | $110 | `bp_dish_drop` (belt) | $130 | day 3, 1.5★ |
+| Heated Pass | `heated_pass` | $140 | `bp_heated_pass` (belt) | $180 | day 4, 2★ |
+| Order Pad | fitted to a table | $40 a table | `bp_order_pad` (board) | $220 | day 5, 2.5★ |
+| Dining Belt | `dining_belt` | $95 | `bp_dining_belt` (pass + splitter) | $500 | day 10, 3.5★ |
 
 The dishwasher, sink, racks and bin needed no new parts: they gained the
 machine rules below.

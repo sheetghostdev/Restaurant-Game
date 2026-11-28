@@ -17,4 +17,4 @@ effects = {
 }
 }
 requires_blueprint = &"bp_grabber"
-description = "Quicker motors for arms, hoppers and dispensers."
+description = "Quicker motors for every arm, hopper, dispenser and assembler."
