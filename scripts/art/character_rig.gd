@@ -92,6 +92,8 @@ var _l_carry: StringName = &""
 var _l_props: Array = []      ## prop bones this look carries (others never show)
 var _posed := {}              ## bone -> last rotation written (unchanged ones are not rewritten)
 var _face_last := Vector4(INF, INF, INF, INF)   ## eye_y, tilt, brow y, joy as last written
+var _props_sig: Array = []    ## what decided the props last time
+var _face_toggles := -1       ## mouth, blush, sweat, fume as last shown
 
 
 func build(app: Dictionary) -> void:
@@ -133,6 +135,8 @@ func build(app: Dictionary) -> void:
 	_shown.clear()
 	_posed.clear()
 	_face_last = Vector4(INF, INF, INF, INF)
+	_props_sig = []
+	_face_toggles = -1
 	for bone in B.TOGGLES:
 		_show(bone, false)
 	_scale = float(app.get("scale", 1.0)) * BASE_SCALE
@@ -624,6 +628,12 @@ func _props(a: int, hk: StringName, carry: StringName, sit: bool, moving: bool) 
 	if _l_props.is_empty():
 		return
 	var cyc := int((_t + _seed * 0.01) / 2.0) % 4 == 3
+	# What shows depends only on these: unchanged since the last update,
+	# nothing to do.
+	var sig := [a, hk, carry, sit, cyc]
+	if sig == _props_sig:
+		return
+	_props_sig = sig
 	for bone in _l_props:
 		_show(bone, _want_prop(bone, a, hk, carry, sit, cyc))
 
@@ -701,11 +711,14 @@ func _face(dt: float, a: int, hk: StringName, moving: bool, over: StringName) ->
 		&"effort":
 			mouth = B.M_FLAT
 			sweat = true
-	for mb in MOUTHS:
-		_show(mb, mb == mouth)
-	_show(B.BLUSH, blush)
-	_show(B.SWEAT, sweat)
-	_show(B.FUME, fume)
+	var toggles := mouth | (int(blush) << 8) | (int(sweat) << 9) | (int(fume) << 10)
+	if toggles != _face_toggles:
+		_face_toggles = toggles
+		for mb in MOUTHS:
+			_show(mb, mb == mouth)
+		_show(B.BLUSH, blush)
+		_show(B.SWEAT, sweat)
+		_show(B.FUME, fume)
 	# Blinks (joy eyes replace the eyes).
 	_blink -= dt
 	var eye_y := 1.0
