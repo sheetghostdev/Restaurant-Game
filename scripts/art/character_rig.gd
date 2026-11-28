@@ -89,6 +89,8 @@ var _l_tired := false
 var _l_guest := true
 var _l_blush := false
 var _l_carry: StringName = &""
+var _l_player := false
+var _low_shown := false       ## the far-away body is on (far, or Low graphics)
 var _l_props: Array = []      ## prop bones this look carries (others never show)
 var _posed := {}              ## bone -> last rotation written (unchanged ones are not rewritten)
 var _face_last := Vector4(INF, INF, INF, INF)   ## eye_y, tilt, brow y, joy as last written
@@ -153,6 +155,8 @@ func _read_look() -> void:
 	_l_guest = look.get("role", &"guest") == &"guest"
 	_l_blush = bool(look.get("blush", false))
 	_l_carry = look.get("carry", &"")
+	_l_player = look.get("role", &"guest") == &"player"
+	_low_shown = false
 	_l_props = []
 	var props: Array = look.get("props", [])
 	for bone in PROP_BONES:
@@ -225,13 +229,17 @@ func _update_tier() -> void:
 				t = 2
 			elif cam.global_position.distance_to(p) > maxf(FAR_DIST, float(cam.call("distance")) * 1.35 if cam.has_method("distance") else 0.0):
 				t = 1
-	if t != _tier:
+	# Low graphics: guests and staff wear their far-away body everywhere
+	# (players keep the full one): about half the people's triangles (Q1).
+	var low := _tier == 1 or (t == 0 and not _l_player and WorldLook.tier() == 0)
+	if t != _tier or low != _low_shown:
 		_tier = t
-		if _tier == 1 and _low_mesh == null:
+		_low_shown = low
+		if low and _low_mesh == null:
 			var lo := CharacterLooks.resolve(appearance, true)
 			_low_mesh = B.assemble(lo["parts"], lo["palette"], lo["key"])
 		if _mesh:
-			_mesh.mesh = _low_mesh if _tier == 1 else _full_mesh
+			_mesh.mesh = _low_mesh if low else _full_mesh
 			_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if _tier == 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 

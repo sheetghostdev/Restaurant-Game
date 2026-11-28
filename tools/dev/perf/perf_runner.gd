@@ -128,6 +128,8 @@ func _ready() -> void:
 	await _wait_real(seconds)
 	_measuring = false
 	_report()
+	if "--breakdown" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
+		await _breakdown()
 	if is_host:
 		await _wait_real(8.0)   # the client is still measuring
 	_quit(0)
@@ -516,6 +518,36 @@ func _report() -> void:
 		if f:
 			f.store_string(JSON.stringify(rep, "  "))
 			f.close()
+
+
+## Rendered: what each part of the world costs to draw (hidden one at a
+## time: draw calls and primitives that go away).
+func _breakdown() -> void:
+	var base := await _draw_counts()
+	var parts := {"people": w.actors_root, "fixtures": w.fixtures_root, "items": w.items_root, "building": w.builder, "effects": w.effects_root}
+	if w.theme_node:
+		parts["place extras"] = w.theme_node
+	for k in parts:
+		var n: Node3D = parts[k]
+		if n == null:
+			continue
+		n.visible = false
+		var c := await _draw_counts()
+		n.visible = true
+		print("PERF DRAW %-13s draw calls %5d  primitives %7d" % [k, base[0] - c[0], base[1] - c[1]])
+	print("PERF DRAW %-13s draw calls %5d  primitives %7d" % ["all", base[0], base[1]])
+
+
+func _draw_counts() -> Array:
+	for i in 3:
+		await RenderingServer.frame_post_draw
+	var dc := 0.0
+	var pr := 0.0
+	for i in 4:
+		await RenderingServer.frame_post_draw
+		dc += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		pr += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+	return [dc / 4.0, pr / 4.0]
 
 
 func _sum(key: String) -> float:
