@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/automation/dining_belt.tscn" id="1_gcuhj"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_kq4f4"]
+
+[resource]
+script = ExtResource("2_kq4f4")
+id = &"dining_belt"
+display_name = "Dining Belt"
+scene = ExtResource("1_gcuhj")
+category = "automation"
+price = 95.0
+model = &"part_dining_belt"
+powered = true
+collision_height = 0.72
+description = "A belt for the dining room. A guest waiting for exactly the dish going past takes it off themselves. Keep a way to every table."

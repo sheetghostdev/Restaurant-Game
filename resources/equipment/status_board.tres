@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FixtureDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/automation/status_board.tscn" id="1_la5cn"]
+[ext_resource type="Script" path="res://scripts/resources/fixture_def.gd" id="2_rbnpy"]
+
+[resource]
+script = ExtResource("2_rbnpy")
+id = &"status_board"
+display_name = "Table Board"
+scene = ExtResource("1_la5cn")
+category = "automation"
+price = 45.0
+unlock_day = 2
+model = &"part_status_board"
+collision_height = 1.6
+description = "One tile per table, in the tables' colours: who is ready to order, who is waiting for how many dishes, who needs clearing. It rings when a table is ready."

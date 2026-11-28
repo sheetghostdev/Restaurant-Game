@@ -158,7 +158,7 @@ func _cell_clear_of_items(c: Vector2i) -> bool:
 
 
 func can_place_at(c: Vector2i, def: FixtureDef, ignore: Fixture = null) -> bool:
-	return world.grid.can_place(c, def, ignore) and _cell_clear_of_items(c)
+	return world.grid.can_place(c, def, ignore) and _cell_clear_of_items(c) and Serving.placement_refusal(world, c, def, ignore) == ""   # hook: A3 (keep a way to every table)
 
 
 func try_lift(p: PlayerCharacter, f: Fixture) -> bool:
@@ -200,6 +200,9 @@ func try_place_carried(p: PlayerCharacter) -> bool:
 	var c := placement_cell(p)
 	if not can_place_at(c, f.def, f):
 		Audio.play_at(&"error", p.global_position)
+		var why := Serving.placement_refusal(world, c, f.def, f)   # hook: A3
+		if why != "":   # hook: A3
+			Net.notify_peer(p.peer_id, why, &"error")   # hook: A3
 		return false
 	_put_down(p, f, c)
 	return true

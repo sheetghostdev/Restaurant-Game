@@ -20,6 +20,15 @@ var _cloth: Node3D
 var _painted := -1
 var _chairs: Node3D    ## chair models, placed in world space around the table
 var _chairs_key := ""
+## An order pad is fitted (package A3): guests order on it by themselves.
+var pad := false
+var _pad_vis: Node3D
+var _pad_screen: MeshInstance3D
+var _pad_lit := -1
+
+## What fitting an order pad to a table costs (needs the Order Pad plans).
+const PAD_PRICE := 40.0
+const PAD_PLANS := &"bp_order_pad"
 
 ## Table colours, in table-number order. Tickets name tables by colour
 ## ("Red table") instead of numbers nobody wants to memorise.
@@ -226,7 +235,7 @@ func query(actor: Node, verb: int) -> Dictionary:
 			return {"label": "Take order", "anim": CharacterRig.Anim.THINK}
 		if messy and (not seated or gv.get("l", false)):
 			return {"label": "Wipe table", "hold": true, "anim": CharacterRig.Anim.WIPE, "progress": wipe / 1.2}
-		return {}
+		return _pad_query(held, seated)
 	# GRAB
 	if held is DishItem:
 		var d := held as DishItem
@@ -262,7 +271,7 @@ func perform(actor: Node, verb: int, delta: float) -> bool:
 				world().fx.sparkle(fixture.global_position + Vector3(0, 0.9, 0), Color(1, 1, 1))
 				fixture.mark_dirty()
 			return true
-		return false
+		return _pad_perform(held, g != null)
 	if held is DishItem:
 		var d := held as DishItem
 		if d.dirty:
@@ -307,6 +316,69 @@ func _clear_into(actor: Node, pile: DishItem) -> bool:
 	return took
 
 
+# -----------------------------------------------------------------------------
+# Order pad (package A3)
+# -----------------------------------------------------------------------------
+
+## Fitting or taking off an order pad: USE with empty hands on an empty
+## table in a calm phase (morning or evening), like fitting an item hatch.
+func _pad_query(held: Item, seated: bool) -> Dictionary:
+	var w := world()
+	if held != null or seated or w == null or w.day == null or not w.is_calm():
+		return {}
+	if pad:
+		return {"label": "Take off the order pad (+%s back)" % GameConst.money(PAD_PRICE)}
+	if w.build and w.build.has_blueprint(PAD_PLANS):
+		return {"label": "Fit an order pad (%s)" % GameConst.money(PAD_PRICE)}
+	return {}
+
+
+func _pad_perform(held: Item, seated: bool) -> bool:
+	if _pad_query(held, seated).is_empty():
+		return false
+	if pad:
+		# Refunded in full (an undone expense, not income), so fitting one by
+		# mistake costs nothing.
+		world().economy.charge(-PAD_PRICE, "Order pad taken off")
+		set_pad(false)
+	else:
+		if not world().economy.spend(PAD_PRICE, "Order pad"):
+			return false
+		set_pad(true)
+	Audio.play_at(&"construct", fixture.global_position, -6.0)
+	world().fx.dust(fixture.global_position + Vector3(0, 0.7, 0))
+	return true
+
+
+func set_pad(on: bool) -> void:
+	pad = on
+	fixture.mark_dirty()
+
+
+## The pad on the table top: a little tablet whose screen lights while the
+## table orders on it.
+func _show_pad() -> void:
+	if pad and _pad_vis == null:
+		_pad_vis = Models.instance(&"order_pad")
+		_pad_vis.position = Vector3(0.3, 0.72, -0.3)
+		_pad_vis.rotation.y = PI * 0.25
+		_pad_vis.scale = Vector3.ONE * 1.5   # drawn larger than life, like the food
+		fixture.add_child(_pad_vis)
+		_pad_screen = Models.instance(&"order_pad_screen") as MeshInstance3D
+		_pad_screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_pad_vis.add_child(_pad_screen)
+		_pad_lit = -1
+	elif not pad and _pad_vis:
+		_pad_vis.queue_free()
+		_pad_vis = null
+		_pad_screen = null
+	if _pad_screen:
+		var lit := 1 if _group_view().get("o", false) else 0
+		if lit != _pad_lit:
+			_pad_lit = lit
+			_pad_screen.material_override = Models.mat_emissive(Color("ffc23d") if lit == 1 else Color("5fd0c8"), 2.4 if lit == 1 else 0.9)
+
+
 func make_messy() -> void:
 	messy = true
 	fixture.mark_dirty()
@@ -324,6 +396,7 @@ func _process(_delta: float) -> void:
 		_crumbs.queue_free()
 		_crumbs = null
 	_paint_cloth()
+	_show_pad()
 	if fixture.is_inside_tree():
 		_update_chairs()
 
@@ -336,7 +409,7 @@ func status_text() -> String:
 		return "Needs wiping"
 	if has_dirty_dishes():
 		return "Dirty dishes"
-	return "%s table · %d seats" % [name_of(number), seated_sides().size()]
+	return "%s table · %d seats%s" % [name_of(number), seated_sides().size(), " · order pad" if pad else ""]
 
 
 func on_placed() -> void:
@@ -353,6 +426,8 @@ func get_state() -> Dictionary:
 	var d := {"n": number}
 	if messy:
 		d["m"] = true
+	if pad:
+		d["p"] = true
 	if not _view.is_empty():
 		d["g"] = _view
 	return d
@@ -361,5 +436,6 @@ func get_state() -> Dictionary:
 func set_state(d: Dictionary) -> void:
 	number = d.get("n", number)
 	messy = d.get("m", false)
+	pad = d.get("p", false)
 	if not Net.is_authority():
 		_view = d.get("g", {})

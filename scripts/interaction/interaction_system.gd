@@ -741,6 +741,10 @@ func _build_hint(p: Node, t: Node) -> Dictionary:
 	if p.carried_fixture:
 		h["grab"] = "Place"
 		h["alt"] = "Rotate"
+		var why := Serving.placement_refusal(world, world.build.placement_cell(p), p.carried_fixture.def, p.carried_fixture)   # hook: A3
+		if why != "":   # hook: A3
+			h["grab"] = why   # hook: A3
+			h["grab_blocked"] = true   # hook: A3
 		return h
 	var held: Item = p.held()
 	if held is ToolItem:
@@ -787,6 +791,9 @@ func _build_hint(p: Node, t: Node) -> Dictionary:
 		h["grab"] = "Drop"
 	if held is PackageItem and world.is_calm():
 		h["grab"] = "Unpack here"
+		var pwhy := Serving.placement_refusal(world, world.build.placement_cell(p), (held as PackageItem).fixture_def())   # hook: A3
+		if pwhy != "":   # hook: A3
+			h["grab"] = pwhy   # hook: A3
 	if held:
 		var plan: Dictionary = _toss.get(p, {})
 		h["alt"] = String(plan.get("label", "Toss"))

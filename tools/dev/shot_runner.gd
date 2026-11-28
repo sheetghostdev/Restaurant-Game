@@ -178,6 +178,8 @@ func _run_scenario() -> void:
 			Engine.time_scale = 3.0   # hook: A2
 			await get_tree().create_timer(14.0).timeout   # hook: A2
 			Engine.time_scale = 1.0   # hook: A2
+		"serving":   # hook: A3
+			await _stage_serving(w)   # hook: A3
 		"train_stop":
 			# Service, fast-forwarded to the first station with the market open.
 			Engine.time_scale = 4.0
@@ -706,6 +708,98 @@ func _stage_parts(w: GameWorld) -> void:   # hook: A2
 		if ids[i] == &"assembler":
 			(f2.get_component("Assembler") as Assembler).set_job(MakingRules.code_of(&"burger", [&"lettuce_chopped"]))
 	w.players()[0].global_position = GameConst.cell_center(o + Vector2i(3, 3))
+
+
+## Serving and returning (package A3): a dining belt between the tables with
+## guests taking their dishes off it, the table board, a heated pass with a
+## waiter, and the way back: dish drop, belt, dishwasher, belt, plate rack.
+## Built from the live layout, so it works in every place.
+func _stage_serving(w: GameWorld) -> void:
+	var SL = load("res://tests/serving_layout.gd")
+	w.economy.earn(5000.0, "shot")
+	for b in Content.blueprints.values():
+		if not w.build.blueprints.has((b as BlueprintDef).id):
+			w.build.blueprints.push_back((b as BlueprintDef).id)
+	w.debug_command("start_service", [])
+	w.customers.schedule.clear()
+	w.customers.clear_all()
+	w.stats.set_source(&"shot:patient", {&"patience": {"mul": 20.0}})
+	var run: Dictionary = SL.find_run(w, 5)
+	var ret: Dictionary = SL.build_return(w, run["cells"][4] if not run.is_empty() else Vector2i(-99999, -99999))
+	print("serving: belt %s, way back %s" % [run.get("cells", []), (ret["drop"] as Fixture).cell if not ret.is_empty() else "none"])
+	if run.is_empty():
+		print("serving: no room for a dining belt")
+		return
+	var f: Vector2i = run["f"]
+	var rot := GameConst.rot_from_dir(f)
+	var belts := []
+	for c in run["cells"]:
+		belts.push_back(SL.spawn(w, &"dining_belt", c, rot))
+	var head: Vector2i = run["cells"][0] - f
+	var src: Fixture = null
+	if w.grid.fixture_at(head) == null and w.grid.is_building(head) and w.grid.walkable(head):
+		src = SL.spawn(w, &"buffer_shelf", head, rot)
+	w.customers.mark_tables_dirty()
+	await get_tree().create_timer(0.3).timeout
+	RecipeManager.menu = [&"burger", &"fries", &"salad"] as Array[StringName]
+	var groups := []
+	var seen := {}
+	for e in run["chairs"]:
+		var key := str(e["table"].cell)
+		for c in w.customers.clusters():
+			if c["tables"].has(e["table"]):
+				key = str(c["tables"][0].cell)
+		if seen.has(key):
+			continue
+		seen[key] = true
+		var g: CustomerGroup = SL.seat_guest(w, e["table"], e["side"])
+		groups.push_back([g, int(e["k"])])
+		(e["table"].get_component("SeatingTable") as SeatingTable).set_pad(groups.size() % 2 == 0)
+	await get_tree().create_timer(0.4).timeout
+	for e in groups:
+		(e[0] as CustomerGroup).take_order(w.players()[0])
+	# Dishes on their way: the first guest's is arriving, the rest a cell or
+	# two short of their guests or waiting on the stand-in shelf.
+	var i := 0
+	for e in groups:
+		var g2: CustomerGroup = e[0]
+		for m in g2.members:
+			for o in m.orders:
+				var d: DishItem = SL.dish(w, o["recipe"], o.get("extras", []))
+				var k := maxi(int(e[1]) - 2 - i % 2, 0) if i > 0 else int(e[1])
+				var slot: ItemSlot = (belts[k] as Fixture).slot(0)
+				if slot.item == null:
+					slot.put(d)
+				elif src and src.slot(i % 4).item == null:
+					src.slot(i % 4).put(d)
+				else:
+					w.despawn(d)
+				i += 1
+	# The way back, busy.
+	if not ret.is_empty():
+		var dd := (ret["drop"] as Fixture).get_component("DishDrop") as DishDrop
+		dd.machine_insert(w.spawn_item(&"dishware", {"p": 7, "m": 2, "dt": true}), Automation.NO_CELL)
+		(ret["belt2"] as Fixture).slot(0).put(w.spawn_item(&"dishware", {"p": 5, "m": 0}))
+		((ret["rack"] as Fixture).get_component("DishRack") as DishRack).count = 6
+		w.staff.hire(&"busser")
+		w.staff.workers().back().global_position = (ret["drop"] as Fixture).global_position + Vector3(0.6, 0, 0.9)
+	var pass_row: Dictionary = SL.find_row(w, SL.kitchen_rooms(w), 2, &"conveyor", run["cells"][4])
+	if not pass_row.is_empty():
+		var hp: Fixture = SL.spawn(w, &"heated_pass", pass_row["cells"][1], GameConst.rot_from_dir(pass_row["f"]))
+		(hp.get_component("HeatedPass") as HeatedPass).machine_insert(SL.dish(w, &"burger"), Automation.NO_CELL)
+		(hp.get_component("HeatedPass") as HeatedPass).machine_insert(SL.dish(w, &"fries"), Automation.NO_CELL)
+		w.staff.hire(&"waiter")
+		w.staff.workers().back().global_position = hp.global_position + Vector3(0.8, 0, 0.8)
+	var board_row: Dictionary = SL.find_row(w, SL.kitchen_rooms(w), 1, &"status_board", run["cells"][4])
+	if not board_row.is_empty():
+		SL.spawn(w, &"status_board", board_row["cells"][0], 0)
+	# Frame the dining belt and the kitchen side together.
+	var mid := GameConst.cell_center(run["cells"][2])
+	if not ret.is_empty():
+		mid = (mid * 2.0 + (ret["washer"] as Fixture).global_position) / 3.0
+	w.players()[0].global_position = mid
+	w.camera.zoom_bias = -0.3
+	await get_tree().create_timer(0.5).timeout
 
 
 func _report_bad_transforms(n: Node) -> void:

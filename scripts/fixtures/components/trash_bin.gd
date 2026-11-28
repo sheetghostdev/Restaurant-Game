@@ -99,6 +99,12 @@ func _count_waste_item(it: Item) -> void:
 		world().stats_add(&"waste_cost", cr.count * (cd.unit_cost if cd else 1.0))
 
 
+## Machines never feed a bin (docs/dev/MACHINES.md): only a person decides
+## to throw something away.
+func auto_refuse(_it: Item) -> String:
+	return "is for people: machines never throw things away"
+
+
 func _process(delta: float) -> void:
 	if _lid:
 		_lid_t = maxf(_lid_t - delta, 0.0)
