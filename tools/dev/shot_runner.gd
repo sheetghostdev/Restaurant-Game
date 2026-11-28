@@ -3,10 +3,14 @@ extends Node
 ## screenshots. Used for visual checks in CI-like environments.
 ## Run: godot --path . res://tools/dev/shot_runner.tscn -- --shot=out.png [--delay=3] [--scenario=name]
 ##      [--closeup] [--players=N] [--at=x,z] [--menu] [--dump-icons]
+##      [--quality=low|medium|high|ultra]   (default high; never saved)
+##      [--win=1280x800] [--ui=1.4]   window size and interface scale
+##      [--settings=N] open settings tab N (0 Display .. 5 Comfort), in the title menu or the pause menu
 
 var shot_path := "user://shot.png"
 var delay := 3.0
 var scenario := ""
+var quality := "high"
 var main: Node
 
 
@@ -18,6 +22,18 @@ func _ready() -> void:
 			delay = float(a.substr(8))
 		elif a.begins_with("--scenario="):
 			scenario = a.substr(11)
+		elif a.begins_with("--quality="):
+			quality = a.substr(10)
+		elif a.begins_with("--win="):
+			var wh := a.substr(6).split("x")
+			get_window().size = Vector2i(int(wh[0]), int(wh[1]))
+		elif a.begins_with("--ui="):
+			Settings.autosave = false
+			Settings.set_value("ui_scale", float(a.substr(5)))
+	# Pictures always use a named quality preset (so they compare), and the
+	# player's saved settings are left alone.
+	Settings.autosave = false
+	Settings.set_value("quality_preset", quality)
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	if not "--menu" in OS.get_cmdline_user_args():
@@ -51,6 +67,19 @@ func _ready() -> void:
 		if a.begins_with("--at=") and _world():
 			var xz := a.substr(5).split(",")
 			_world().players()[0].global_position = Vector3(float(xz[0]), 0, float(xz[1]))
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--settings="):
+			var panel: SettingsPanel = null
+			if _world():
+				_world().hud.pause_menu.open()
+				_world().hud.pause_menu._toggle_settings()
+				panel = _world().hud.pause_menu._settings
+			elif main.menu:
+				main.menu._show_settings(true)
+				panel = main.menu._settings
+			if panel:
+				panel._show_tab(int(a.substr(11)))
+				panel.focus_first()
 	if "--recipes" in OS.get_cmdline_user_args() and _world():
 		_world().hud.recipe_book.open()
 	if "--closeup" in OS.get_cmdline_user_args() and _world():
