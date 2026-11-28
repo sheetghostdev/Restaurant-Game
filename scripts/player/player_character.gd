@@ -84,6 +84,8 @@ var _step_dist := 0.0
 var _remote_target := Vector3.ZERO
 var _remote_yaw := 0.0
 var _has_remote := false
+var _snaps := NetSnapshots.new()  ## network: positions of a player moved by another machine
+var _remote_vel := Vector3.ZERO
 var _prev_mag := 0.0
 var _dash_t := 0.0
 var _dash_cd := 0.0
@@ -258,10 +260,18 @@ func _physics_process(delta: float) -> void:
 		if not Net.is_authority():
 			Net.send_player_state(self)
 	elif _has_remote:
-		# Remote player: ease toward the latest network position.
+		# Remote player: played back from a small interpolation buffer, so
+		# uneven packets still give even movement.
 		var before := global_position
-		global_position = global_position.lerp(_remote_target, clampf(delta * 14.0, 0, 1))
-		rotation.y = lerp_angle(rotation.y, _remote_yaw, clampf(delta * 14.0, 0, 1))
+		var s := _snaps.sample()
+		if s.is_empty():
+			global_position = global_position.lerp(_remote_target, clampf(delta * 14.0, 0, 1))
+			rotation.y = lerp_angle(rotation.y, _remote_yaw, clampf(delta * 14.0, 0, 1))
+			_remote_vel = (_remote_target - global_position) * 10.0
+		else:
+			global_position = s[0]
+			rotation.y = float(s[1])
+			_remote_vel = s[2]
 		facing = Vector3(sin(rotation.y), 0, cos(rotation.y))
 		_remote_dash_fx(before, delta)
 	position.y = 0.0
@@ -493,7 +503,7 @@ func _remote_dash_fx(before: Vector3, delta: float) -> void:
 func _update_anim(delta: float) -> void:
 	var hv := Vector3(velocity.x, 0, velocity.z)
 	if not is_local() and _has_remote:
-		hv = (_remote_target - global_position) * 10.0
+		hv = Vector3(_remote_vel.x, 0, _remote_vel.z)
 	rig.speed = clampf(hv.length() / WALK_SPEED, 0.0, 1.4)
 	rig.carrying = held() != null or carried_fixture != null
 	rig.heavy = carried_fixture != null or (held() != null and held().is_heavy())
@@ -517,6 +527,29 @@ func apply_remote_motion(pos: Vector3, yaw: float) -> void:
 		global_position = pos
 		rotation.y = yaw
 	_has_remote = true
+
+
+## Network: a position of this player from another machine, stamped with
+## that machine's clock (milliseconds). Played back by `_snaps`.
+func push_net_motion(t_ms: int, pos: Vector3, yaw: float, anim := -1) -> void:
+	if is_local():
+		return
+	_remote_target = pos
+	_remote_yaw = yaw
+	if not _has_remote:
+		global_position = pos
+		rotation.y = yaw
+	_has_remote = true
+	_snaps.interval = 1.0 / (30.0 if Net.is_authority() else Replicator.MOTION_HZ)
+	_snaps.push(t_ms, pos, yaw)
+	if anim >= 0:
+		play_action(anim, 0.15)
+
+
+## The newest position known for this player (the host judges presses from
+## it, not from the slightly older one being shown).
+func net_position() -> Vector3:
+	return _remote_target if _has_remote and not is_local() else global_position
 
 
 func get_motion() -> Array:

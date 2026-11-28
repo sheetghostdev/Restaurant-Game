@@ -31,7 +31,7 @@ signal position_corrected(net_id: int)
 const DEFAULT_PORT := 24680
 const MAX_CLIENTS := 5
 ## Bump whenever an RPC signature or a replicated record changes shape.
-const PROTOCOL := 2
+const PROTOCOL := 3
 const NAME_MAX := 16
 const NAME_HARD_MAX := 64           ## longer than this is not a typo: refuse
 const CONNECT_TIMEOUT := 12.0       ## client: seconds to get a world after join()
@@ -70,8 +70,11 @@ var sim_lag := 0.0
 var sim_jitter := 0.0
 var sim_loss := 0.0
 var sim_measure := false
+## With `sim_measure`: broadcast kind -> bytes sent to each peer (roughly).
+var traffic := {}
 
 var _motion_t := {}            ## net_id -> seconds since the last motion send
+var _motion_last := {}         ## net_id -> [last packed position, repeats]
 var _last_buttons := {}
 var _peer_names := {}          ## host: ready peer -> name
 var _peer_extra := {}          ## host: ready peer -> [tags of extra players]
@@ -270,6 +273,7 @@ func peer_name(peer: int) -> String:
 func _reset_session() -> void:
 	_last_buttons.clear()
 	_motion_t.clear()
+	_motion_last.clear()
 	_peer_names.clear()
 	_peer_extra.clear()
 	_pending.clear()
@@ -631,12 +635,22 @@ func _check_extra_waiting(now: int) -> void:
 # Client -> server: movement and buttons
 # -----------------------------------------------------------------------------
 
-## Called every physics frame for local players on a client.
+## Called every physics frame for local players on a client: 30 times a
+## second, 12 bytes (NetCodec.pack_player), and nothing while standing still
+## (after a couple of repeats, in case one is lost).
 func send_player_state(p: Node) -> void:
 	var t: float = _motion_t.get(p.net_id, 1.0) + get_physics_process_delta_time()
 	if t >= 1.0 / 30.0:
 		t = 0.0
-		_c_motion.rpc_id(1, p.net_id, p.global_position.x, p.global_position.z, p.rotation.y, p.input_move.x, p.input_move.y)
+		var b := NetCodec.pack_player(NetCodec.now_ms(), p.global_position, p.rotation.y, p.input_move)
+		var key := b.slice(4)
+		var last: Array = _motion_last.get(p.net_id, [])
+		if last.is_empty() or last[0] != key:
+			_motion_last[p.net_id] = [key, 0]
+			_c_motion.rpc_id(1, p.net_id, b)
+		elif int(last[1]) < 2:
+			last[1] = int(last[1]) + 1
+			_c_motion.rpc_id(1, p.net_id, b)
 	_motion_t[p.net_id] = t
 
 
@@ -662,15 +676,16 @@ func _owned_player(net_id: int) -> PlayerCharacter:
 
 
 @rpc("any_peer", "unreliable_ordered")
-func _c_motion(net_id: int, x: float, z: float, yaw: float, mx: float, my: float) -> void:
+func _c_motion(net_id: int, data: PackedByteArray) -> void:
 	var p := _owned_player(net_id)
 	if p == null:
 		return
-	if not (is_finite(x) and is_finite(z) and is_finite(yaw) and is_finite(mx) and is_finite(my)):
-		_warn("nan%d" % p.peer_id, "Net: dropped a non-finite position from peer %d" % p.peer_id)
+	var m := NetCodec.unpack_player(data)
+	if m.is_empty():
+		_warn("badmove%d" % p.peer_id, "Net: dropped a malformed position from peer %d" % p.peer_id)
 		return
-	p.apply_remote_motion(vet_motion(p, Vector3(x, 0, z)), wrapf(yaw, -PI, PI))
-	p.input_move = Vector2(mx, my).limit_length(1.0)
+	p.push_net_motion(int(m["t"]), vet_motion(p, m["pos"]), m["yaw"])
+	p.input_move = m["move"]
 
 
 ## Host: how far a client's player may really have moved. Movement is paid
@@ -910,6 +925,10 @@ func _warn(key: String, msg: String) -> void:
 func send_all(method: StringName, args: Array) -> void:
 	if not is_hosting():
 		return
+	if sim_measure:
+		# Development: roughly what each kind of broadcast costs (bytes per peer).
+		var k := String(method) + (":" + String(args[0]) if method in [&"_s_shared", &"_s_shared_delta"] else "")
+		traffic[k] = int(traffic.get(k, 0)) + var_to_bytes(args).size()
 	for id in _peer_names:
 		callv(&"rpc_id", [id, method] + args)
 
@@ -1042,10 +1061,10 @@ func _s_state(batch: Array) -> void:
 
 
 @rpc("authority", "unreliable_ordered")
-func _s_motion(batch: Array) -> void:
+func _s_motion(batch: PackedByteArray) -> void:
 	var w := GameWorld.current
 	if w:
-		w.replicator.apply_motion(batch)
+		w.replicator.apply_motion_packed(batch)
 
 
 @rpc("authority", "reliable")
@@ -1053,3 +1072,11 @@ func _s_shared(key: String, data: Dictionary) -> void:
 	var w := GameWorld.current
 	if w:
 		w.replicator.apply_shared(StringName(key), data)
+
+
+## Only the keys of a shared channel that changed since the last send.
+@rpc("authority", "reliable")
+func _s_shared_delta(key: String, changed: Dictionary, removed: Array) -> void:
+	var w := GameWorld.current
+	if w:
+		w.replicator.apply_shared_delta(StringName(key), changed, removed)

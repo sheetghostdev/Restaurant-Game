@@ -71,6 +71,7 @@ func _host() -> void:
 		t += get_physics_process_delta_time()
 	var sim := Net.sim()
 	sim.reset_counters()
+	Net.traffic.clear()
 	var t0 := Time.get_ticks_msec()
 	var groups_max := 0
 	while float(Time.get_ticks_msec() - t0) / 1000.0 < WINDOW:
@@ -84,6 +85,10 @@ func _host() -> void:
 	var in_b := int(sim.bytes_in.get(peer, 0))
 	var in_p := int(sim.packets_in.get(peer, 0))
 	print("HOST BANDWIDTH: to the joiner %.0f B/s in %.0f packets/s; from the joiner %.0f B/s in %.0f packets/s (%.1f s, up to %d guests, %d staff, %d players)" % [out_b / secs, out_p / secs, in_b / secs, in_p / secs, secs, groups_max, w.all_of_kind(&"staff").size(), w.players().size()])
+	var kinds := Net.traffic.keys()
+	kinds.sort_custom(func(a, b): return int(Net.traffic[a]) > int(Net.traffic[b]))
+	for k in kinds:
+		print("HOST BANDWIDTH:   %-28s %6.0f B/s" % [k, int(Net.traffic[k]) / secs])
 	_done.rpc_id(peer)
 	await wait(3.0)
 	Saves.delete()
