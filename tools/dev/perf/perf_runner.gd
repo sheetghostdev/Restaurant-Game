@@ -397,6 +397,8 @@ func _begin_measure() -> void:
 		Net.sim().reset_counters()
 		Net.traffic.clear()
 	_info["bytes0_t"] = Time.get_ticks_msec()
+	_cpu0 = _cpu_ticks()
+	_frames0 = Engine.get_process_frames()
 	_measuring = true
 	_end.phase0 = w.day.phase if w and w.day else -1
 
@@ -459,6 +461,7 @@ func _report() -> void:
 		"physics_scripts_ms": _stats_of("phys_scripts"),
 		"physics_step_ms": {"mean": _sum("phys") / maxf(_sum("steps"), 1.0) / 1000.0, "p99": _stats_of("phys")["p99"]},
 		"steps_per_frame": float(_sum("steps")) / maxf(_frames.size(), 1.0),
+		"cpu_ms_per_frame": (float(_cpu_ticks() - _cpu0) * 10.0 / maxf(Engine.get_process_frames() - _frames0, 1.0)) if _cpu0 >= 0 else -1.0,
 		"fps": _frames.size() / maxf(seconds, 0.001),
 		"nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
 		"objects": Performance.get_monitor(Performance.OBJECT_COUNT),
@@ -550,6 +553,24 @@ func _draw_counts() -> Array:
 	return [dc / 4.0, pr / 4.0]
 
 
+var _cpu0 := -1
+var _frames0 := 0
+
+
+## CPU time this process has used (all its threads), in clock ticks, from
+## /proc/self/stat (Linux); -1 elsewhere. Unlike wall time it hardly
+## changes when other programs share the machine.
+static func _cpu_ticks() -> int:
+	var f := FileAccess.open("/proc/self/stat", FileAccess.READ)
+	if f == null:
+		return -1
+	var txt := f.get_as_text()
+	var parts := txt.substr(txt.rfind(")") + 2).split(" ")
+	if parts.size() < 13:
+		return -1
+	return int(parts[11]) + int(parts[12])
+
+
 func _sum(key: String) -> float:
 	var s := 0.0
 	for f in _frames:
@@ -589,6 +610,14 @@ func _note(what: String, call_ms: float, frame_ms: float) -> void:
 
 
 func _run_hitches() -> void:
+	var warm := "--prewarm" in OS.get_cmdline_user_args()
+	if warm:
+		# What the loading card does before the restaurant opens.
+		var t0w := Time.get_ticks_usec()
+		var pw := Prewarm.new()
+		Prewarm.content_steps(pw)
+		pw.run_all()
+		print("PERF HITCH prewarm (content): %d steps, %.0f ms" % [pw.size(), (Time.get_ticks_usec() - t0w) / 1000.0])
 	var models := {}
 	# First appearance of every model (built on first use, then cached).
 	var keys := {}
@@ -613,6 +642,12 @@ func _run_hitches() -> void:
 	_hitch["models_slowest"] = top.slice(0, 10).map(func(k): return [k, models[k]])
 	# A world to make things happen in: grown Main Street with its line.
 	await _build_rush("main_street", "diner", [&"burger"])
+	if warm:
+		var t1w := Time.get_ticks_usec()
+		var pw2 := Prewarm.new()
+		Prewarm.world_steps(pw2, w)
+		pw2.run_all()
+		print("PERF HITCH prewarm (world): %d steps, %.0f ms" % [pw2.size(), (Time.get_ticks_usec() - t1w) / 1000.0])
 	w.day.held = false
 	await _wait_real(3.0)
 	var t := 0.0

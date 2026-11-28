@@ -56,6 +56,9 @@ for name in sorted(set(r["scenario"] for r in rows)):
     print("SUMMARY %-14s runs=%d  mean %.2f ms (spread %.2f-%.2f)  p95 %.2f  p99 %.2f (spread %.2f-%.2f)  physics %.2f  process %.2f  nodes %d  objects %d  mem %.0f MB" % (
         name, len(rs), st.mean(m), min(m), max(m), st.median(p95), st.median(p99), min(p99), max(p99), st.mean(ph), st.mean(pr),
         st.median([r["nodes"] for r in rs]), st.median([r["objects"] for r in rs]), st.median([r["memory_mb"] for r in rs])))
+    cpu = [r.get("cpu_ms_per_frame", -1) for r in rs if r.get("cpu_ms_per_frame", -1) >= 0]
+    if cpu:
+        print("        process CPU time %.2f ms per frame (spread %.2f-%.2f): what the frame costs with the machine to itself" % (st.mean(cpu), min(cpu), max(cpu)))
     if "draw_calls" in rs[0]:
         print("        draw calls %d  primitives %d  (quality %s)" % (st.median([r["draw_calls"] for r in rs]), st.median([r["primitives"] for r in rs]), rs[0]["quality"]))
     if "probe_ms_per_frame" in rs[0]:

@@ -1,0 +1,26 @@
+--- a/scripts/fixtures/components/seating_table.gd	2026-11-28 13:31:54.416206630 +0000
++++ b/scripts/fixtures/components/seating_table.gd	2026-11-28 13:31:54.469564631 +0000
+@@ -55,6 +55,9 @@
+ 	return base if lap == 0 else "%s %d" % [base, lap + 1]
+ 
+ 
++var _chairs_quick := Vector4i(-99999, 0, 0, -2)
++
++
+ func _paint_cloth() -> void:
+ 	if _cloth == null or not _cloth.is_inside_tree() or _painted == number:
+ 		return
+@@ -139,6 +142,13 @@
+ ## Chair models on the seated sides, rebuilt when the sides change (a table
+ ## pushed alongside, a plant put in the way, the table picked up).
+ func _update_chairs() -> void:
++	# Which sides get a chair only changes when fixtures or walls do (the
++	# machines' epoch) or the table is picked up: skip the work otherwise.
++	var w := world()
++	var quick := Vector4i(fixture.cell.x, fixture.cell.y, int(fixture.lifted), w.machines.epoch if w and w.machines else -1)
++	if quick == _chairs_quick:
++		return
++	_chairs_quick = quick
+ 	var sides := seated_sides()
+ 	var key := "%s|%s|%s" % [fixture.cell, sides, fixture.lifted]
+ 	if key == _chairs_key:
