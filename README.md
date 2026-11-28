@@ -17,7 +17,7 @@ building shows every decision you made, good or bad.
 see [docs/STATUS.md](docs/STATUS.md) for what is done, what is known to be
 wrong (balance above all) and what only a person with real hardware can
 check. Content is data, online play runs over Steam, LAN or a direct
-address, and about 4,500 automated checks play the game headless.
+address, and about 4,300 automated checks play the game headless.
 
 | | |
 |---|---|

@@ -67,3 +67,16 @@ balance tuning are not done, and nothing here has been played by a person.
 - A physical gamepad: feel, rumble, glyphs.
 - Listening to every sound and the music.
 - Human playtests: fun, confusion, difficulty, how a crew of six shares work.
+
+## Verification of this build
+
+Run on the final tree (software renderer, one shared 4-core machine):
+
+- `tools/dev/gd.sh check`: 295 scripts, 0 failed.
+- `tools/dev/gd.sh test all`: 26 suites, 4,283 checks. 25 suites pass with
+  0 failures and 0 script errors. **`balance_test` fails 4 of 18**: day-one
+  walk-outs 50% (limit 40%), rating 0.82★ (limit 0.85), takings $44 (limit
+  $50), and one run at the bottom of the rating scale. These are the balance
+  problem above, not a broken test; the suite stays red until it is tuned.
+- 16 network tests (host and client processes on one machine): all pass.
+- `tools/dev/render_check.sh`: pass, all four presets sharp in three places.
